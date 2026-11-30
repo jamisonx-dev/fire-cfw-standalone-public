@@ -317,6 +317,11 @@ M = [  # (file, old, new)
  ('main.c', '                memset(crash_rec.w, 0, sizeof crash_rec.w); crash_rec.magic = CRASH_REC_MAGIC; crash_pend = true;', '                crash_pend = true;'),
  ('main.c', 'crash_rec.w[0] ? (const void *)&crash_rec : 0}', '(const void *)&crash_rec}'),
  ('main.c', 'if ((paint_pend || crash_pend) && !save_run)', 'if (paint_pend && !save_run)'),
+ ('main.c', '        if ((pkt[0] & 0xF) == 0x9) record_in(pkt[1] & 0xF, pkt[2], pkt[3], now);', '        (void)record_in;'),
+ ('main.c', '    if (!rec_arm || !vel || note > 127 || ch0 > 15) return;', '    if (!vel || note > 127 || ch0 > 15) return;'),
+ ('main.c', '    if (t < 0 && tchan(kb_track()) == c) t = kb_track();\n', '\n'),
+ ('main.c', '    record_hit(note, c, lv, now);\n    dirty = true;', '    dirty = true;'),
+ ('main.c', '    int t = drum_track_for(note, chan1);', '    int t = -1;'),
 ]
 red = 0
 for fn, a, b in M:

@@ -5,7 +5,7 @@ import os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = open(os.path.join(HERE, "main.c"), encoding="utf-8").read().replace("\r\n", "\n")
-EXPECTED = 215
+EXPECTED = 219
 p = f = 0
 
 
@@ -276,7 +276,8 @@ check(len(_vt) >= 9 and all(code(SRC)[i - 7:i] == "vtrack(" for i in _vt),
 check("if (is_cc(t)) {" in _ps and "out_cc(ch, tnote(t), v.lock ? (uint8_t)(v.lock - 1) : LEVEL_VEL[lv]);" in _ps
       and _ps.find("if (is_cc(t)) {") < _ps.find("play_step_notes("),
       "a CC track's step sends CC <its note> = the step's lock value, else the level's velocity (no note)")
-check("if (!is_cc(i) && tnote(i) == note && tchan(i) == chan1 &&" in code(body("record_hit"))
+check("if (!is_cc(i) && tnote(i) == note && tchan(i) == chan1 &&" in code(body("drum_track_for"))
+      and "int t = drum_track_for(note, chan1);" in code(body("record_hit"))
       and "if (!is_cc(i) && track_unused(i)) t = i;" in code(body("record_hit")),
       "recorded drum hits go to note tracks (T1-T24), never to a CC track")
 check("G.cc_trk[i] &= (uint8_t)(i == 2 ? 0x00 : 0xFF)" in code(body("load_state")),
@@ -345,7 +346,7 @@ check("if (undo_open && held_pad < 0 && !(undo_rec && rec_arm && (playing || ext
       "review fix: only a REC take that recorded something stays one edit; plain edits while REC is armed are separate")
 check("if (pad >= 0 && down && (roll_ready() || (roll_pads && roll_shown()))) { roll_press(pad); continue; }" in _ev,
       "review fix: while a roll is held the pads stay the roller (no hidden step edits after KNOB MODE is let go)")
-check("&& (!is_x(i) || !track_unused(i) || G.x_note[x_of(i)])) t = i;" in code(body("record_hit")),
+check("&& (!is_x(i) || !track_unused(i) || G.x_note[x_of(i)])) t = i;" in code(body("drum_track_for")),
       "review fix: an empty T17-T24 never catches a recorded hit by its default note")
 _t4 = code(body("tim4_body", HW))
 check(r'__asm volatile("mov r0, sp\n\tmov r1, lr\n\tb tim4_body\n\t");' in HW
@@ -862,6 +863,21 @@ check(0 < _cc.find("memset(&crash_boot, 0, sizeof crash_boot);") < _cc.find("if 
 check("crash_rec.w[0] ? (const void *)&crash_rec : 0}" in code(body("compact_all"))
       and "crash_pend = false; }" in code(body("compact_all")),
       "v0.39 the clean-up keeps the crash record (only a real one, not a cleared one)")
+# ── v0.39m: MIDI IN recording (GitHub issue 3) ──
+_mt = code(body("midi_task"))
+check("if ((pkt[0] & 0xF) == 0x9) record_in(pkt[1] & 0xF, pkt[2], pkt[3], now);" in _mt
+      and _mt.find("daw_in_packet(pkt); continue;") < _mt.find("record_in("),
+      "v0.39m a note-on on the seq port goes to record_in; the DAW port's never do (its check comes first)")
+_ri = code(body("record_in"))
+check(_ri.startswith("static void record_in(") and "if (!rec_arm || !vel || note > 127 || ch0 > 15) return;" in _ri
+      and not re.search(r"midi_send|batch_add", _ri),
+      "v0.39m record_in does nothing unless REC is armed and the velocity is not 0; it plays / echoes nothing")
+check(_ri.find("drum_track_for(note, c)") < _ri.find("tchan(kb_track()) == c") < _ri.find("for (int i = DTRACKS; i < DTRACKS + MTRACKS")
+      < _ri.find("record_step(t, note, lv, now)") < _ri.find("record_hit(note, c, lv, now);")
+      and "int lv = vel < 80 ? LV_SOFT : vel < 114 ? LV_NORMAL : LV_ACCENT;" in _ri,
+      "v0.39m order: a drum track on that note + channel, the NOTE keyboard's track, any melodic track on the channel, else record_hit claims an unused drum track")
+check("int t = drum_track_for(note, chan1);" in code(body("record_hit")),
+      "v0.39m record_hit (the pads) and record_in share one drum-track match (drum_track_for)")
 print(f"wiring_test: {p} passed, {f} failed (expected {EXPECTED})")
 sys.exit(1 if f or p + f != EXPECTED else 0)
 

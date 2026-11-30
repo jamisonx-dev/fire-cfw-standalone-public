@@ -84,7 +84,8 @@ running Fire to switch to update mode by itself; on a Mac you do the button comb
 **Upgrading from an earlier version:** run Install again. It sees your saved patterns and asks: **K** keeps them (the
 new firmware loads them), **F** erases them, **C** stops. Either way they are in the backup it just made.
 
-How each was tested for this release (2026-11-13, on the author's Fire, from this release's files):
+The installer itself is unchanged since v0.39 (v0.39m only swaps the firmware file inside it). How it was tested for
+v0.39 (2026-11-13, on the author's Fire, from that release's files):
 - **Windows 10:** install keeping patterns (found the Fire by itself, as "FLAME" and as v0.29b's "ORC FW seq"); restore
   Akai's original (the chip read back byte for byte equal to the original); a fresh install on Akai's firmware (the
   firmware read back equal to the release file); restoring a backup.
@@ -96,6 +97,23 @@ How each was tested for this release (2026-11-13, on the author's Fire, from thi
   identical (the two settings bytes v0.39 adds start at their defaults).
 
 The scripts are in [`installer/`](installer/) if you want to read them first (plain text).
+
+## What's new in v0.39m (2026-11-30)
+
+- **REC records notes from outside** ([issue 3](https://github.com/jamisonx-dev/fire-cfw-standalone-public/issues/3)).
+  Until now FLAME ignored every incoming note, so REC only recorded the Fire's own pads. Now, with REC on and the
+  sequencer playing, notes arriving on `FLAME seq` (a keyboard, a pad controller, a DAW's MIDI track) are recorded at
+  the nearest step, as if played on the pads:
+  - a drum track already set to that note + channel gets it; out of the box T1-T16 are channel 10 with the usual GM drum
+    notes, so a drum controller on channel 10 lands kick, snare, hats ... on their own tracks;
+  - else the melodic track on that channel (M1-M8 = channels 1-8 by default) gets it as melody; notes played together
+    become a chord (up to 3 notes);
+  - else the first empty drum track takes that note and channel (the screen shows e.g. `rec>T5`).
+
+  Velocity picks the level (soft / normal / accent). Nothing is echoed back, and the DAW port is never recorded.
+  Details: USER_GUIDE, "MIDI". Settings and patterns from v0.39 load unchanged (the saved format did not change).
+  Tested on the author's Fire by a script sending notes into the port (drums by note, a 3-note chord on one step,
+  REC off = nothing recorded, undo); not yet with a hardware controller or a DAW by hand: reports welcome.
 
 ## What's new in v0.39 (since v0.29b)
 
@@ -132,9 +150,14 @@ the last crash. Then say what you were doing. Any language is fine.
 | [`fw/DEVELOPER.md`](fw/DEVELOPER.md) | Building, flashing, recovery, code layout, storage format, tests |
 | [`fw/VELOCITY_NOTES.md`](fw/VELOCITY_NOTES.md) | The unsolved pad-velocity investigation: what was tried, best next leads |
 
+## Status (2026-11-30)
+
+- **This release: v0.39m** (`ORCBUILD=57461d1f`), built from this repo's source = v0.39 + recording notes from outside
+  (above). The image is identical to the one running on the author's Fire except for its build id.
+
 ## Status (2026-11-13)
 
-- **This release: v0.39** (`ORCBUILD=e22dc97f`), built from this repo's source. Since v0.29b: see "What's new".
+- **That release: v0.39** (`ORCBUILD=e22dc97f`), built from this repo's source. Since v0.29b: see "What's new".
 - **Soak:** 4 hours on the author's Fire (its own sequencer playing, the author playing it by hand on and off): no crash,
   no misread, the Fire never dropped off USB; the longest single pass of its main loop was 4.0 ms.
 - **Crash reports survive unplugging** (new in v0.39): the last crash is kept in flash, so BROWSER > About still shows it

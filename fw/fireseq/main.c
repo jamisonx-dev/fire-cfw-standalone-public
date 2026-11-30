@@ -78,7 +78,7 @@
 __attribute__((used)) static const char BUILD_TAG[] = "ORCBUILD=" BUILD_ID_STR;
 /* The release name BROWSER > About shows (v0.35, 2026-11-12: a tester's photo of that page says which build they run).
    Bump it with every release; the build id above changes by itself. */
-#define FW_VERSION "v0.39"
+#define FW_VERSION "v0.39m"
 #include <math.h>
 #include <stddef.h>
 
@@ -2275,14 +2275,21 @@ static bool track_unused(int t) { return steps_track_empty(t); }   /* no steps i
 
 static void record_step(int t, uint8_t note, int lv, uint32_t now);
 
-static void record_hit(uint8_t note, uint8_t chan1, int lv, uint32_t now)
+/* The drum track set to this note + channel, or -1 (the pads' record_hit and MIDI IN's record_in). */
+static int drum_track_for(uint8_t note, uint8_t chan1)
 {
-    if (!(playing || ext_playing) || !gstep) return;
     int t = -1;
     for (int d = 0; d < DTRACKS + XTRACKS && t < 0; d++) {   /* the drum tracks in display order: T1-T16, T17-T24 (not CC tracks) */
         int i = vtrack(d);
         if (!is_cc(i) && tnote(i) == note && tchan(i) == chan1 && (!is_x(i) || !track_unused(i) || G.x_note[x_of(i)])) t = i;   /* (an empty T17-T24 still on its default note doesn't catch it) */
     }
+    return t;
+}
+
+static void record_hit(uint8_t note, uint8_t chan1, int lv, uint32_t now)
+{
+    if (!(playing || ext_playing) || !gstep) return;
+    int t = drum_track_for(note, chan1);
     if (t < 0) {
         for (int d = 0; d < DTRACKS + XTRACKS && t < 0; d++) { int i = vtrack(d); if (!is_cc(i) && track_unused(i)) t = i; }
         if (t < 0) { cat(status_line, "no track"); return; }
@@ -2340,6 +2347,24 @@ static void record_step(int t, uint8_t note, int lv, uint32_t now)
     else if ((old & 3) < lv) ok = steps_set_byte(P, t, s, (uint8_t)((old & ~3) | lv));   /* drums: never lowers an accent */
     if (!ok) { pool_full(); return; }
     touched_pattern(P);                             /* a live hit: saved with the next save / at STOP */
+}
+
+/* v0.39m: MIDI IN recording (GitHub issue 3). A note-on arriving on "FLAME seq" while REC records goes where the same
+   note played on the pads would: a drum track already set to that note + channel; else a melodic track on that channel
+   (the NOTE keyboard's track first), as melody / chord; else the first unused drum track takes the note + channel
+   (record_hit, "rec>T5"). The velocity picks the level like 16 levels does. Nothing is played or echoed: the sender
+   sounds its own notes. Not armed, stopped, or a velocity-0 note-on (= a note-off): nothing happens. */
+static void record_in(uint8_t ch0, uint8_t note, uint8_t vel, uint32_t now)
+{
+    if (!rec_arm || !vel || note > 127 || ch0 > 15) return;
+    int lv = vel < 80 ? LV_SOFT : vel < 114 ? LV_NORMAL : LV_ACCENT;
+    uint8_t c = (uint8_t)(ch0 + 1);
+    int t = drum_track_for(note, c);
+    if (t < 0 && tchan(kb_track()) == c) t = kb_track();
+    for (int i = DTRACKS; i < DTRACKS + MTRACKS && t < 0; i++) if (tchan(i) == c) t = i;
+    if (t >= 0) { record_step(t, note, lv, now); dirty = true; return; }
+    record_hit(note, c, lv, now);
+    dirty = true;
 }
 
 /* 16 levels on / off: on = the last pad hit's group plays that pad's note on all 16 pads (none hit yet: the first notes
@@ -3755,6 +3780,7 @@ static void __attribute__((noinline)) midi_task(uint32_t now)
         if (pkt[0] >> 4) { daw_in_packet(pkt); continue; }
         uint8_t n = len[pkt[0] & 0xF];
         if ((pkt[0] & 0xF) == 0xB) fader_follow(pkt[1], pkt[2], pkt[3]);   /* v0.31c: a CC (USB-MIDI packets always carry its status) */
+        if ((pkt[0] & 0xF) == 0x9) record_in(pkt[1] & 0xF, pkt[2], pkt[3], now);   /* v0.39m: a note-on: REC takes it (record_in) */
         for (uint8_t i = 0; i < n; i++) midi_in_byte(pkt[1 + i], now);
     }
 }

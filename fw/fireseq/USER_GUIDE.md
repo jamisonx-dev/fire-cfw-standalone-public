@@ -16,7 +16,7 @@ the Linux names.)
 only do something with the ORC, the owner's Raspberry Pi rig: **ORC mode**, **the DAW page** (PERFORM twice) and the
 host commands the Pi sends. Without the ORC they stay out of the way.
 
-Version described: **v0.39** (2026-11: **FLAME** with two USB ports (v0.36), **DAW mode** = Mackie Control / HUI on its
+Version described: **v0.39m** (2026-11-30: REC records notes from outside, see "MIDI" below) on **v0.39** (2026-11: **FLAME** with two USB ports (v0.36), **DAW mode** = Mackie Control / HUI on its
 own port (v0.36), **PAINT mode** (v0.37), **BROWSER > About** with the version and the crash on record (v0.35), one
 second view per mode button (v0.38: STEP x2 track levels, NOTE x2 UNIVERSAL, DRUM x2 the MPC remote, PERFORM x2 the
 DAW page). **Removed in v0.36** to make room for DAW mode: the Pi VU bars and the ORC pads page; the light shows went
@@ -511,6 +511,22 @@ exists. Rolling back to a firmware older than v0.31 keeps the pages until its fi
 - **In:** if the host sends MIDI clock, the sequencer follows it (start, continue, stop, 6 clocks per
   step) and PLAY is disabled meanwhile. Swing also applies to external clock, and gates / ratchets
   follow the host's tempo.
+- **Recording notes from outside (v0.39m):** with **REC** on and the sequencer playing, notes that arrive on `FLAME seq`
+  (a keyboard, a pad controller, a DAW's MIDI track sent to the Fire) are recorded exactly as if you had played them on
+  the pads, at the nearest step. Where a note lands, by its **channel** and **note**:
+  1. a drum track (T1-T24) already set to that note on that channel;
+  2. else the melodic track on that channel (the NOTE keyboard's track first; by default M1-M8 = channels 1-8), as its
+     note; notes arriving together form a chord (up to 3);
+  3. else the first **empty** drum track takes that note and channel (the screen shows e.g. `rec>T5`). `no track` =
+     every drum track is in use.
+
+  So a General MIDI drum controller on channel 10 lands one sound per track out of the box: T1-T16 already default to
+  channel 10 with the usual GM notes (kick 36 on T1, snare 38 on T2, closed hat 42 on T3 ...), and any other note takes
+  the next empty track.
+
+  The velocity picks the level: below 80 soft, below 114 normal, else accent. Only note-ons are used (no lengths, CCs
+  or pitch bend), nothing is played or echoed back (the sender sounds its own notes), and with REC off incoming notes
+  are ignored as before. Notes on `FLAME DAW` are never recorded. The REC take is one undo (SHIFT + REC), the same as the pads.
 
 ## Saving
 
