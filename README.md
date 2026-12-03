@@ -8,33 +8,40 @@
 
 - patterns, assignments, and settings saved internally to the device memory
 
-- step sequencer with 32 tracks: 24 drum (single note and/or cc per step) and 8 melodic tracks (expands capability to 3 notes per step). 
+- step sequencer with 32 tracks: 24 drum (single note and/or cc per step) and 8 melodic tracks (expands capability to 4 notes per step). 
 
-- each individual sequencer track can be sent to any midi channel/note/cc by holding the green mute beside it and turning the knobs. 
+- each individual sequencer track can be sent to any midi channel & note/cc by holding the green mute by it and turning the encoders. 
 
-- any sequencer track can be of any length from 1 to 128 steps, changable on the fly by pressing alt+the desired last step for that row. Tracks can stretch up to 8 pages in length if needed. [If switching to another pattern, the change will occur at the end of the current bar. In song mode, press the rightmost green pad in the bottom row for all 128 steps to be able to play out before the next section starts]
+- any sequencer track can be of any length from 1 to 128 steps, changable on the fly by pressing alt+the desired last step for that row. Tracks can stretch up to 8 pages in length if needed.
 
-- automatically assigns notes played to the next empty sequencer track if record is enabled
-
-- accents, probability, ratchets: hold a step, then turn the knobs to adjust the likelihood that it will sound, whether any ratcheting occurs, and the gate length. accents can be adjusted by pressing shift+step and cycle between strong, soft, and normal.
+- automatically assigns notes played to the next empty sequencer track if record is enabled (this includes incoming midi)
 
 - 32 patterns, autosaved. if a new pattern is selected, the change happens at the end of the bar, regardless of how many steps a given sequencer track may contain.
 
-- song mode, where you can string the patterns together however you wish
+- accents, probability, ratchets: hold a step, then turn the knobs to adjust the likelihood that it will sound, whether any ratcheting occurs, and the gate length. accents can be adjusted by pressing shift+step to cycle between strong, soft, and normal, or simply hold the pads down and adjust velocity via the select encoder.
 
-- note mode, where the notes are laid out like the fretboard of a bass guitar
+- 4 independent view windows in the step sequencer via the grey MODE button, each with its own set of 4 mappable knobs
 
-- drum mode with four 16 pad grids side-by-side, each independently assignable, and a 16 Levels mode to get around the velocity limitations of the fire
+- note mode, where the pads mimic the layout of bass guitar fretboard in standard tuning, with the ability to set the root note and octaves
 
-- fader mode, which reimagines the pad grid as a display of horizontal faders that can be scrolled through, each with 16-step resolution 
+- chord mode, where one can choose the root note, octave, scale/mode, and inversions via a tiny piano in the corner. 8 chord pads on the bottom row play the chords, with a space above to save your own chords. the left half is taken up by two keyboards, each locked to the scale/mode/key. Each section (chords, keys1, and keys2) is able to be assigned its own midi channel.
+
+- drum mode, where there are eight 16 pad drum grids (four grids x 2 pages), each assignable to whatever midi channels. keep tapping the DRUM mode key for tap tempo.
+
+- mute/solo/pattern mode, where the left 32 pads are each of the 32 tracks and each of the 32 pads on the right correspond to the 32 patterns this can hold. mute/solo the tracks at as you please via the pads on the left, with timing options of immediately, on beat, or next bar via the last mute button. jump to any pattern (immediately with ALT or at the end of the bar) or string patterns together (hold PATTERN/SONG and press the pads you want to chain together, up to 16)
+
+- song mode, where you can string the patterns together however you wish, up to 16, easily switchable via the corresponding pattern pad below it, with the ability to play each of the 16 as many as 8 times in a row, and 8 save slots are available for your songs. SHIFT+PATTERN/SONG turns song mode on and off
+
+- fader mode via the PERFORMANCE key, which reimagines the pad grid as a near-endless display of horizontal faders that can be scrolled through.  each has 16-step resolution on the pads and full resolution on the 4 encoders, which match the faders at all times. faders send cc values to whatever cc number and channel you tell them. add as many as you please, recolor, etc
+
+- universal control surface mode, entered by pressing PERFORMANCE twice, provides an initially blank slate that allows easy mapping of each of the fire's 64 pads to whatever midi signal, whatever value, toggle/momentary, up to 8 pages deep with 4 banks of mappable knobs per page. That's like 384 pads and 32 knobs, I think. It's enough for whatever you need it to be at a given time across however many things you need it to be for. It saves automatically like everything else.
 
 - a second midi port for daw/hardware control through MCU/HUI
 
 - generally informative context on the oled
 
-- 4 banks of the four encoder knobs for each of the main modes you're in (apart from fader and MCU/HUI/DAW mode), assignable in the menu to whatever you want them to send
+- 4 banks of the four encoder knobs for drum and note modes, assignable in the menu to whatever you want them to send
 
-- universal control surface mode, entered by pressing NOTE twice, provides an initially blank slate that allows easy mapping of each of the fire's 64 pads to whatever midi signal, whatever value, toggle/momentary, up to 8 pages deep with 4 banks of mappable knobs per page
 
 - good-quality, meaningful button LED/pad lighting all around
 
