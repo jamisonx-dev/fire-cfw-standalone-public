@@ -13,7 +13,7 @@ ORC). Since v0.36 it is called **FLAME** and has **two USB MIDI ports**:
 the Linux names.)
 
 **What needs what.** Everything in this guide works with just the Fire and whatever it plays, except three things that
-only do something with the ORC, the owner's Raspberry Pi rig: **ORC mode**, **the DAW page** (PERFORM twice) and the
+only do something with the ORC, the owner's Raspberry Pi rig: **ORC mode**, **the DAW page** (PERFORM three times) and the
 host commands the Pi sends. Without the ORC they stay out of the way.
 
 Version described: **v0.47** (2026-12-02: **hold STEP + SELECT**: turn = 4 tracks a click, push = jump T1 <-> M1; **STEP's knob banks = track bookmarks** (T1 / T5 / M1 / M5 to start); the STEP faders now flip when STEP is let go) on **v0.46** (2026-12-01: **8 songs** (the song editor's bottom pads 9-16); CHORD's mute buttons pick what SELECT / GRID change: 1 everything, 2 the chords, 3 keyboard 1, 4 keyboard 2; the two keyboards default to their own tracks (the chords, keyboard 1 and keyboard 2 = three places); the CHORD screen's channel no longer runs off the edge; the row buttons are called **mute buttons**, the Fire's own name) on **v0.45** (2026-12-01: **PATTERN/SONG = the launcher page + songs** (song mode back; tap tempo / info / mapping off it); **DRUM again / SHIFT + DRUM = tap tempo**; **8 drum groups** (GRID pages); **accent mode** = SHIFT + STEP; NOTE / CHORD: **SELECT = the channel**; CHORD: **2 two-row keyboards**; the triad row follows the scale) on **v0.44** (2026-12-01: **CHORD mode rebuilt**: a piano for the key (SHIFT = scales), octave and inversion pads, 8 slots, the triads; 4 scale keyboards on the right. The hold-NOTE key page and NOTE's layout choices are gone: NOTE = the bass layout from the key's root) on **v0.43** (2026-12-01: **4-note chords**: a melodic step, a recorded chord and a chord slot hold up to 4 notes; the step chord knob's sevenths keep their 5th) + MUTE mode's mute buttons without SHIFT (1 = clear, 2 = mute all, each again = back) and the playing pattern white; on **v0.42** (2026-12-01: **PATTERN/SONG = tap tempo** (its light = the beat), hold it on a pad / knob = what it sends + edit a knob's mapping, SHIFT + it = latched; **pad velocity** (BROWSER > Playing, or a knob); **song mode removed** (MUTE mode's chains instead)) on **v0.41** (2026-12-01: **MUTE mode redesigned**: tracks left with solo / hold / choke groups, a pattern launcher right with chains; undo / redo messages go by themselves) on **v0.40f** (2026-12-01: **hold a mute button + ALT = clear that track** in this pattern, ALT blinks while you hold it; see "Tracks") on **v0.40e** (2026-12-01: NOTE's pads start on the key's root in chromatic too, scale mode's default = rows an octave apart (Sequential), SHIFT + GRID = the root a semitone; "slot N cleared" goes by itself; 6.5 KB of flash freed for the next chord work, nothing else changes) on **v0.40d** (2026-11-30: the key page's layout = the Launchpad X's Note settings, chromatic / scale + an overlap each; a clearer MUTE screen) on **v0.40** (2026-11-30: new second views: **NOTE twice = CHORD mode**, **DRUM twice = MUTE mode**, **PERFORM twice = UNIVERSAL** (three times = the DAW page); **hold NOTE = the key and scale** (Launchpad X style), **SOLO** (SHIFT + a mute button), each step's own **velocity** (hold a step + SELECT); the MPC remote is gone, see "MUTE mode") on **v0.39g** (the FL Studio / FLAME start-up choice fixed) on **v0.39f** (2026-11-30: **FL Studio mode**, the Fire as FL Studio's own Fire, see below) on **v0.39s** (2026-11-30: about 14 KB of the Fire's RAM freed, nothing you play changes; the step memory grew from 20 to 24 KB) on **v0.39m** (2026-11-30: REC records notes from outside, see "MIDI" below) on **v0.39** (2026-11: **FLAME** with two USB ports (v0.36), **DAW mode** = Mackie Control / HUI on its
@@ -141,9 +141,9 @@ switches the free-knob bank instead, see Knobs below.) Steps with any extra sett
   always, so pressing several lit steps together and letting go still clears them all.
 - On a CC track the velocity is the value sent when the step has no lock value.
 - DRUM mode's **16 levels** pads record their exact velocity (before v0.40: rounded to soft / normal / accent).
-- Every step saved before v0.40 plays exactly as it did. A step now takes 4 bytes (drum) / 7 (melodic) instead of 3 / 6,
-  so the step memory holds about a quarter fewer steps (about 5100 drum steps in all). A pattern saved by v0.40 also
-  loads in an older firmware (without its velocities).
+- Every step saved before v0.40 plays exactly as it did. A step now takes 4 bytes (drum) / 7 (melodic; 8 since v0.43)
+  instead of 3 / 6, so the step memory holds fewer steps (see "Room for steps" under Saving). A pattern saved by v0.40
+  also loads in an older firmware (without its velocities).
 
 ## Controls
 
@@ -221,7 +221,7 @@ the end; it ends at the first empty slot. PLAY after STOP starts the song from s
 |---|---|
 | Tap a mute button | mute / unmute that track (red side LED = muted). Several rows can be pressed together: each one mutes (2026-10-19; before, only the last one pressed did) |
 | Hold a mute button + **ALT** (v0.40f) | **clear that track** in this pattern: every step goes (its length, channel and note stay). ALT blinks while a mute button is held to show it does something; letting the row go afterwards does not mute. Only in STEP mode with the steps showing. One undo (SHIFT + REC) brings them back. Other patterns are untouched |
-| SHIFT + tap a mute button (v0.40) | **solo** that track: only soloed tracks play. More SHIFT + taps add / remove tracks; when none is left soloed, your mutes are exactly as they were (solo never changes them and is never saved). In MUTE mode, SHIFT + a soloed track ends the whole solo |
+| SHIFT + tap a mute button (v0.40) | **solo** that track: only soloed tracks play. More SHIFT + taps add / remove tracks; when none is left soloed, your mutes are exactly as they were (solo never changes them and is never saved). On the launcher page, SHIFT + a soloed track ends the whole solo |
 | Hold a mute button + knob 1 | that track's MIDI channel (1-16, default 10) |
 | Hold a mute button + knob 2 | that track's note (shown as a note name and number, e.g. C2 (36); 60 = C4); on a CC track its CC number |
 | Hold a mute button + knob 4 (v0.29) | drum tracks: a note track or a **CC track** (above) |
@@ -250,7 +250,7 @@ Set any knob up in **BROWSER > Knobs**: it sends **swing**, **tempo**, or **CC 1
 it; it starts at 64 after power-up). Saved. Works with any gear; on the ORC, a knob's CC can be mapped to a named
 module's parameter on `/pads` like a pad.
 
-**Each section has its own banks (v0.29):** STEP, NOTE (CHORD mode uses NOTE's) and DRUM (MUTE mode uses DRUM's) each keep their own 4 banks and
+**Each section has its own banks (v0.29):** STEP, NOTE (CHORD mode uses NOTE's) and DRUM (the launcher page uses DRUM's) each keep their own 4 banks and
 their own current bank, so the knobs can do something different in each. KNOB MODE steps the bank of the section
 you are in, and the lights show it. BROWSER > Knobs opens on the section you were in (its **Section** line picks
 another). After the update all three start as copies of the banks you had, so nothing changes until you edit one.
@@ -305,7 +305,8 @@ two set layouts, this one and CHORD mode.)
 | Row 3: **8 chord slots** | tap = play it. **Hold one and play up to 4 keys** on the keyboards: let go = saved (the lowest note is its root). **SHIFT + tap** = cleared. Dark purple = empty, teal = saved |
 | Row 4: **the key's triads** | one pad per scale degree (the scale's notes 1-3-5 from it), then chord I an octave up; a scale of fewer than 7 notes leaves the last pads dark (v0.45: a 5-note scale's pad 6 played the same chord as pad 8). Amber = major, blue = minor, dusty rose = diminished / other |
 
-The triads and slots play on **NOTE's track** (SELECT picks it, as in NOTE mode) and follow the octave and inversion pads.
+The triads and slots play on **NOTE's track** (as in NOTE mode: ALT + SELECT picks it, SELECT its channel) and follow the
+octave and inversion pads.
 
 **Right half: 2 keyboards** (v0.45; v0.44 had 4 one-row ones), each **two rows** of the **scale's notes** from the
 key's root: its lower row the first 8, its upper row the next 8 (a scale of fewer notes carries on into the next
@@ -337,7 +338,8 @@ replaced it is gone too since v0.40 (make it a UNIVERSAL page instead).
 **16 LEVELS** (v0.29b, like the MPC's): tap the **top mute button** (the mute button beside the top pad row; lit while
 on). It takes the **last pad you hit**: all 16 pads of that pad's group play that pad's note, pad 1 softest (velocity 8)
 up to pad 16 = 127 in even steps (SHIFT does nothing; the pads light dim to bright). Nothing hit yet: group 1's pad 1.
-Tap it again for the normal pads. A recorded hit lands at the nearest step level (soft / normal / accent). Not saved:
+Tap it again for the normal pads. A recorded hit keeps its exact velocity (v0.40; before, it was rounded to soft /
+normal / accent). Not saved:
 it is off after power-up.
 
 | Do | Gets |
@@ -408,7 +410,7 @@ Your mutes and solos stay as they are through every pattern change.
 | 4 | **timing**: at once (off), the next beat (green), the next bar (red). While playing, a mute or solo then waits for that beat / bar (its pad blinks until it lands), like the MPC5000 / MPC X mute quantise. Stopped, it lands at once. Saved. It applies to the mute buttons' mutes in STEP mode too |
 
 **The screen:** "1 clear (+ back)", "2 mute all (+ back)", the chain (e.g. "chain 3>5>1", or the reminder
-"SH+pattern: chain"), "4 timing: next bar" (or at once / next beat). The header says MUTE, or MUTE solo while a solo is on. With ALT
+"SH+pattern: chain": an old text, left over from v0.41-v0.44; hold PATTERN/SONG + tap patterns is right), "4 timing: next bar" (or at once / next beat). The header says MUTE, or MUTE solo while a solo is on. With ALT
 held: the current choke group and how to edit it.
 
 Mutes are the same ones STEP mode's mute buttons set (shared by all patterns, saved). Solo is never saved.
@@ -450,8 +452,9 @@ You don't set anything up: the rows appear when the host sends them, and they ar
 after a power-on there is no DAW page until the host sends it again).
 
 **Getting there (v0.40):** tap PERFORM: FADERS, again: UNIVERSAL, **a third time: the DAW page** (only while the host has
-defined one; without it the third tap goes back), again: back to where you were. Each mode button has a second view
-(STEP: track levels, NOTE: CHORD, DRUM: MUTE, PERFORM: UNIVERSAL, then the DAW page), and its light blinks while it is up. STEP / NOTE / DRUM leave it too. If the
+defined one; without it the third tap goes back), again: back to where you were. Pressing a mode button again gives a
+second view (STEP: track levels, NOTE: CHORD, PERFORM: UNIVERSAL, then the DAW page; DRUM again is a tap-tempo tap since
+v0.45, the launcher page moved to PATTERN/SONG), and its light blinks while it is up. STEP / NOTE / DRUM leave it too. If the
 host removes the page while it is on screen, the Fire goes back to where you were before FADERS.
 
 It plays **exactly like FADERS** (the same code):
@@ -488,10 +491,12 @@ deaf for that whole power-up (it ignores clock, transport and notes), so FL neve
 - **No pad velocity:** every pad hits at velocity 100 (FLAME has not reproduced how Akai's firmware measures how hard a
   pad is hit; `fw/VELOCITY_NOTES.md`).
 - **No knob touch:** Akai's knobs also sense a finger; FLAME does not.
-- **Button colours:** which of a two-colour button's colours is which was set from FL's script, not yet checked
-  against a stock Fire by eye. A wrong colour is a one-line change (`hostm.c`, `FL_LED`).
+- **Button colours:** which of a two-colour button's colours is which was set from FL's script. In FL Studio they
+  looked right to the owner, but they were never compared side by side with a stock Fire. A wrong colour is a one-line
+  change (`hostm.c`, `FL_LED`).
 - Tested on the author's Fire from a Raspberry Pi (2026-11-30): the USB name and ID, every kind of press, the button
-  lights, pad colours, the sequencer staying silent. **Not yet tried in FL Studio itself.**
+  lights, pad colours, the sequencer staying silent. **Tried in FL Studio 20 on Windows** (its built-in Fire support,
+  the same day): FL found the Fire and it worked. Newer FL Studio versions (the Python Fire script) are not tried yet.
 
 ## DAW mode (v0.36): the Fire as a Mackie Control / HUI surface
 
@@ -568,6 +573,10 @@ evenly, instead of k of 7. **The chain interrupt's timing and its button scan ar
 every 500 us): the 2026-10-13 attempt at finer brightness changed both and broke SHIFT + pad; this does not
 touch them. The slowest blink, on the very dimmest step only, is 95 times a second.
 
+**Finer still since v0.34:** while ORC mode is on, the LED interrupt also runs a second, short slot whose steps are a
+tenth the size of the normal ones, so ORC mode's colours get about 200 brightness steps instead of 22 (`25`, below,
+sets the short slot's share). The sequencer's own lights are unchanged.
+
 ## PAINT mode (v0.37): paint the pads
 
 A very simple paint box, for kids and for art. **BROWSER > Paint** to start (no computer needed); **SHIFT + BROWSER**
@@ -576,7 +585,7 @@ goes back to the sequencer, which keeps playing underneath the whole time.
 - **Tap a pad** to paint it the picked colour. Tap it again (same colour) to wipe it back to black.
 - **Hold SHIFT** and the pads show the palette: 16 colours as big 2 x 2 blocks, red at the top left, the eraser (dim
   grey) at the bottom right. The picked one is the brightest. Tap a block to pick it, let go of SHIFT and paint.
-- **The four MUTE mute buttons are four saved paintings.** Tap one to load it; **hold one for a second** to save the
+- **The four mute buttons are four saved paintings.** Tap one to load it; **hold one for a second** to save the
   canvas into it. A saved slot's button is lit green, an empty one dim. The screen says what happened.
 - **SHIFT + STOP** clears the canvas (saved paintings are not touched).
 
@@ -652,7 +661,8 @@ exists. Rolling back to a firmware older than v0.31 keeps the pages until its fi
 
 ## MIDI
 
-- **Out:** each track's note on its channel (default channel 10), velocity 60 / 100 / 127, the step's
+- **Out:** each track's note on its channel (default channel 10), at the step's velocity (soft 60 / normal 100 /
+  accent 127, or the step's own 1-127, v0.40), the step's
   gate (default half a step; each ratchet hit gets its share). Locks send their CC first. With clock
   out on: start, continue, stop and 24 clocks per beat, locked to the steps.
 - **In:** if the host sends MIDI clock, the sequencer follows it (start, continue, stop, 6 clocks per
@@ -695,7 +705,9 @@ setting itself is always saved.
 Now and then the save area gets tidied: **only while stopped**, the Fire freezes for a second or
 two, then carries on. Nothing is lost. Since v0.10 saves are small, so this is rare.
 
-**Room for steps:** all patterns share room for about 6,800 lit drum steps (3,400 melodic). If it's
+**Room for steps:** all patterns share 24 KB of step memory: about 6,000 lit drum steps (4 bytes each) or 3,000
+melodic ones (8 bytes each), a little less for every track in use (16 bytes per track per pattern).
+BROWSER > Memory shows what is left. If it's
 ever full, the screen shows **FULL** and the new step isn't added (nothing else changes). Patterns
 count at the larger of their current and their last saved size, so whatever is saved always fits back
 in after a power cut.
@@ -707,7 +719,7 @@ Press **BROWSER** (it lights). **SELECT** turns to move, **pushing SELECT** open
 (turn) and confirms; BROWSER backs out. PLAY / STOP still work.
 
 The top page, in order: **Autosave**, **Save now**, **ORC mode**, **MCU/HUI/DAW**, **Paint**, **DAW protocol**,
-**Playing >**, **Knobs >**, **Display >**, **Memory >**, **Shortcuts >**, **About >**. Pushing SELECT on an item with
+**Start as**, **Playing >**, **Knobs >**, **Display >**, **Memory >**, **Shortcuts >**, **About >**. Pushing SELECT on an item with
 `>` opens its page; BROWSER goes back up one page (landing on the row you came from), and closes the menu from the
 top page.
 
@@ -718,12 +730,13 @@ top page.
 | **MCU/HUI/DAW** | v0.36: **DAW mode**, the Fire as a Mackie Control / HUI surface for a computer (see "DAW mode"). SHIFT + BROWSER comes back. |
 | **Paint** | v0.37: **PAINT mode** (see "PAINT mode"). SHIFT + BROWSER comes back. |
 | **DAW protocol** | v0.36: auto / MCU / HUI, for DAW mode. Saved. |
-| **Playing >** | **Tempo** (SHIFT = steps of 10), **Swing**, **Clock out** on / off: the same values SHIFT + SELECT, knob 1 and SHIFT + PLAY change. **Pad release** (v0.28; off / 10 / 20 / 30 / 40 / 60 ms, default 20): how long a pad you play live (NOTE, CHORD, DRUM, UNIVERSAL) must stay up before its release counts. A pad that flickers as you land on it or roll off it no longer plays a second hit; back down sooner = the same hit. The press itself is never delayed. Raise it if hits still double, lower it for very fast repeats on one pad. |
-| **Knobs >** | **Section** (v0.29: step / note / drum / MPC; it opens on the one the pads are in), **Bank** (that section's current one; same as KNOB MODE), **Knob** 1-4 to set up, then what it **Sends** (swing, tempo, CC 1-127; SHIFT = steps of 10), its **Channel**, its **Mode** (relative / absolute). |
+| **Start as** | v0.39f: **FLAME** or **FL Studio** (see "FL Studio mode"). Changing it restarts the Fire. Saved. |
+| **Playing >** | **Tempo** (SHIFT = steps of 10), **Swing**, **Clock out** on / off: the same values SHIFT + SELECT, knob 1 and SHIFT + PLAY change. **Pad velocity** (v0.42): the velocity live pads play at (100 out of the box). **Pad release** (v0.28; off / 10 / 20 / 30 / 40 / 60 ms, default 20): how long a pad you play live (NOTE, CHORD, DRUM, UNIVERSAL) must stay up before its release counts. A pad that flickers as you land on it or roll off it no longer plays a second hit; back down sooner = the same hit. The press itself is never delayed. Raise it if hits still double, lower it for very fast repeats on one pad. |
+| **Knobs >** | **Section** (step / note / drum; the MPC section went with the MPC remote in v0.40; it opens on the one the pads are in), **Bank** (that section's current one; same as KNOB MODE), **Knob** 1-4 to set up, then what it **Sends** (swing, tempo, CC 1-127; SHIFT = steps of 10), its **Channel**, its **Mode** (relative / absolute). |
 | **Display >** | **Beat marks** on / off, their **Colour** (blue, white, red, green, yellow, purple, cyan) and **Spacing**: every beat (4 steps), every bar (16), or beat+bar (the bar mark brighter). They use the pads' lowest brightness. |
 | **About >** (v0.35) | Read-only, for bug reports (take a photo of it): **Version** (the release, e.g. v0.35b), **Build** (the build id, the same as `ORCBUILD` in the image), then the crash on record: **Crash** (none, HardFault, watchdog, TIM4 slip ...), **In** (what the Fire was doing: screen, buttons, saving ...), **PC** / **LR** (the two addresses that, with the build, say where in the code; v0.35b: these six fill the first screen, so one photo is a whole report), **Crashes** (how many since the record was last cleared), **Uptime** (how long it had run when it crashed), and **Misreads** (the TIM4 one-bit misread counter, live). The record is the one read at power-on; host `06 01` clears it. |
-| **Memory >** (v0.26) | Read-only: **Drum steps left**, **Note steps left** and **Memory used**: how many more lit steps still fit in the pool all 32 patterns share before the screen says FULL (a drum step takes 3 bytes, a melodic step 6, and since v0.39s the first step on a track also takes 16 bytes for that track's list of lit steps, so the counts are for steps on tracks already in use; a pattern counts as the larger of what it holds now and what is saved). |
-| **Shortcuts >** | read-only cheat sheets: Steps, Hold a step, Hold a row, Patterns, Tempo + map, Playing, Note mode, Drum mode, Faders, Knobs. SELECT scrolls, BROWSER goes back. |
+| **Memory >** (v0.26) | Read-only: **Drum steps left**, **Note steps left** and **Memory used**: how many more lit steps still fit in the pool all 32 patterns share before the screen says FULL (a drum step takes 4 bytes, a melodic step 8, and since v0.39s the first step on a track also takes 16 bytes for that track's list of lit steps, so the counts are for steps on tracks already in use; a pattern counts as the larger of what it holds now and what is saved). |
+| **Shortcuts >** | read-only cheat sheets: Steps, Hold a step, Hold a mute btn, Patterns, PAT/SONG, Playing, Note mode, Drum mode, Faders, Knobs. SELECT scrolls, BROWSER goes back. |
 | **Save now** | writes anything waiting; says `saving...` or `nothing new`. |
 
 **Gone:** the light shows (v0.31r: PLASMA, SPARKLE ... WAVE, TRACKS, the scrolling text, CYCLE, the light speed, Idle
@@ -744,7 +757,7 @@ is for the ORC; `00`, `06`, `07` and `08` are useful to anyone (the crash readou
 | `08` | | the stack around the last fault (read only, v0.17c): `F0 7D 4F 52 43 08 01 <valid> <base: 5 bytes> <64 words x 5 bytes> F7` (332 bytes of data). Decode with `host_crash.py`. |
 | `09` | `<address: 5 bytes>` | read one 32-bit word (v0.17d, for debugging): answered `F0 7D 4F 52 43 09 <the address as sent> <value: 5 bytes> 00 F7`. An address that isn't RAM, flash or a register faults (the Fire restarts with a crash record). |
 | `0A` `0B` | | **gone since v0.36** (the ORC pads page's colours and on / off): ignored. `0C` (its pad presses, Fire -> ORC) is never sent. |
-| `0D` | `<n 0-31>` | **queue a pattern** (v0.30, for the ORC's scenes): exactly what PATTERN up / down and the pattern picker do. Playing (own or external clock): pattern n starts at the next bar (the PATTERN light blinks, the screen shows `>n`); n = the pattern already playing clears the queue. Stopped: it switches at once. (v0.42: there is no song mode any more; before, n was a song SLOT in song mode, the song jumped there at the bar.) The Fire answers `F0 7D 4F 52 43 0D <ok 0/1> <current pattern 0-31> <queued: pattern, 127 = none> <song: always 0 since v0.42> F7`. |
+| `0D` | `<n 0-31>` | **queue a pattern** (v0.30, for the ORC's scenes): exactly what PATTERN up / down and the pattern picker do. Playing (own or external clock): pattern n starts at the next bar (the PATTERN light blinks, the screen shows `>n`); n = the pattern already playing clears the queue. Stopped: it switches at once. In song mode n is a song SLOT instead: the song jumps there at the bar. (v0.42-v0.44 had no song mode; it is back since v0.45.) It ends a chain. The Fire answers `F0 7D 4F 52 43 0D <ok 0/1> <current pattern 0-31> <queued: pattern or slot, 127 = none> <song mode 0/1> F7`. |
 | `0E` | `0` / `1` | **bar messages** off / on (v0.30). Off at power-on: nothing is sent until the host asks. |
 | `0F` | **Fire -> ORC** (v0.30, while `0E 01`): `<pattern 0-31> <song slot, 127 = no song> <bar 0-127>` | a bar starts (step 0, 16, 32 ... while playing, own clock or external): sent right after that step's notes, the pattern = the one now playing (after a queued switch). The bar count runs from the start (0) and wraps at 128; a CONTINUE mid-bar sends nothing until the next bar. |
 
@@ -759,7 +772,7 @@ is for the ORC; `00`, `06`, `07` and `08` are useful to anyone (the crash readou
 | `1C` | `<row 0-8> <level hi> <level lo>` | one DAW row's 14-bit level only (v0.31f; a DAW fader moved). Never sent back. No answer. |
 | `1D` | **Fire -> host** (v0.31f): `<row> <level hi> <level lo>` | the user moved a DAW row on the Fire, once per change. A pad tap jumps to its column's level exactly as in FADERS; a knob moves the full 14-bit level with acceleration (a slow click = 1 of 16383, quicker turns 8 / 32 / 128). Never for a level the host set. |
 | `1E` | **Fire -> host** (v0.31f): `<0|1> <count 1-127>` | SELECT turned on the DAW page (`00` = back / up, `01` = on / down; count = detents, SHIFT + PATTERN = 4). The page never scrolls itself: the host moves its list (the Pi: one REAPER track per detent, the tracks then MASTER). |
-| `20` | `<sub> ...` | **remote input** (v0.31r, for troubleshooting: `fire_press.py` plays the Fire from the Pi). `20 00 01` arms it (and keeps it alive), `20 00 00` disarms (every input it holds is released); `20 01 <input 0-87> <1 press / 0 release>` (the input numbers of `fire_map.h`: pads 0-63, buttons 64-87); `20 02 <0-3 knob, 4 SELECT> <1 clockwise / 0 back> <detents 1-127>`; `20 03` releases everything it holds. Every one is answered `F0 7D 4F 52 43 20 <sub> <result: 0 ok, 1 not armed, 2 bad, 3 full> <armed 0/1> F7`. **Off at power-on**; armed, it ends by itself 5 s after the last `20` (a dead script can't leave SHIFT held). The presses and turns go through exactly the code real ones do (SHIFT held from the Pi lights SHIFT and makes a pad an accent); only the button scan itself is skipped. At most 7 inputs can be held from the host at once. |
+| `20` | `<sub> ...` | **remote input** (v0.31r, for troubleshooting: `fire_press.py` plays the Fire from the Pi). `20 00 01` arms it (and keeps it alive), `20 00 00` disarms (every input it holds is released); `20 01 <input 0-87> <1 press / 0 release>` (the input numbers of `fire_map.h`: pads 0-63, buttons 64-87); `20 02 <0-3 knob, 4 SELECT> <1 clockwise / 0 back> <detents 1-127>`; `20 03` releases everything it holds. Every one is answered `F0 7D 4F 52 43 20 <sub> <result: 0 ok, 1 not armed, 2 bad, 3 full> <armed 0/1> F7`. **Off at power-on**; armed, it ends by itself 5 s after the last `20` (a dead script can't leave SHIFT held). The presses and turns go through exactly the code real ones do (SHIFT held from the Pi lights SHIFT and does what a held SHIFT does); only the button scan itself is skipped. At most 7 inputs can be held from the host at once. |
 | `21` | `0` / `1` / `2` | **ORC mode** (v0.33) off / on / "still here". Always answered `F0 7D 4F 52 43 21 <0|1> F7` (the state now); the Fire sends the same frame by itself whenever the state changes (the menu, SHIFT + BROWSER, the 5 s quiet timeout). While on, the host must send any `21` at least every 5 s. |
 | `22` | **Fire -> host** (v0.33, ORC mode): `<note> <vel>` | a pad (notes 54-117, 54 = top left, velocity 100) or a button (Akai's note numbers: STEP 44 .. REC 53, PATTERN 31 / 32, BROWSER 33, GRID 34 / 35, SELECT push 25, KNOB MODE 26, the mute buttons 36-39; velocity 127) pressed, or let go (velocity 0). SysEx and not notes, because the sequencer's own notes leave on the same port. |
 | `23` | **Fire -> host** (v0.33, ORC mode): `<k> <rel>` | knob k (0-3) or SELECT (4) turned: 1..63 = that many detents up, 127..65 = down. |
@@ -778,7 +791,7 @@ Host values in `1A`-`1C` above 127 are clamped (a correct 7-bit frame never has 
 A pad or knob with no entry does nothing; pads are numbered `row x 16 + column` from the top left. The budget (all 8 pages together) is 4096 bytes: 8 pages of 64 pads + 16 knobs take 3912, the rest is room for ~30 SHIFT assignments. (Why a budget: see "UNIVERSAL mode".)
 
 The hello's version: 1 up to v0.29, **2** in v0.30 (`0D` / `0E` / `0F`), **3** in v0.31-v0.31c (the UNIVERSAL pages, `10`-`15`),
-**5** since v0.31d (the DAW page, `1A`-`1E`; 4 belonged to the rolled-back v0.32 and is never used); **6** since v0.31f (14-bit DAW levels, `1E <dir> <count>`). A host that sees 6 speaks the current DAW page. **7** since v0.31r (`20` remote input; `03`-`05` gone). **8** since v0.33 (`21`-`24` ORC mode). **9** since v0.34 (`25`); still 9 in v0.39 (v0.36 only dropped commands).
+**5** since v0.31d (the DAW page, `1A`-`1E`; 4 belonged to the rolled-back v0.32 and is never used); **6** since v0.31f (14-bit DAW levels, `1E <dir> <count>`). A host that sees 6 speaks the current DAW page. **7** since v0.31r (`20` remote input; `03`-`05` gone). **8** since v0.33 (`21`-`24` ORC mode). **9** since v0.34 (`25`); still 9 in v0.47 (v0.36 only dropped commands).
 
 **Senders (on the Pi, `~/fire_fw/`):**
 - `fire_press.py` plays the Fire remotely (command `20`, v0.31r): see `20` above. (`host_text.py`, command 05, went with the shows.)
