@@ -115,15 +115,15 @@ int main(void)
         v = 1; uni_knob_turn(kpb, &v, -1, m);
         CHECK(c && hi && m[1] == 0 && m[2] == 0, "pitch bend: 64 = centre 8192, 127 = 16383, 0 = 0");
     }
-    /* modes 0-2 = STEP / NOTE / DRUM, 3 FADERS, 4 UNIVERSAL, 5 the DAW page (v0.38: UNIVERSAL is NOTE's 2nd) */
-    CHECK(uni_perform_next(1, 1, 3, 5, 1) == 3 && uni_perform_next(3, 1, 3, 5, 1) == 5 && uni_perform_next(5, 1, 3, 5, 1) == 1,
-          "PERFORM with a DAW page: -> FADERS -> DAW page -> back");
-    CHECK(uni_perform_next(0, 2, 3, 5, 0) == 3 && uni_perform_next(3, 2, 3, 5, 0) == 2,
-          "PERFORM with no DAW page: -> FADERS -> back (no 3rd tap)");
-    CHECK(uni_perform_next(5, 0, 3, 5, 0) == 0, "on the DAW page when it is gone: PERFORM still goes back");
-    CHECK(uni_perform_next(4, 1, 3, 5, 1) == 3, "PERFORM from UNIVERSAL: FADERS (UNIVERSAL is no longer in its cycle)");
-    CHECK(uni_note_next(1, 1, 4) == 4 && uni_note_next(4, 1, 4) == 1 && uni_note_next(0, 1, 4) == 1 && uni_note_next(3, 1, 4) == 1
-          && uni_note_next(5, 1, 4) == 1, "NOTE: the keyboard -> UNIVERSAL -> back; from anywhere else -> the keyboard");
+    /* modes 0-2 = STEP / NOTE / DRUM, 3 FADERS, 4 UNIVERSAL, 5 the DAW page, 6 CHORD (v0.40: UNIVERSAL is PERFORM's 2nd) */
+    CHECK(uni_perform_next(1, 1, 3, 4, 5, 1) == 3 && uni_perform_next(3, 1, 3, 4, 5, 1) == 4 && uni_perform_next(4, 1, 3, 4, 5, 1) == 5
+          && uni_perform_next(5, 1, 3, 4, 5, 1) == 1, "PERFORM with a DAW page: -> FADERS -> UNIVERSAL -> DAW page -> back");
+    CHECK(uni_perform_next(0, 2, 3, 4, 5, 0) == 3 && uni_perform_next(3, 2, 3, 4, 5, 0) == 4 && uni_perform_next(4, 2, 3, 4, 5, 0) == 2,
+          "PERFORM with no DAW page: -> FADERS -> UNIVERSAL -> back");
+    CHECK(uni_perform_next(5, 0, 3, 4, 5, 0) == 0, "on the DAW page when it is gone: PERFORM still goes back");
+    CHECK(uni_perform_next(6, 1, 3, 4, 5, 1) == 3, "PERFORM from CHORD: FADERS");
+    CHECK(uni_note_next(1, 1, 6) == 6 && uni_note_next(6, 1, 6) == 1 && uni_note_next(0, 1, 6) == 1 && uni_note_next(4, 1, 6) == 1
+          && uni_note_next(5, 1, 6) == 1, "NOTE: the keyboard -> CHORD -> back; from anywhere else (UNIVERSAL too) -> the keyboard");
 
     /* on-Fire edit */
     {

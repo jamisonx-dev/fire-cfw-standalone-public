@@ -18,7 +18,7 @@ static inline int hold_of(uint8_t c) { int h = c >> 6; return h <= H_SLIDE ? h :
 
 bool cond_ok(int cond, uint32_t iter, bool fill); /* iter = how many times the track has looped */
 
-typedef struct { uint8_t note[3], n, chan, mode; } held_notes_t;   /* notes a TIE / SLIDE step is holding */
+typedef struct { uint8_t note[4], n, chan, mode; } held_notes_t;   /* (v0.43: 4 notes) */   /* notes a TIE / SLIDE step is holding */
 typedef struct {
     void (*cc)(uint8_t ch, uint8_t cc, uint8_t value);
     void (*on)(uint8_t ch, uint8_t note, uint8_t vel);
@@ -26,7 +26,7 @@ typedef struct {
 } play_out_t;
 
 /* Play a lit step that passed its condition and chance: the lock CC (if the step has a value and the
- * track a CC), then its notes (the drum note, or the melodic note + chord), handing over from what a
+ * track a CC), then its notes (the drum note, or the melodic note + chord: up to 4 since v0.43), handing over from what a
  * previous TIE / SLIDE step holds in *h:
  *   - a note already held carries on (no restrike);
  *   - after a TIE the other held notes end BEFORE the new ones start;
@@ -34,7 +34,7 @@ typedef struct {
  * If this step is itself TIE / SLIDE, its notes go into *h (held until the track's next note) and
  * the return is 0. Otherwise *h is emptied and the notes are returned in notes[] for main.c to gate. */
 int play_step_notes(const step_t *v, bool mel, uint8_t drum_note, uint8_t ch, uint8_t lock_cc, uint8_t vel,
-                    held_notes_t *h, const play_out_t *o, uint8_t notes[3]);
+                    held_notes_t *h, const play_out_t *o, uint8_t notes[4]);
 void play_release(held_notes_t *h, const play_out_t *o);   /* end whatever *h holds */
 
 /* External clock: called on each clock tick, pos = tick within the 12-tick pair of steps, late = how

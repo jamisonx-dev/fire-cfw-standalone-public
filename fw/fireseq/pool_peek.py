@@ -9,10 +9,12 @@ except Exception:
 import mido
 
 HDR = [0x7D, 0x4F, 0x52, 0x43]
-POOL, PATS, TRACKS = 20480, 32, 32
+PATS, TRACKS = 32, 32
 NBLK = PATS * TRACKS
 nm = subprocess.run(["arm-none-eabi-nm", sys.argv[1]], capture_output=True, text=True).stdout
 sym = {l.split()[2]: int(l.split()[0], 16) for l in nm.splitlines() if len(l.split()) == 3}
+_sz = subprocess.run(["arm-none-eabi-nm", "-S", sys.argv[1]], capture_output=True, text=True).stdout
+POOL = next(int(l.split()[1], 16) for l in _sz.splitlines() if l.split()[-1] == "pool")   # 20480 up to v0.39m, 24576 from v0.39s (maps in it)
 o = mido.open_output(next(n for n in mido.get_output_names() if ("FLAME seq" in n or "ORC FW seq" in n)))
 i = mido.open_input(next(n for n in mido.get_input_names() if ("FLAME seq" in n or "ORC FW seq" in n)))
 
@@ -49,7 +51,7 @@ used = off[NBLK]
 counted = sum(max(l, s) for l, s in zip(live, saved))
 print(f"pool bytes used (live): {used} of {POOL}")
 print(f"counted by the refuse rule (max of live / saved per pattern): {counted} -> room {max(0, POOL - counted)} B"
-      f" = {max(0, POOL - counted) // 3} drum steps")
+      f" = {max(0, POOL - counted) // 4} drum steps")
 busy = [(p + 1, live[p], saved[p]) for p in range(PATS) if live[p] or saved[p]]
 print("patterns (number, live B, saved B):", busy)
 print("offsets monotone:", all(off[k] <= off[k + 1] for k in range(NBLK)), " last block end == used:", off[NBLK] == used)

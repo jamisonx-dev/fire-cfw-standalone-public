@@ -77,11 +77,12 @@ int uni_latch_release(uni_latch_t L[UNI_LATCH_MAX], int pad, uint8_t *out, int c
  * unassigned, or already at the end). Pitch bend: val 64 = centre, sent as 14 bits. */
 int uni_knob_turn(uni_knob_t k, uint8_t *val, int d, uint8_t m[3]);
 /* v0.38 (the owner 2026-11-13: "one secondary function across the board"): every mode button's second tap is its own
- * second view. PERFORM tapped: any mode -> FADERS; FADERS -> the host's DAW page (only while has_daw), else back to
- * `before`; the DAW page -> `before`. (v0.31-v0.37 went FADERS -> UNIVERSAL -> DAW page -> back.) */
-int uni_perform_next(int mode, int before, int m_fader, int m_daw, int has_daw);
-/* v0.38 NOTE pressed: on the keyboard (m_note) -> UNIVERSAL; anywhere else, UNIVERSAL included -> the keyboard. */
-int uni_note_next(int mode, int m_note, int m_uni);
+ * second view. v0.40 (the owner 2026-11-30: UNIVERSAL is FADERS' second): PERFORM tapped: any mode -> FADERS; FADERS ->
+ * UNIVERSAL; UNIVERSAL -> the host's DAW page (only while has_daw), else back to `before`; the DAW page -> `before`.
+ * (v0.38-v0.39: FADERS -> DAW page -> back, UNIVERSAL was NOTE's second.) */
+int uni_perform_next(int mode, int before, int m_fader, int m_uni, int m_daw, int has_daw);
+/* NOTE tapped: on the keyboard (m_note) -> its second view (v0.40 CHORD mode, was UNIVERSAL); anywhere else -> the keyboard. */
+int uni_note_next(int mode, int m_note, int m_second);
 
 /* ---- on-Fire editing ----
  * Knob page 0: 1 type, 2 channel, 3 number, 4 on value (velocity for notes); page 1: 1 off value, 2 colour (base only).

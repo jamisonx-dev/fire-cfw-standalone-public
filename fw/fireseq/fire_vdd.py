@@ -31,8 +31,8 @@ def main(a):
     elf = a[0]
     out = subprocess.run(["arm-none-eabi-nm", elf], capture_output=True, text=True).stdout
     addr = next(int(l.split()[0], 16) for l in out.splitlines() if l.split()[-1] == "vdd_stat")
-    o = mido.open_output(next(n for n in mido.get_output_names() if ("FLAME seq" in n or "ORC FW seq" in n)))
-    i = mido.open_input(next(n for n in mido.get_input_names() if ("FLAME seq" in n or "ORC FW seq" in n)))
+    o = mido.open_output(next(n for n in mido.get_output_names() if ("FLAME seq" in n or "ORC FW seq" in n or "FL STUDIO FIRE" in n)))
+    i = mido.open_input(next(n for n in mido.get_input_names() if ("FLAME seq" in n or "ORC FW seq" in n or "FL STUDIO FIRE" in n)))
 
     def ask(data, want, timeout=1.0):
         for _ in i.iter_pending():

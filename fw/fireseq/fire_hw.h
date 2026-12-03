@@ -34,6 +34,7 @@ int fire_event(void);
 bool fire_held(int idx);
 
 int fire_encoder_take(void);        /* SELECT clicks since last call (+ = clockwise) */
+int fire_encoder_pending(void);     /* the same count WITHOUT taking it (v0.40) */
 
 void fire_knobs_poll(void);         /* call ~every 5 ms from the main loop */
 int fire_knob_take(int k);          /* detents turned since last call for knob 0-3 (+ = clockwise) */

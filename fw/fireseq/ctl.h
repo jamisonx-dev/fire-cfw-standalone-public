@@ -95,6 +95,24 @@ int ctl_row_release(int *held, int *turned, uint8_t *consumed, int row);   /* 1 
  * lit one, that one's tap counts NOW (it turns off), then the new pad is the held one. */
 int ctl_step_displace(int held_pad, int was_lit, int turned);               /* 1 = the held pad's tap counts now: turn its step off */
 
+/* ---- several step pads held at once (v0.40, the owner 2026-11-20: holding several steps and adjusting them all at once) ----
+ * Replaces the one-slot hold above in main.c. Every pad still down is in the set; a knob or SELECT turned while they are
+ * held edits ALL of them, and marks each one "turned". A pad let go untouched turns its step off (a tap), so pressing
+ * several lit steps together and letting go still clears them all (the 11-11 fix), now on release instead of on the next
+ * press. A pad that joins after a turn starts untouched. The newest pad is the last one (the screen shows it). */
+#define CTL_HOLD_MAX 16
+typedef struct { int8_t pad, t; uint8_t s, was_lit, turned; } ctl_hstep_t;
+typedef struct { ctl_hstep_t e[CTL_HOLD_MAX]; int n; } ctl_hold_t;
+int ctl_hold_add(ctl_hold_t *h, int pad, int t, int s, int was_lit);       /* index it landed at, -1 = the set is full (not held) */
+int ctl_hold_release(ctl_hold_t *h, int pad, int *t, int *s);             /* 1 = a tap: turn step (t, s) off; 0 = edited / was off; -1 = not held */
+void ctl_hold_turned(ctl_hold_t *h);                                       /* a knob / SELECT moved: every pad held now was edited */
+void ctl_hold_clear(ctl_hold_t *h);
+
+/* ---- per-step velocity (v0.40): a step's own 1-127, set with SELECT while it is held ---- */
+int ctl_step_vel(int level_vel, int vel);    /* what a step sends: its own velocity, or (0) its level's */
+int ctl_vel_turn(int cur, int d);            /* cur + d, kept to 1-127 (never 0 = a note-off) */
+int ctl_vel_bright(int vel);                 /* a step pad's brightness 1-7 for a velocity (60 -> 2, 100 -> 4, 127 -> 7 = the levels') */
+
 /* ---- per-track volume (v0.23, the STEP faders; the owner: "the fader corresponds to the volume of the track") ----
  * A track's level 0-127 scales the velocity of every note it plays. It is stored in one saved byte per track where 0 means
  * "full" (127), so an older save (all zeros) plays exactly as before; 1 .. 127 = level 0 .. 126. */

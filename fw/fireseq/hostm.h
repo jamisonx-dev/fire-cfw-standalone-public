@@ -49,6 +49,19 @@ uint8_t hm_rel(int d);              /* detents -> one relative value (clamped to
 
 /* SHIFT + BROWSER: is this event the way out? (shift_held = SHIFT is down now) */
 int hm_exit(int ev, int shift_held);
+
+/* ---- FL Studio mode (v0.39f): the Fire as Akai's own firmware shows itself to FL Studio ----
+ * USB: Akai's ID 09e8:0043, "FL STUDIO FIRE", one port (usb_descriptors.c). In: 65 / 0E as above (hm_byte), plus the
+ * BUTTON LIGHTS as control changes B0 <button> <value> (hm_cc). Out: presses as plain notes (90 <note> <vel> /
+ * 80 <note> 00, the same note numbers as ORC mode), the knobs as B0 10-13 <rel>, SELECT turned as B0 76 <rel>.
+ * Light values as FL's Fire script sends them (fire-nfx copies them): one colour 0 off / 1 dull / 2 bright; two colours
+ * 0 off / 1 dull A / 2 dull B / 3 bright A / 4 bright B; CC 1B = the KNOB MODE lights, bits 0-3, 0x10 = all off. */
+enum { USB_FLAME = 0, USB_FL = 1 };                /* which identity the Fire shows at power-up (usb_descriptors.c) */
+extern uint8_t usb_ident;
+#define HM_FL_KNOB_CC   0x10        /* knob k = CC 0x10 + k */
+#define HM_FL_SELECT_CC 0x76
+int hm_fl_input(int ev, uint8_t out[3]);   /* a chain event -> a 3-byte note message; 0 = no meaning */
+int hm_cc(uint8_t cc, uint8_t val);        /* a button-light CC: 1 = handled, 0 = not a light */
 /* Has the host been quiet too long? (unsigned: right across the 49-day wrap) */
 int hm_quiet(uint32_t now_ms, uint32_t seen_ms);
 

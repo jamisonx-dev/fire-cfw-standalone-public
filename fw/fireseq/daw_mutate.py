@@ -46,8 +46,8 @@ M = [
  ("ctl.c", "(uint8_t)(mx ? (c[i] * 7 + mx / 2) / mx : 6)", "(uint8_t)(c[i] * 7 / 127)"),
  ("ctl.c", "out[5] = 0x1D;", "out[5] = 0x1C;"),
  ("ctl.c", "out[6] = (uint8_t)(dir > 0 ? 1 : 0);", "out[6] = (uint8_t)(dir < 0 ? 1 : 0);"),
- ("uni.c", "    if (mode == m_fader) return has_daw ? m_daw : before;", "    if (mode == m_fader) return m_daw;"),   # v0.38: the rule moved to FADERS
- ("uni.c", "    if (mode == m_fader) return has_daw ? m_daw : before;", "    if (mode == m_fader) return before;"),
+ ("uni.c", "    if (mode == m_uni) return has_daw ? m_daw : before;", "    if (mode == m_uni) return m_daw;"),   # v0.40: the rule moved to UNIVERSAL
+ ("uni.c", "    if (mode == m_uni) return has_daw ? m_daw : before;", "    if (mode == m_uni) return before;"),
  ("uni.c", "    if (mode == m_daw) return before;\n", ""),
  ("screens.c", "draw_text_n(0, y, name[r], SCR_FADER_NAME, 1);", "draw_text(0, y, name[r], 1);"),
  ("screens.c", "            else if (name) { o = put_str(b, \"row \"); put_int(o, f[r].num); draw_text(0, y, b, 1); }\n", ""),

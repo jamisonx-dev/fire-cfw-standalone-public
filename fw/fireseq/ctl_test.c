@@ -5,7 +5,7 @@
 #include "ctl.h"
 
 static int fails, checks;
-#define EXPECTED 172
+#define EXPECTED 188
 #define CHECK(c, msg) do { checks++; if (!(c)) { printf("FAIL: %s\n", msg); fails++; } } while (0)
 
 int main(void)
@@ -242,6 +242,55 @@ int main(void)
         }
         off += (pad >= 0 && lit && !turned);                                  /* release of the newest = off, as before */
         CHECK(off == 3, "three lit steps held together all turn off (two on the later presses, the last on release)");
+    }
+
+    /* ---------------- v0.40: several step pads held at once ---------------- */
+    {
+        ctl_hold_t h; ctl_hold_clear(&h);
+        int t, s, offs = 0;
+        ctl_hold_add(&h, 3, 0, 3, 1); ctl_hold_add(&h, 7, 0, 7, 1); ctl_hold_add(&h, 11, 1, 11, 1);
+        CHECK(h.n == 3 && h.e[2].pad == 11, "three lit pads held: all three are in the set, the newest last");
+        for (int p = 3; p <= 11; p += 4) offs += ctl_hold_release(&h, p, &t, &s) == 1;
+        CHECK(offs == 3 && h.n == 0, "...let go untouched, each one is a tap: all three steps turn off (the 11-11 fix kept)");
+
+        ctl_hold_add(&h, 3, 0, 3, 1); ctl_hold_add(&h, 7, 0, 7, 1);
+        ctl_hold_turned(&h);                                                  /* SELECT / a knob while both are down */
+        int a = ctl_hold_release(&h, 7, &t, &s), b = ctl_hold_release(&h, 3, &t, &s);
+        CHECK(a == 0 && b == 0 && t == 0 && s == 3, "edited together: letting go erases neither (any order)");
+
+        ctl_hold_add(&h, 3, 0, 3, 1); ctl_hold_turned(&h); ctl_hold_add(&h, 9, 2, 9, 1);
+        CHECK(ctl_hold_release(&h, 9, &t, &s) == 1 && t == 2 && s == 9, "a pad that joins AFTER a turn was not edited: its tap still counts");
+        CHECK(ctl_hold_release(&h, 3, &t, &s) == 0, "...and the edited one stays");
+
+        ctl_hold_add(&h, 5, 0, 5, 0);
+        CHECK(ctl_hold_release(&h, 5, &t, &s) == 0, "a press that lit a step: letting go keeps it");
+        CHECK(ctl_hold_release(&h, 5, &t, &s) == -1, "a pad not held: nothing");
+
+        for (int p = 0; p < CTL_HOLD_MAX; p++) ctl_hold_add(&h, p, 0, p, 1);
+        CHECK(ctl_hold_add(&h, 40, 0, 40, 1) == -1 && h.n == CTL_HOLD_MAX, "a full set refuses one more (it stays lit, just not held)");
+        CHECK(ctl_hold_add(&h, 2, 0, 2, 1) == CTL_HOLD_MAX - 1 && h.e[CTL_HOLD_MAX - 1].pad == 2 && h.n == CTL_HOLD_MAX,
+              "a pad already held pressed again becomes the newest, never a second entry");
+        ctl_hold_clear(&h);
+        CHECK(h.n == 0, "clear empties the set");
+    }
+
+    /* ---------------- v0.40: per-step velocity ---------------- */
+    CHECK(ctl_step_vel(100, 0) == 100 && ctl_step_vel(60, 0) == 60 && ctl_step_vel(100, 87) == 87 && ctl_step_vel(127, 1) == 1,
+          "a step plays its own velocity; 0 = its level's (so every older step plays exactly as before)");
+    CHECK(ctl_step_vel(100, 200) == 127, "a junk byte never sends more than 127");
+    CHECK(ctl_vel_turn(100, 1) == 101 && ctl_vel_turn(100, -10) == 90 && ctl_vel_turn(5, -10) == 1 && ctl_vel_turn(120, 10) == 127,
+          "SELECT moves it by one (ALT: ten), kept to 1-127: never 0 (a note-off)");
+    {
+        int lo = 100, hi = 120, d = 15;                                      /* two held steps, both turned +15 */
+        lo = ctl_vel_turn(lo, d); hi = ctl_vel_turn(hi, d);
+        CHECK(lo == 115 && hi == 127, "several held steps move by the same amount; each stops at 127 on its own");
+    }
+    CHECK(ctl_vel_bright(60) == 2 && ctl_vel_bright(100) == 4 && ctl_vel_bright(127) == 7 && ctl_vel_bright(1) == 1,
+          "pad brightness of a velocity matches the levels' (soft 2, normal 4, accent 7), never dark");
+    {
+        int mono = 1;
+        for (int v = 2; v <= 127; v++) if (ctl_vel_bright(v) < ctl_vel_bright(v - 1)) mono = 0;
+        CHECK(mono, "louder is never dimmer");
     }
 
     /* ---------------- per-track volume (the STEP faders) ---------------- */

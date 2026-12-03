@@ -2,12 +2,20 @@
  *
  * Each (pattern, track) has a 128-bit map of which steps are lit, and its lit steps' data packed in
  * step order inside one shared pool. The blocks sit in the pool in (pattern, track) order, so a
- * pattern's data is one contiguous run, which is also how it is saved.
+ * pattern's data is one contiguous run.
+ *
+ * v0.39s: a block with no lit steps takes 0 bytes; a block with any is [its map, ST_MAPB = 16 bytes][its entries].
+ * (Until v0.39m the maps of all 1024 blocks lived in a fixed 16 KB array, empty or not: 125 of 1024 were in use on the
+ * owner's Fire. So a track's first step costs 16 + 3 / 6 bytes, the rest 3 / 6; the pool grew 20 -> 24 KB, RAM -12 KB.)
+ * The saved record below did NOT change: its head still holds all N maps, and its data is the entries only.
  *
  * A lit step's entry (fields are only ever APPENDED, so an older, shorter entry loads as a prefix
  * with the rest zero = default):
- *   drum tracks    [0] step byte  [1] condition  [2] lock
- *   melodic tracks [0] step byte  [1] note       [2] condition  [3] lock  [4] chord 2nd  [5] chord 3rd
+ *   drum tracks    [0] step byte  [1] condition  [2] lock  [3] velocity (v0.40)
+ *   melodic tracks [0] step byte  [1] note       [2] condition  [3] lock  [4] chord 2nd  [5] chord 3rd  [6] velocity (v0.40)
+ *                  [7] chord 4th (v0.43: a record from v0.40-v0.42 has 7-byte entries and loads with it 0 = none)
+ * Velocity 0 = the level's (soft 60 / normal 100 / accent 127), else the step's own 1-127. An older record's entries
+ * load with it 0 (= exactly as they played before); an older firmware loading a newer record keeps the first bytes.
  * Step byte bits 0-1 level (0 = off: setting it removes the step), 2-3 chance, 4-5 ratchet, 6-7 gate.
  * Condition 0 = none (codes: see main.c). Lock 0 = none, else CC value + 1.
  * Chord: signed semitones from the step's note, 0 = no extra note.
@@ -33,9 +41,10 @@
 #define ST_MEL_END 24                               /* (24-31: drum entries) */
 #define ST_TRACKS_V2 24                             /* tracks in a v1 / v2 record */
 #define ST_MAXSTEPS 128
-#define ST_POOL 20480u                              /* bytes shared by all patterns' lit steps */
-#define ST_DRUM_SIZE 3u
-#define ST_MEL_SIZE 6u
+#define ST_POOL 24576u                              /* bytes shared by all patterns' lit steps + used tracks' maps (v0.39s; was 20480 + a 16 KB map array) */
+#define ST_MAPB 16u                                 /* a used block's map (128 bits) at its front */
+#define ST_DRUM_SIZE 4u                             /* v0.40: + velocity (was 3) */
+#define ST_MEL_SIZE 8u                              /* v0.40: + velocity (was 6); v0.43: + the chord's 4th note (was 7) */
 #define ST_REC_HDR (4 + ST_TRACKS + ST_TRACKS * 16) /* 548: head + lengths + maps */
 #define ST_REC_HDR_V2 (4 + ST_TRACKS_V2 + ST_TRACKS_V2 * 16)   /* 412 */
 #define ST_REC_HDR_V1 (ST_TRACKS_V2 + ST_TRACKS_V2 * 16)       /* 408 */
@@ -47,6 +56,8 @@ typedef struct {
     uint8_t cond;                                   /* condition, 0 = none */
     uint8_t lock;                                   /* 0 = none, else CC value + 1 */
     int8_t ch2, ch3;                                /* melodic chord: semitones from the note, 0 = none */
+    uint8_t vel;                                    /* v0.40: 0 = the level's velocity, else 1-127 */
+    int8_t ch4;                                     /* v0.43: the chord's 4th note, semitones from the note, 0 = none */
 } step_t;
 
 extern uint8_t steps_len[ST_PATTERNS][ST_TRACKS];   /* 1-128, 0 = 16 */
@@ -65,6 +76,7 @@ bool steps_set(int p, int t, int s, uint8_t b, uint8_t note);
 bool steps_set_byte(int p, int t, int s, uint8_t b);   /* change the step byte only */
 bool steps_copy_pattern(int src, int dst);          /* steps + lengths; false = no room (dst unchanged) */
 bool steps_track_empty(int t);                      /* no lit step in any pattern */
+bool steps_track_used(int p, int t);                /* v0.41: track t has a lit step in pattern p */
 uint32_t steps_used(void);                          /* pool bytes in use */
 uint32_t steps_room(void);                          /* pool bytes still free, by the rule that refuses a new step (see steps.c) */
 uint32_t steps_pattern_size(int p);                 /* pool bytes pattern p uses now */

@@ -139,6 +139,45 @@ int ctl_row_release(int *held, int *turned, uint8_t *consumed, int row)
 
 int ctl_step_displace(int held_pad, int was_lit, int turned) { return held_pad >= 0 && was_lit && !turned; }
 
+int ctl_hold_add(ctl_hold_t *h, int pad, int t, int s, int was_lit)
+{
+    for (int i = 0; i < h->n; i++)
+        if (h->e[i].pad == pad) {                   /* (a repeat press of a pad already held: it becomes the newest) */
+            ctl_hstep_t keep = h->e[i];
+            for (int j = i; j < h->n - 1; j++) h->e[j] = h->e[j + 1];
+            h->e[h->n - 1] = keep;
+            return h->n - 1;
+        }
+    if (h->n >= CTL_HOLD_MAX) return -1;
+    ctl_hstep_t *e = &h->e[h->n];
+    e->pad = (int8_t)pad; e->t = (int8_t)t; e->s = (uint8_t)s; e->was_lit = was_lit ? 1 : 0; e->turned = 0;
+    return h->n++;
+}
+
+int ctl_hold_release(ctl_hold_t *h, int pad, int *t, int *s)
+{
+    for (int i = 0; i < h->n; i++) {
+        if (h->e[i].pad != pad) continue;
+        ctl_hstep_t e = h->e[i];
+        for (int j = i; j < h->n - 1; j++) h->e[j] = h->e[j + 1];
+        h->n--;
+        *t = e.t; *s = e.s;
+        return e.was_lit && !e.turned;
+    }
+    return -1;
+}
+
+void ctl_hold_turned(ctl_hold_t *h) { for (int i = 0; i < h->n; i++) h->e[i].turned = 1; }
+void ctl_hold_clear(ctl_hold_t *h) { h->n = 0; }
+
+int ctl_step_vel(int level_vel, int vel) { return vel > 0 ? (vel > 127 ? 127 : vel) : level_vel; }
+int ctl_vel_turn(int cur, int d) { int v = cur + d; return v < 1 ? 1 : v > 127 ? 127 : v; }
+int ctl_vel_bright(int vel)
+{
+    int k = (vel * vel * 7 + 127 * 127 / 2) / (127 * 127);   /* squared, like the ear hears it: 60 -> 2, 100 -> 4, 127 -> 7 */
+    return k < 1 ? 1 : k > 7 ? 7 : k;
+}
+
 int ctl_trk_level(uint8_t stored) { return stored == 0 ? 127 : (stored > 127 ? 127 : stored - 1); }
 
 uint8_t ctl_trk_store(int level)

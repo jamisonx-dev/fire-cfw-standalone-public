@@ -84,8 +84,8 @@ def main(argv):
         elf = "auto"
     lines = []
     say = lines.append
-    outs = [n for n in mido.get_output_names() if ("FLAME seq" in n or "ORC FW seq" in n)]
-    ins = [n for n in mido.get_input_names() if ("FLAME seq" in n or "ORC FW seq" in n)]
+    outs = [n for n in mido.get_output_names() if ("FLAME seq" in n or "ORC FW seq" in n or "FL STUDIO FIRE" in n)]
+    ins = [n for n in mido.get_input_names() if ("FLAME seq" in n or "ORC FW seq" in n or "FL STUDIO FIRE" in n)]
     if not outs or not ins:
         print("no Fire found (its MIDI port is called 'ORC FW ...'; it may be in DFU / update mode)")
         return 1

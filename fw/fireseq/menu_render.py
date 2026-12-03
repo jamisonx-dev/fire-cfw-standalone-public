@@ -22,6 +22,8 @@ arrays = {m.group(1): re.findall(r'"([^"]*)"', m.group(2))
 titles = re.findall(r'"([^"]*)"', re.search(r"MENU_TITLE\[MENU_PAGES\] = \{(.*?)\};", SRC, re.S).group(1))
 body = re.search(r"static const mitem_t MENU\[\] = \{(.*?)\n\};", SRC, re.S).group(1)
 items = re.findall(r'\{"([^"]*)",\s*(\d+),\s*(MK_\w+),\s*([^,]+),\s*([^,]+),\s*([^,]+),', body)
+minfo = re.search(r"static const minfo_t MINFO\[\] = \{(.*?)\n\};", SRC, re.S).group(1)   # v0.40e: the shortcut lines
+items += [(n, p, "MK_INFO", "0", "0", "0") for n, p in re.findall(r'\{"([^"]*)",\s*(\d+)\}', minfo)]
 
 WIDEST = {"MK_SUB": ">", "MK_TEMPO": "300 bpm", "MK_SWING": "75%", "MK_CLOCK": "off", "MK_KBANK": "4",
           "MK_KSEL": "4D", "MK_KFN": "CC 127", "MK_KCH": "ch 16", "MK_KMODE": "absolute", "MK_INFO": "",

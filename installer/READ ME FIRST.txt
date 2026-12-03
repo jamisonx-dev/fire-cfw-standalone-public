@@ -1,10 +1,13 @@
-AKAI FIRE CUSTOM FIRMWARE "FLAME" (v0.39m) - INSTALLER FOR WINDOWS, macOS AND LINUX
+AKAI FIRE CUSTOM FIRMWARE "FLAME" (v0.47) - INSTALLER FOR WINDOWS, macOS AND LINUX
 =================================================================================
 
 What this does
 --------------
 Turns your Akai Fire into a standalone step sequencer (see the project page for everything it does):
 https://github.com/jamisonx-dev/fire-cfw-standalone-public
+
+How to play it: "USER GUIDE.md" in this folder (opens in any text editor) has every control. On the Fire
+itself, BROWSER > Shortcuts lists the main ones.
 
 Before it changes anything, it backs up your Fire's whole memory, including Akai's original firmware.
 You can go back to Akai's firmware any time with one double-click.
@@ -67,7 +70,7 @@ What's in the "files" folder
 ----------------------------
 fire_tool.ps1             the Windows script both .bat files run (plain text, readable)
 fire_tool.sh              the macOS / Linux script both .command files run (plain text, readable)
-fire_custom_v0.39m.bin    the firmware, built from the project's public source
+fire_custom_v0.47.bin     the firmware, built from the project's public source
 dfu-util.exe              Windows only: dfu-util 0.11, the standard open-source flashing tool (GPL-2.0)
                           https://dfu-util.sourceforge.net  (license: files\COPYING.dfu-util)
 qmk_driver_installer.exe  Windows only: installs the WinUSB driver for update mode, from the QMK keyboard
@@ -75,5 +78,5 @@ qmk_driver_installer.exe  Windows only: installs the WinUSB driver for update mo
 
 By hand, with dfu-util and the Fire in update mode (what the scripts do, without their checks):
   back up:  dfu-util -a 0 -s 0x08000000:262144 -U my_fire_backup.bin
-  install:  dfu-util -a 0 -s 0x08008000:98304 -D fire_custom_v0.39m.bin
+  install:  dfu-util -a 0 -s 0x08008000:98304 -D fire_custom_v0.47.bin
   restart:  dfu-util -a 0 -s 0x08000000:leave

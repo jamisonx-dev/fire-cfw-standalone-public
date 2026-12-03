@@ -86,11 +86,24 @@ def lit(p):
     """{track index: [steps]} of pattern p (0-31) from the step maps."""
     out = {}
     for t in range(32):
-        words = [peek(S["map"] + 16 * (p * 32 + t) + 4 * w) for w in range(4)]
+        k = p * 32 + t
+        if "map" in S:                                # up to v0.39m: a fixed map array
+            words = [peek(S["map"] + 16 * k + 4 * w) for w in range(4)]
+        else:                                         # v0.39s on: a used block starts with its 16-byte map, an empty one is 0 bytes
+            o0, o1 = blk_off(k), blk_off(k + 1)
+            words = [int.from_bytes(bytes(byte(S["pool"] + o0 + 4 * w + j) for j in range(4)), "little") if o1 > o0 else 0 for w in range(4)]
         st = [w * 32 + b for w in range(4) for b in range(32) if words[w] >> b & 1]
         if st:
             out[t] = st
     return out
+
+
+def blk_off(k):
+    """off[k]: pool offset of (pattern, track) block k"""
+    return (peek(S["off"] + 2 * (k & ~1)) >> (16 * (k & 1))) & 0xFFFF
+
+
+ENTRY_AT = 0 if "map" in S else 16                    # where a block's entries start (after its map from v0.39s)
 
 
 def press(*a):
@@ -160,14 +173,15 @@ try:
     check(set(got) <= {first_drum, m}, "nothing on any other track (no track claimed)")
     if got.get(m):
         # melodic step bytes (steps.h step_t): b, note, cond, lock, ch2, ch3
-        base = (peek(S["off"] + 2 * ((empty * 32 + m) & ~1)) >> (16 * ((empty * 32 + m) & 1))) & 0xFFFF
+        base = blk_off(empty * 32 + m) + ENTRY_AT
         b = [byte(S["pool"] + base + k) for k in range(6)]
         print("  M step bytes:", [hex(x) for x in b])
         sgn = lambda x: x - 256 if x > 127 else x
         check(b[1] == 60 and sorted([sgn(b[4]), sgn(b[5])]) == [4, 7], "the chord is C4 + 4 + 7 (C major)")
     if got.get(first_drum) and len(got[first_drum]) == 2:
-        base = (peek(S["off"] + 2 * ((empty * 32 + first_drum) & ~1)) >> (16 * ((empty * 32 + first_drum) & 1))) & 0xFFFF
-        lv = sorted(byte(S["pool"] + base + 3 * j) & 3 for j in range(2))
+        base = blk_off(empty * 32 + first_drum) + ENTRY_AT
+        dsz = int(re.search(r"#define ST_DRUM_SIZE (\d+)u", open(os.path.join(HERE, "steps.h"), encoding="utf-8").read()).group(1))
+        lv = sorted(byte(S["pool"] + base + dsz * j) & 3 for j in range(2))   # (a drum entry: 3 bytes, 4 from v0.40)
         check(lv == [1, 3], f"velocity 50 -> soft, 127 -> accent (levels {lv})")
 finally:
     # ---- 4. undo, back to his pattern ----

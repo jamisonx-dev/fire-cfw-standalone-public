@@ -242,5 +242,8 @@ Emulator (`../tools/`, PC, Unicorn):
   `roll_g(t, g)` while gstep runs on), **16 levels** (DRUM group map 2), **knob banks per section** (STEP keeps
   `kb_*`, NOTE / DRUM / MPC remote = appended `kbx_*`, copied from STEP once; `kctx()`). `global_t` ends at 566.
   RAM: 60.3 KB bss+data (map 16 KB, pool 20 KB, undo 3 KB), ~5.2 KB left for the stack. Flash ~73 of 96 KB.
+  **v0.39s (2026-11-30):** the map array is gone (each used track's 16-byte map sits in the pool in front of its
+  entries; an empty track takes 0 bytes), pool 24 KB, the note-off / ratchet queues packed, the settings copy replaced
+  by a checksum: RAM used to `_enoinit` 0x2000b8a0 = ~46 KB, ~18 KB left for the stack (was ~4.3 KB). Saved records unchanged.
 - Open: the 2026-10-13 22:09 crash (USER_GUIDE "Crashes").
 - Next candidates: pad velocity (research log and leads: `VELOCITY_NOTES.md`), knob touch.

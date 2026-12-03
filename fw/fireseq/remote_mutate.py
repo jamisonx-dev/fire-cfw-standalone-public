@@ -22,6 +22,7 @@ M = [  # (old, new)
 red = 0
 p = os.path.join(d, "remote.c")
 orig = open(p, encoding="utf-8", newline="").read()
+orig = orig.replace("\r\n", "\n")                   # (2026-11-30: a Windows checkout gives CRLF; the multi-line patterns are LF)
 for a, b in M:
     if a not in orig:
         print("NOT APPLIED:", a[:60]); continue

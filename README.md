@@ -84,7 +84,8 @@ running Fire to switch to update mode by itself; on a Mac you do the button comb
 **Upgrading from an earlier version:** run Install again. It sees your saved patterns and asks: **K** keeps them (the
 new firmware loads them), **F** erases them, **C** stops. Either way they are in the backup it just made.
 
-The installer itself is unchanged since v0.39 (v0.39m only swaps the firmware file inside it). How it was tested for
+The installer itself is unchanged since v0.39 (v0.39m and v0.47 swap the firmware file inside it; since v0.47 the zip
+also holds `USER GUIDE.md`). How it was tested for
 v0.39 (2026-11-13, on the author's Fire, from that release's files):
 - **Windows 10:** install keeping patterns (found the Fire by itself, as "FLAME" and as v0.29b's "ORC FW seq"); restore
   Akai's original (the chip read back byte for byte equal to the original); a fresh install on Akai's firmware (the
@@ -97,6 +98,31 @@ v0.39 (2026-11-13, on the author's Fire, from that release's files):
   identical (the two settings bytes v0.39 adds start at their defaults).
 
 The scripts are in [`installer/`](installer/) if you want to read them first (plain text).
+
+## What's new in v0.47 (2026-12-02, since v0.39m)
+
+- **Faster track moves:** hold STEP + turn SELECT = 4 tracks a click; hold STEP + push SELECT = jump between T1 and M1.
+  STEP's 4 knob banks are now **track bookmarks** (T1 / T5 / M1 / M5 to start): KNOB MODE jumps there, and the bank
+  remembers wherever you scroll to.
+- **CHORD mode** (NOTE pressed again): left half = a piano (picks the root; SHIFT + piano = the scale), octave and
+  inversion pads, 8 chord slots and a row of one-press chords from the scale; right half = two 2-row keyboards in the
+  scale. Chords, keyboard 1 and keyboard 2 can each go to their own track / channel (the mute buttons pick which one
+  SELECT and GRID change: 1 all, 2 chords, 3 keyboard 1, 4 keyboard 2).
+- **4-note chords** in melodic steps and chord slots.
+- **NOTE mode** = a bass-guitar layout from the key's root. SELECT changes the MIDI channel, ALT + SELECT the track.
+- **PATTERN/SONG = the launcher:** tracks on the left (tap = mute, SHIFT = solo, ALT = choke groups), the 32 patterns
+  on the right (tap = switch at the end of the bar, ALT = switch now and keep the position, hold PATTERN/SONG + tap
+  patterns = a looping chain of up to 16). Mute button 1 = clear all mutes / solos and back, 2 = mute all and back.
+- **8 songs** (PATTERN/SONG again = the song editor; its bottom pads 9-16 pick the song). Your old song is song 1.
+- **DRUM mode:** 8 pad groups (GRID pages them); DRUM pressed again or SHIFT + DRUM = tap tempo.
+- **Accent mode:** SHIFT + STEP.
+- **Clear a track in this pattern:** hold its mute button + ALT (ALT blinks while you hold it; SHIFT + REC undoes it).
+- **Pad velocity:** a setting (BROWSER > Playing) and a knob function, for pads that feel stiff.
+- **FL Studio mode** (BROWSER > Start as): the Fire shows up as a stock FL Studio Fire, so FL's own script drives it.
+- More free memory (RAM and flash), so the firmware has room to grow.
+- Removed: the hold-NOTE key page and the NOTE layouts (CHORD mode does that now), the MPC remote page.
+
+Every control: `USER GUIDE.md` in the zip, or [`fw/fireseq/USER_GUIDE.md`](https://github.com/jamisonx-dev/fire-cfw-standalone-public/blob/main/fw/fireseq/USER_GUIDE.md).
 
 ## What's new in v0.39m (2026-11-30)
 
@@ -149,6 +175,16 @@ the last crash. Then say what you were doing. Any language is fine.
 | [`FIRE_HARDWARE_MAP.md`](FIRE_HARDWARE_MAP.md) | The Fire's chip, pins, buttons, LEDs, knobs, screen, boot process |
 | [`fw/DEVELOPER.md`](fw/DEVELOPER.md) | Building, flashing, recovery, code layout, storage format, tests |
 | [`fw/VELOCITY_NOTES.md`](fw/VELOCITY_NOTES.md) | The unsolved pad-velocity investigation: what was tried, best next leads |
+
+## Status (2026-12-03)
+
+- **This release: v0.47** (`ORCBUILD=4c92c59c`), built from this repo's source. The image is identical to the one
+  running on the author's Fire except for its build id, and every test suite passes on this repo's files.
+- **Soaks** (its own sequencer playing, the controls pressed by a script): 10 hours on v0.46, 4 hours on v0.47: no
+  crash, no misread, the Fire never dropped off USB. Patterns and settings read back identical across every update
+  from v0.39 to v0.47 (the installer's **K** path itself was last run for v0.39).
+- One flash misread was COUNTED (not a crash: the Fire ran on) on v0.45 while it was being played; none on v0.46 or
+  v0.47. Why the flash sometimes returns a wrong bit is still not known.
 
 ## Status (2026-11-30)
 

@@ -9,7 +9,7 @@
 #include "fire_map.h"
 #include "ledpat.h"
 
-#define EXPECTED 31
+#define EXPECTED 38
 static int pass, fail;
 static void check(const char *name, int ok)
 {
@@ -308,6 +308,68 @@ int main(void)
           && !hm_exit(IN_STEP | 0x80, 1) && !hm_exit(in_pad(0, 0) | 0x80, 1));
     check("quiet host: not before 5 s, at 5 s, and right across the millisecond counter's wrap",
           !hm_quiet(4999, 0) && hm_quiet(5000, 0) && !hm_quiet(100u, 0xFFFFFFFFu - 1000u) && hm_quiet(4500u, 0xFFFFFFFFu - 1000u));
+
+    /* ---- v0.39f FL Studio mode: Akai's own messages, both ways ---- */
+    {
+        uint8_t m[3];
+        int ok2 = 1;
+        for (int idx = 0; idx < 64; idx++) {
+            uint8_t o[2]; hm_input(idx | 0x80, o);
+            ok2 &= hm_fl_input(idx | 0x80, m) == 1 && m[0] == 0x90 && m[1] == o[0] && m[2] == 100;
+            ok2 &= hm_fl_input(idx, m) == 1 && m[0] == 0x80 && m[1] == o[0] && m[2] == 0;
+        }
+        check("FL: a pad = note-on 90 <54-117> 100 on channel 1, its release = 80 <note> 00 (the ORC-mode note numbers)", ok2);
+        check("FL: buttons the same (SHIFT = 90 30 7F / 80 30 00), an input with no meaning sends nothing",
+              hm_fl_input(IN_SHIFT | 0x80, m) == 1 && m[0] == 0x90 && m[1] == 48 && m[2] == 127
+              && hm_fl_input(IN_SHIFT, m) == 1 && m[0] == 0x80 && m[1] == 48 && m[2] == 0 && hm_fl_input(69 | 0x80, m) == 0);
+    }
+    {
+        const int S = HM_BTN_SOFT, F = LED_FRAMES;
+        #define LV(i) leds[i]
+        #define BOTH(i, v) (leds[i] == (v) && fine[i] == (v))
+        memset((void *)leds, 0, sizeof leds); memset((void *)fine, 0, sizeof fine);
+        int ok1 = hm_cc(0x34, 1) && BOTH(LED_STOP_Y, S) && hm_cc(0x34, 2) && BOTH(LED_STOP_Y, F) && hm_cc(0x34, 0) && BOTH(LED_STOP_Y, 0);
+        check("FL lights: a one-colour button (STOP, CC 34): 0 off, 1 dull, 2 bright (both LED slots)", ok1);
+        int ok2 = hm_cc(0x33, 1) && LV(LED_PLAY_G) == S && LV(LED_PLAY_Y) == 0
+               && hm_cc(0x33, 2) && LV(LED_PLAY_G) == 0 && LV(LED_PLAY_Y) == S
+               && hm_cc(0x33, 3) && LV(LED_PLAY_G) == F && LV(LED_PLAY_Y) == 0
+               && hm_cc(0x33, 4) && LV(LED_PLAY_G) == 0 && LV(LED_PLAY_Y) == F
+               && hm_cc(0x33, 0) && LV(LED_PLAY_G) == 0 && LV(LED_PLAY_Y) == 0;
+        check("FL lights: a two-colour button (PLAY, CC 33): 1 dull A, 2 dull B, 3 bright A, 4 bright B, 0 both off", ok2);
+        struct { uint8_t cc, a, b; } T[] = {
+            {0x1F, LED_PAT_UP, 0}, {0x20, LED_PAT_DN, 0}, {0x21, LED_BROWSER, 0}, {0x22, LED_GRID_L, 0}, {0x23, LED_GRID_R, 0},
+            {0x2C, LED_STEP_R, LED_STEP_Y}, {0x2D, LED_NOTE_R, LED_NOTE_Y}, {0x2E, LED_DRUM_R, LED_DRUM_Y},
+            {0x2F, LED_PERFORM_R, LED_PERFORM_Y}, {0x30, LED_SHIFT_R, LED_SHIFT_Y}, {0x31, LED_ALT_Y, 0},
+            {0x32, LED_PATSONG_G, LED_PATSONG_Y}, {0x35, LED_REC_G, LED_REC_Y},
+        };
+        int ok3 = 1;
+        for (unsigned i = 0; i < sizeof T / sizeof T[0]; i++) {
+            memset((void *)leds, 0, sizeof leds);
+            ok3 &= hm_cc(T[i].cc, T[i].b ? 3 : 2) == 1 && LV(T[i].a) == F;
+            if (T[i].b) { ok3 &= hm_cc(T[i].cc, 4) == 1 && LV(T[i].a) == 0 && LV(T[i].b) == F; }
+            int others = 0;
+            for (int k = 192; k < LED_COUNT; k++) if (k != T[i].a && k != T[i].b && leds[k]) others++;
+            ok3 &= others == 0;
+        }
+        for (int r = 0; r < 4; r++) {
+            memset((void *)leds, 0, sizeof leds);
+            ok3 &= hm_cc((uint8_t)(0x24 + r), 2) && LV(LED_ROW_G[r]) == F;
+            ok3 &= hm_cc((uint8_t)(0x28 + r), 3) && LV(LED_ROWSIDE_R[r]) == F && LV(LED_ROWSIDE_G[r]) == 0;
+            ok3 &= hm_cc((uint8_t)(0x28 + r), 4) && LV(LED_ROWSIDE_R[r]) == 0 && LV(LED_ROWSIDE_G[r]) == F;
+        }
+        check("FL lights: every button's CC lights its own LED and no other; MUTE rows 24-27, row lights 28-2B (A red, B green)", ok3);
+        memset((void *)leds, 0, sizeof leds);
+        int ok4 = hm_cc(0x1B, 1 | 4) && LV(LED_CHANNEL) == F && LV(LED_MIXER) == 0 && LV(LED_USER1) == F && LV(LED_USER2) == 0
+               && hm_cc(0x1B, 0x10 | 0x0F) && LV(LED_CHANNEL) == 0 && LV(LED_MIXER) == 0 && LV(LED_USER1) == 0 && LV(LED_USER2) == 0;
+        check("FL lights: CC 1B = the KNOB MODE lights by bits 0-3; 0x10 = all off", ok4);
+        memset((void *)leds, 0, sizeof leds);
+        int any = 0;
+        int r0 = hm_cc(0x07, 127) | hm_cc(0x10, 5) | hm_cc(0x76, 1);
+        for (int k = 0; k < LED_COUNT; k++) if (leds[k]) any++;
+        check("FL lights: a CC that is not a light (volume, a knob's number) is refused and lights nothing", r0 == 0 && any == 0);
+        #undef LV
+        #undef BOTH
+    }
 
     printf("hostm_test: %d passed, %d failed (expected %d)\n", pass, fail, EXPECTED);
     return (fail || pass + fail != EXPECTED) ? 1 : 0;

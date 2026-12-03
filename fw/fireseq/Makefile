@@ -10,13 +10,17 @@ SIZE    := arm-none-eabi-size
 
 CPU     := -mcpu=cortex-m4 -mthumb -mfloat-abi=hard -mfpu=fpv4-sp-d16
 # -fstack-protector-strong: a buffer overrun is caught at the function's return (crash cause "stack smash", main.c)
-CFLAGS  := $(CPU) -Os -g -Wall -Wextra -ffunction-sections -fdata-sections -fstack-protector-strong \
+# -flto (v0.40e): the compiler optimises across every file at once; 5.6 KB smaller, measured 2026-12-01 (main.c marks
+#   __stack_chk_guard `used`, which LTO otherwise drops: it is only referenced by the stack protector's own code)
+CFLAGS  := $(CPU) -Os -flto -g -Wall -Wextra -ffunction-sections -fdata-sections -fstack-protector-strong \
            -DSTM32F401xC -DCFG_TUSB_MCU=OPT_MCU_STM32F4 \
            -I. -I$(TUSB) -I$(ST)/Include -I$(CMSIS)
-LDFLAGS := $(CPU) -T fire_app.ld -Wl,--gc-sections -Wl,-Map=fireseq.map \
+# -flto-partition=one: one piece, so private names stay as they are (split, LTO renames them `x.lto_priv.0` and the Pi
+#   tools that look a variable up in the ELF by name, fire_vdd.py / v040_live_check.py / pattern_snap.py ..., miss it)
+LDFLAGS := $(CPU) -Os -flto -flto-partition=one -T fire_app.ld -Wl,--gc-sections -Wl,-Map=fireseq.map \
            --specs=nano.specs --specs=nosys.specs
 
-SRC := main.c usb_descriptors.c token.c fire_hw.c oled.c draw.c store.c store2.c store_hw.c steps.c play.c screens.c crash.c ctl.c uni.c compact.c remote.c hostm.c daw.c paint.c \
+SRC := main.c usb_descriptors.c token.c fire_hw.c oled.c draw.c store.c store2.c store_hw.c steps.c play.c screens.c crash.c ctl.c uni.c compact.c remote.c hostm.c daw.c paint.c keys.c \
        $(ST)/Source/Templates/system_stm32f4xx.c \
        $(TUSB)/tusb.c $(TUSB)/common/tusb_fifo.c \
        $(TUSB)/device/usbd.c \

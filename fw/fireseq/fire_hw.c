@@ -45,6 +45,8 @@ int fire_encoder_take(void)
     return v + rin_turn_take(&rin, RIN_SELECT);
 }
 
+int fire_encoder_pending(void) { return enc_acc + rin_turn_pending(&rin, RIN_SELECT); }   /* (one aligned word: no lock needed to read it) */
+
 void leds_clear(void) { memset((void *)led_level, 0, sizeof led_level); memset((void *)led_fine, 0, sizeof led_fine); }
 
 /* ---------- the chain: 2 kHz timer interrupt (TIM4) ---------- */

@@ -154,16 +154,17 @@ int uni_knob_turn(uni_knob_t k, uint8_t *val, int d, uint8_t m[3])
     m[0] = (uint8_t)(0xB0 | (k.ch & 15)); m[1] = k.cc & 127; m[2] = (uint8_t)v; return 3;
 }
 
-int uni_perform_next(int mode, int before, int m_fader, int m_daw, int has_daw)
+int uni_perform_next(int mode, int before, int m_fader, int m_uni, int m_daw, int has_daw)
 {
-    if (mode == m_fader) return has_daw ? m_daw : before;
+    if (mode == m_fader) return m_uni;
+    if (mode == m_uni) return has_daw ? m_daw : before;
     if (mode == m_daw) return before;
     return m_fader;
 }
 
-int uni_note_next(int mode, int m_note, int m_uni)
+int uni_note_next(int mode, int m_note, int m_second)
 {
-    return mode == m_note ? m_uni : m_note;
+    return mode == m_note ? m_second : m_note;
 }
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }

@@ -23,7 +23,7 @@ static step_t S(uint8_t note, int8_t a, int8_t b, int hold, uint8_t lock)
 /* play a step, append "|n=<returned>" */
 static void P(const step_t *v, bool mel, uint8_t ch, uint8_t lockcc, held_notes_t *h)
 {
-    uint8_t notes[3];
+    uint8_t notes[4];
     int n = play_step_notes(v, mel, 36, ch, lockcc, 100, h, &O, notes);
     char b[16]; snprintf(b, sizeof b, "|%d ", n); app(b);
 }
@@ -56,6 +56,11 @@ int main(void)
     expect("on1:120 on1:127 |2 ", "chord notes past 127 are dropped");
     a = S(60, 12, 12, H_NONE, 0); P(&a, true, 0, 0, &h);
     expect("on1:60 on1:72 |2 ", "a duplicate chord note sounds once");
+    a = S(60, 4, 7, H_NONE, 0); a.ch4 = 11; P(&a, true, 0, 0, &h);
+    expect("on1:60 on1:64 on1:67 on1:71 |4 ", "v0.43 chord: four notes (Cmaj7)");
+    a = S(60, 4, 7, H_TIE, 0); a.ch4 = 10; P(&a, true, 0, 0, &h);
+    { step_t b = S(62, 0, 0, H_NONE, 0); P(&b, true, 0, 0, &h); }
+    expect("on1:60 on1:64 on1:67 on1:70 |0 off1:60 off1:64 off1:67 off1:70 on1:62 |1 ", "v0.43 a tied 4-note chord holds all 4 and ends all 4");
 
     a = S(60, 0, 0, H_NONE, 97); P(&a, true, 2, 74, &h);
     expect("cc3:74=96 on3:60 |1 ", "lock: the CC goes first, value = lock - 1");

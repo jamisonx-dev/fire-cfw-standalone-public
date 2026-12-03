@@ -185,4 +185,50 @@ int hm_input(int ev, uint8_t out[2])
 
 int hm_exit(int ev, int shift_held) { return (ev & 0x80) && (ev & 0x7F) == IN_BROWSER && shift_held; }
 
+/* ---- FL Studio mode (v0.39f, hostm.h) ---- */
+int hm_fl_input(int ev, uint8_t out[3])
+{
+    uint8_t m[2];
+    if (!hm_input(ev, m)) return 0;
+    out[0] = m[1] ? 0x90 : 0x80;                    /* channel 1, as Akai's firmware */
+    out[1] = m[0];
+    out[2] = m[1];
+    return 1;
+}
+
+/* The button lights by CC. a = the LED for value 1 / 3 (or the only one), b = for 2 / 4 (HM_NOLED: one colour).
+   NOT yet checked against a stock Fire: which colour is "A" on each two-colour button is the guess here (red or green
+   first, yellow second; the row side lights red first). FL Studio will show it: swap a / b on a line if a light is wrong. */
+#define HM_NOLED 0xFF
+static const struct { uint8_t cc, a, b; } FL_LED[] = {
+    {0x1F, LED_PAT_UP, HM_NOLED}, {0x20, LED_PAT_DN, HM_NOLED}, {0x21, LED_BROWSER, HM_NOLED},
+    {0x22, LED_GRID_L, HM_NOLED}, {0x23, LED_GRID_R, HM_NOLED},
+    {0x2C, LED_STEP_R, LED_STEP_Y}, {0x2D, LED_NOTE_R, LED_NOTE_Y}, {0x2E, LED_DRUM_R, LED_DRUM_Y},
+    {0x2F, LED_PERFORM_R, LED_PERFORM_Y}, {0x30, LED_SHIFT_R, LED_SHIFT_Y}, {0x31, LED_ALT_Y, HM_NOLED},
+    {0x32, LED_PATSONG_G, LED_PATSONG_Y}, {0x33, LED_PLAY_G, LED_PLAY_Y}, {0x34, LED_STOP_Y, HM_NOLED},
+    {0x35, LED_REC_G, LED_REC_Y},
+};
+static void fl_set(int led, int lvl) { if (led != HM_NOLED) LEDS[led] = FINE[led] = (uint8_t)lvl; }
+static void fl_led(int a, int b, uint8_t v)          /* one button: values as Akai's firmware takes them */
+{
+    int dull = HM_BTN_SOFT, full = MAXF;
+    if (b == HM_NOLED) { fl_set(a, v == 0 ? 0 : v == 1 ? dull : full); return; }
+    fl_set(a, v == 1 ? dull : v == 3 ? full : 0);
+    fl_set(b, v == 2 ? dull : v == 4 ? full : 0);
+}
+
+int hm_cc(uint8_t cc, uint8_t v)
+{
+    for (unsigned i = 0; i < sizeof FL_LED / sizeof FL_LED[0]; i++)
+        if (FL_LED[i].cc == cc) { fl_led(FL_LED[i].a, FL_LED[i].b, v); return 1; }
+    if (cc >= 0x24 && cc <= 0x27) { fl_led(LED_ROW_G[cc - 0x24], HM_NOLED, v); return 1; }           /* the MUTE buttons */
+    if (cc >= 0x28 && cc <= 0x2B) { fl_led(LED_ROWSIDE_R[cc - 0x28], LED_ROWSIDE_G[cc - 0x28], v); return 1; }   /* row lights */
+    if (cc == 0x1B) {                               /* the four lights beside KNOB MODE: bits 0-3; 0x10 = all off */
+        static const uint8_t K[4] = {LED_CHANNEL, LED_MIXER, LED_USER1, LED_USER2};
+        for (int k = 0; k < 4; k++) fl_set(K[k], !(v & 0x10) && (v >> k & 1) ? MAXF : 0);
+        return 1;
+    }
+    return 0;
+}
+
 int hm_quiet(uint32_t now_ms, uint32_t seen_ms) { return now_ms - seen_ms >= HM_QUIET_MS; }

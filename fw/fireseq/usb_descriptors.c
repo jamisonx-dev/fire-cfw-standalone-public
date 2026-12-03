@@ -3,6 +3,7 @@
  * never mistakes this for a stock Fire (09e8:0043). */
 #include <string.h>
 #include "tusb.h"
+#include "hostm.h"                                  /* USB_FLAME / USB_FL (v0.39f) */
 
 static tusb_desc_device_t const desc_device = {
     .bLength            = sizeof(tusb_desc_device_t),
@@ -21,7 +22,27 @@ static tusb_desc_device_t const desc_device = {
     .bNumConfigurations = 1,
 };
 
-uint8_t const *tud_descriptor_device_cb(void) { return (uint8_t const *)&desc_device; }
+/* v0.39f FL Studio mode: the Fire shows itself as Akai's firmware does: Akai's own ID, "FL STUDIO FIRE", ONE port. A
+   different ID from FLAME's on purpose too: Windows keeps a device's port names per ID, so FLAME's names never stick. */
+uint8_t usb_ident;                                  /* USB_FLAME / USB_FL, set by main.c BEFORE tusb_init */
+static tusb_desc_device_t const desc_device_fl = {
+    .bLength            = sizeof(tusb_desc_device_t),
+    .bDescriptorType    = TUSB_DESC_DEVICE,
+    .bcdUSB             = 0x0200,
+    .bDeviceClass       = 0x00,
+    .bDeviceSubClass    = 0x00,
+    .bDeviceProtocol    = 0x00,
+    .bMaxPacketSize0    = CFG_TUD_ENDPOINT0_SIZE,
+    .idVendor           = 0x09E8,
+    .idProduct          = 0x0043,
+    .bcdDevice          = 0x0001,
+    .iManufacturer      = 6,
+    .iProduct           = 7,
+    .iSerialNumber      = 3,
+    .bNumConfigurations = 1,
+};
+
+uint8_t const *tud_descriptor_device_cb(void) { return (uint8_t const *)(usb_ident == USB_FL ? &desc_device_fl : &desc_device); }
 
 /* v0.36 (DAW mode): TWO MIDI ports on one interface. Cable 0 = the sequencer (exactly what the single port was:
    its notes, clock, the ORC's host SysEx); cable 1 = DAW control (Mackie Control / HUI), so a DAW never reads the
@@ -45,7 +66,20 @@ static uint8_t const desc_configuration[] = {
 };
 _Static_assert(sizeof desc_configuration == CONFIG_TOTAL_LEN, "MIDI descriptor length");
 
-uint8_t const *tud_descriptor_configuration_cb(uint8_t index) { (void)index; return desc_configuration; }
+/* FL Studio mode: one cable, like Akai's firmware (FL's script expects a single port) */
+#define MIDI_DESC_LEN_1 (TUD_MIDI_DESC_HEAD_LEN + TUD_MIDI_DESC_JACK_LEN + 2 * TUD_MIDI_DESC_EP_LEN(1))
+#define CONFIG_TOTAL_LEN_1 (TUD_CONFIG_DESC_LEN + MIDI_DESC_LEN_1)
+#define STR_JACK_FL 8
+static uint8_t const desc_configuration_fl[] = {
+    TUD_CONFIG_DESCRIPTOR(1, ITF_NUM_TOTAL, 0, CONFIG_TOTAL_LEN_1, 0x00, 500),
+    TUD_MIDI_DESC_HEAD(ITF_NUM_MIDI, 0, 1),
+    TUD_MIDI_DESC_JACK_DESC(1, STR_JACK_FL),
+    TUD_MIDI_DESC_EP(EPNUM_MIDI_OUT, 64, 1), TUD_MIDI_JACKID_IN_EMB(1),
+    TUD_MIDI_DESC_EP(EPNUM_MIDI_IN, 64, 1), TUD_MIDI_JACKID_OUT_EMB(1),
+};
+_Static_assert(sizeof desc_configuration_fl == CONFIG_TOTAL_LEN_1, "FL MIDI descriptor length");
+
+uint8_t const *tud_descriptor_configuration_cb(uint8_t index) { (void)index; return usb_ident == USB_FL ? desc_configuration_fl : desc_configuration; }
 
 static char const *string_desc_arr[] = {
     (const char[]){0x09, 0x04},   /* English */
@@ -58,6 +92,9 @@ static char const *string_desc_arr[] = {
     "",                           /* 3 = the serial number (serial_from_uid) */
     "FLAME seq",                  /* 4 = cable 0's jacks: the sequencer */
     "FLAME DAW",                  /* 5 = cable 1's jacks: Mackie Control / HUI */
+    "Akai",                       /* 6 = FL Studio mode's maker (v0.39f) */
+    "FL STUDIO FIRE",             /* 7 = FL Studio mode's device: the name FL's Fire script looks for (supportedDevices) */
+    "FL STUDIO FIRE Jack 1",      /* 8 = its one port: on Linux "FL STUDIO FIRE Jack 1", as Akai's firmware */
 };
 
 static uint16_t _desc_str[33];

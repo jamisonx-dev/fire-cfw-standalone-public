@@ -18,14 +18,17 @@ static int mel(int t) { return st_mel(t); }
 static step_t norm(int t, step_t v)                 /* what the store keeps of a write */
 {
     if (!(v.b & 3)) { memset(&v, 0, sizeof v); return v; }
-    if (!mel(t)) { v.note = 0; v.ch2 = v.ch3 = 0; }
+    if (!mel(t)) { v.note = 0; v.ch2 = v.ch3 = v.ch4 = 0; }
     return v;
 }
 static uint32_t ref_used(void)
 {
     uint32_t u = 0;
-    for (int p = 0; p < ST_PATTERNS; p++) for (int t = 0; t < ST_TRACKS; t++) for (int s = 0; s < ST_MAXSTEPS; s++)
-        if (ref[p][t][s].b & 3) u += mel(t) ? ST_MEL_SIZE : ST_DRUM_SIZE;
+    for (int p = 0; p < ST_PATTERNS; p++) for (int t = 0; t < ST_TRACKS; t++) {
+        int any = 0;
+        for (int s = 0; s < ST_MAXSTEPS; s++) if (ref[p][t][s].b & 3) { u += mel(t) ? ST_MEL_SIZE : ST_DRUM_SIZE; any = 1; }
+        if (any) u += ST_MAPB;                      /* v0.39s: a track with steps carries its map in the pool; an empty one nothing */
+    }
     return u;
 }
 static int agree(void)
@@ -42,7 +45,7 @@ static int agree(void)
 }
 static step_t rnd_step(void)
 {
-    step_t v = {(uint8_t)rand(), (uint8_t)(rand() % 128), (uint8_t)(rand() % 16), (uint8_t)(rand() % 129), (int8_t)(rand() % 49 - 24), (int8_t)(rand() % 49 - 24)};
+    step_t v = {(uint8_t)rand(), (uint8_t)(rand() % 128), (uint8_t)(rand() % 16), (uint8_t)(rand() % 129), (int8_t)(rand() % 49 - 24), (int8_t)(rand() % 49 - 24), (uint8_t)(rand() % 128), (int8_t)(rand() % 49 - 24)};   /* (vel: v0.40, ch4: v0.43) */
     return v;
 }
 static void ref_copy(int src, int dst) { memcpy(ref[dst], ref[src], sizeof ref[dst]); memcpy(refl[dst], refl[src], sizeof refl[dst]); }
@@ -57,7 +60,7 @@ static uint32_t read_record(int p)
 
 /* build a record from the dense model with given entry sizes: fmt 1 = the v1 layout (24 tracks), 2 = v2 (24 tracks),
    3 = v3 with nt tracks */
-static uint8_t alt[ST_REC_HDR + 8 * ST_TRACKS * ST_MAXSTEPS];
+static uint8_t alt[ST_REC_HDR + 10 * ST_TRACKS * ST_MAXSTEPS];
 static uint32_t build_record(int p, int fmt, int nt, uint32_t dsz, uint32_t msz)
 {
     uint32_t o = 0;
@@ -74,9 +77,9 @@ static uint32_t build_record(int p, int fmt, int nt, uint32_t dsz, uint32_t msz)
         for (int s = 0; s < ST_MAXSTEPS; s++) {
             step_t v = ref[p][t][s];
             if (!(v.b & 3)) continue;
-            uint8_t full[8] = {v.b, 0, 0, 0, 0, 0, 0xAB, 0xCD};   /* bytes past today's fields = a future field */
-            if (mel(t)) { full[1] = v.note; full[2] = v.cond; full[3] = v.lock; full[4] = (uint8_t)v.ch2; full[5] = (uint8_t)v.ch3; }
-            else { full[1] = v.cond; full[2] = v.lock; full[3] = 0xEE; }
+            uint8_t full[10] = {v.b, 0, 0, 0, 0, 0, 0, 0, 0xAB, 0xCD};   /* bytes past today's fields = a future field */
+            if (mel(t)) { full[1] = v.note; full[2] = v.cond; full[3] = v.lock; full[4] = (uint8_t)v.ch2; full[5] = (uint8_t)v.ch3; full[6] = v.vel; full[7] = (uint8_t)v.ch4; }
+            else { full[1] = v.cond; full[2] = v.lock; full[3] = v.vel; full[4] = 0xEE; }
             uint32_t sz = mel(t) ? msz : dsz;
             for (uint32_t k = 0; k < sz; k++) alt[o++] = full[k];
         }
@@ -89,8 +92,8 @@ static void ref_truncate(int p, int nt, uint32_t dsz, uint32_t msz)
     for (int t = 0; t < ST_TRACKS; t++) for (int s = 0; s < ST_MAXSTEPS; s++) {
         step_t *v = &ref[p][t][s];
         if (!(v->b & 3)) continue;
-        if (mel(t)) { if (msz < 2) v->note = 0; if (msz < 3) v->cond = 0; if (msz < 4) v->lock = 0; if (msz < 5) v->ch2 = 0; if (msz < 6) v->ch3 = 0; }
-        else { if (dsz < 2) v->cond = 0; if (dsz < 3) v->lock = 0; }
+        if (mel(t)) { if (msz < 2) v->note = 0; if (msz < 3) v->cond = 0; if (msz < 4) v->lock = 0; if (msz < 5) v->ch2 = 0; if (msz < 6) v->ch3 = 0; if (msz < 7) v->vel = 0; if (msz < 8) v->ch4 = 0; }
+        else { if (dsz < 2) v->cond = 0; if (dsz < 3) v->lock = 0; if (dsz < 4) v->vel = 0; }
     }
 }
 
@@ -103,14 +106,29 @@ int main(void)
         step_t d = {2, 0, 0, 0, 0, 0}, m = {2, 60, 0, 0, 0, 0}, off = {0, 0, 0, 0, 0, 0};
         CHECK(steps_room() == ST_POOL, "room: an empty pool has all its room free");
         steps_write(0, 0, 5, &d);
-        CHECK(steps_room() == ST_POOL - ST_DRUM_SIZE, "room: a drum step takes 3 bytes");
+        CHECK(steps_room() == ST_POOL - ST_MAPB - ST_DRUM_SIZE, "room: a track's first drum step takes its map (16) + ST_DRUM_SIZE bytes (v0.40: 4)");
+        steps_write(0, 0, 9, &d);
+        CHECK(steps_room() == ST_POOL - ST_MAPB - 2 * ST_DRUM_SIZE, "room: the next drum step on that track takes ST_DRUM_SIZE bytes");
         steps_write(0, ST_MEL_FIRST, 5, &m);
-        CHECK(steps_room() == ST_POOL - ST_DRUM_SIZE - ST_MEL_SIZE, "room: a melodic step takes 6 bytes");
+        CHECK(steps_room() == ST_POOL - 2 * ST_MAPB - 2 * ST_DRUM_SIZE - ST_MEL_SIZE, "room: a melodic track's first step takes 16 + ST_MEL_SIZE bytes (v0.40: 7)");
         steps_saved[1] = 100;                       /* a pattern whose saved record is bigger than what is live still holds its room */
-        CHECK(steps_room() == ST_POOL - ST_DRUM_SIZE - ST_MEL_SIZE - 100, "room: a pattern counts as the larger of its live size and its saved record");
+        CHECK(steps_room() == ST_POOL - 2 * ST_MAPB - 2 * ST_DRUM_SIZE - ST_MEL_SIZE - 100, "room: a pattern counts as the larger of its live size and its saved record");
         steps_saved[1] = 0;
-        steps_write(0, 0, 5, &off); steps_write(0, ST_MEL_FIRST, 5, &off);
-        CHECK(steps_room() == ST_POOL && agree() && steps_used() == 0, "room: removing the steps gives the room back");
+        steps_write(0, 0, 5, &off);
+        CHECK(steps_room() == ST_POOL - 2 * ST_MAPB - ST_DRUM_SIZE - ST_MEL_SIZE && !steps_track_empty(0), "room: removing one of two steps keeps the map");
+        steps_write(0, 0, 9, &off); steps_write(0, ST_MEL_FIRST, 5, &off);
+        CHECK(steps_room() == ST_POOL && agree() && steps_used() == 0 && steps_track_empty(0), "room: removing a track's last step gives its map back too");
+        steps_write(3, 31, 127, &d);                /* the last block of all (its map must land at the end of the pool) */
+        steps_write(3, 31, 0, &d);
+        CHECK(steps_get(3, 31, 127) == 2 && steps_get(3, 31, 0) == 2 && steps_used() == ST_MAPB + 2 * ST_DRUM_SIZE && steps_pattern_size(3) == steps_used(),
+              "the very last (pattern, track): map + 2 steps, read back in step order");
+        steps_write(3, 31, 127, &off); steps_write(3, 31, 0, &off);
+        CHECK(steps_used() == 0 && steps_pattern_size(3) == 0, "and emptied again");
+    }
+    {   /* an untouched store holds no maps: every pattern size 0, every record = head + no data */
+        int empty = 1;
+        for (int p = 0; p < ST_PATTERNS; p++) if (steps_pattern_size(p) || steps_record_len(p) != ST_REC_HDR) empty = 0;
+        CHECK(empty, "an empty track / pattern takes no pool bytes at all (its record is the bare head)");
     }
     step_t one = {2, 60, 0, 0, 0, 0};
     CHECK(steps_get(0, 0, 200) == 0 && !steps_write(0, 0, 200, &one) && !steps_write(ST_PATTERNS, 0, 0, &one), "out of range is refused");
@@ -155,8 +173,9 @@ int main(void)
     {
         int fine = 1;
         const uint32_t sizes[][4] = {{1, 24, 1, 2}, {2, 24, 1, 2}, {2, 24, 2, 4}, {2, 24, 3, 6}, {2, 24, 4, 8},
-                                     {3, 32, 3, 6}, {3, 32, 4, 8}, {3, 28, 3, 6}};   /* {format, tracks, dsz, msz} */
-        for (int k = 0; k < 8; k++) {
+                                     {3, 32, 3, 6}, {3, 32, 4, 8}, {3, 28, 3, 6},
+                                     {3, 32, 4, 7}, {3, 32, 5, 9}, {3, 32, 4, 8}, {3, 32, 5, 10}};   /* {format, tracks, dsz, msz}; v0.40-v0.42 = 4 / 7, v0.43 = 4 / 8 (+ ch4) */
+        for (int k = 0; k < 12; k++) {
             int p = 2, q = 5;
             uint32_t n = build_record(p, (int)sizes[k][0], (int)sizes[k][1], sizes[k][2], sizes[k][3]);
             bool r = sizes[k][0] == 1 ? steps_record_load_v1(q, alt, n) : steps_record_load(q, alt, n);
@@ -189,12 +208,12 @@ int main(void)
         if (steps_write(p, t, s, &v)) ref[p][t][s] = norm(t, v);
         else { full = 1; if (!agree()) unchanged = 0; }
     }
-    CHECK(full && steps_used() <= ST_POOL && steps_used() > ST_POOL - ST_MEL_SIZE, "pool fills up to its size");
+    CHECK(full && steps_used() <= ST_POOL && steps_used() > ST_POOL - ST_MAPB - ST_MEL_SIZE, "pool fills up to its size");
     CHECK(unchanged, "a refused write leaves everything as it was");
-    CHECK(steps_room() == ST_POOL - steps_used() && steps_room() < ST_MEL_SIZE, "room: a full pool has less room than the smallest step needs (steps_room agrees with steps_used)");
+    CHECK(steps_room() == ST_POOL - steps_used() && steps_room() < ST_MAPB + ST_MEL_SIZE, "room: a full pool has less room than the biggest single write needs (steps_room agrees with steps_used)");
     {
         int src = 0, dst = 1;
-        uint32_t ssz = steps_record_len(src), dsz = steps_record_len(dst);
+        uint32_t ssz = steps_pattern_size(src), dsz = steps_pattern_size(dst);   /* (pool bytes, maps included) */
         bool r = steps_copy_pattern(src, dst);
         CHECK(ssz <= dsz ? r : !r, "copy into a full pool: allowed only if it fits");
         if (r) ref_copy(src, dst);
@@ -238,7 +257,7 @@ int main(void)
                 steps_clear_pattern(p);
             } else if (op < 990) {                  /* save pattern p */
                 saved_len[p] = read_record(p); memcpy(saved_rec[p], rec, saved_len[p]);
-                steps_saved[p] = (uint16_t)(saved_len[p] - ST_REC_HDR);
+                steps_saved[p] = (uint16_t)steps_pattern_size(p);   /* as main.c does: pool bytes (maps included) */
             } else {                                /* reboot from the saved set, then put the live state back */
                 for (int q = 0; q < ST_PATTERNS; q++) { uint32_t l = read_record(q); memcpy(live_rec[q], rec, l); }
                 uint8_t lens_back[ST_PATTERNS][ST_TRACKS]; memcpy(lens_back, steps_len, sizeof lens_back);

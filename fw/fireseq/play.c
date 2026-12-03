@@ -27,18 +27,19 @@ void play_release(held_notes_t *h, const play_out_t *o)
 static bool in(const uint8_t *a, int n, uint8_t x) { for (int i = 0; i < n; i++) if (a[i] == x) return true; return false; }
 
 int play_step_notes(const step_t *v, bool mel, uint8_t drum_note, uint8_t ch, uint8_t lock_cc, uint8_t vel,
-                    held_notes_t *h, const play_out_t *o, uint8_t notes[3])
+                    held_notes_t *h, const play_out_t *o, uint8_t notes[4])
 {
     if (v->lock && lock_cc) o->cc(ch, lock_cc, (uint8_t)(v->lock - 1));   /* parameter lock, before the notes */
     int nn = 0;
     notes[nn++] = mel ? (v->note ? v->note : 60) : drum_note;
-    if (mel) {                                      /* chord: up to two more notes */
-        int c2 = notes[0] + v->ch2, c3 = notes[0] + v->ch3;
+    if (mel) {                                      /* chord: up to three more notes (v0.43: was two) */
+        int c2 = notes[0] + v->ch2, c3 = notes[0] + v->ch3, c4 = notes[0] + v->ch4;
         if (v->ch2 && c2 >= 0 && c2 <= 127) notes[nn++] = (uint8_t)c2;
         if (v->ch3 && c3 >= 0 && c3 <= 127 && !in(notes, nn, (uint8_t)c3)) notes[nn++] = (uint8_t)c3;
+        if (v->ch4 && c4 >= 0 && c4 <= 127 && !in(notes, nn, (uint8_t)c4)) notes[nn++] = (uint8_t)c4;
     }
     /* what a previous TIE / SLIDE step holds: same notes on the same channel carry on */
-    uint8_t ends[3]; int ne = 0;
+    uint8_t ends[4]; int ne = 0;
     for (int j = 0; j < h->n; j++)
         if (!(h->chan == ch && in(notes, nn, h->note[j]))) ends[ne++] = h->note[j];
     bool slide = h->n && h->mode == H_SLIDE;
