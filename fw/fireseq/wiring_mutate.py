@@ -3,7 +3,7 @@
 import os, shutil, subprocess, sys, tempfile
 src = sys.argv[1]
 d = tempfile.mkdtemp()
-for f in ("main.c", "fire_hw.c", "fire_hw.h", "usb_descriptors.c", "wiring_test.py", "Makefile", "compact.c", "uni.c", "steps.h"):   # (steps.h: v0.43 entry size check)
+for f in ("main.c", "fire_hw.c", "fire_hw.h", "usb_descriptors.c", "wiring_test.py", "Makefile", "compact.c", "uni.c", "steps.h", "steps.c"):   # (steps.h: v0.43 entry size check; steps.c: v0.49 entry fields)
     shutil.copy(os.path.join(src, f), d)
 # the copy must pass untouched first: a test that cannot run (a file missing here) would make every mutation "red"
 if subprocess.run([sys.executable, os.path.join(d, "wiring_test.py")], capture_output=True).returncode != 0:
@@ -71,7 +71,7 @@ M = [  # (file, old, new)
  ('main.c', 'ms_ticks - up_ms[pad] >= pad_hold_ms()', 'ms_ticks - up_ms[pad] >= 0'),
  ('main.c', '    if (!G.pad_hold_v28) { G.pad_hold = PAD_HOLD_DEFAULT; G.pad_hold_v28 = 1; }', '    if (!G.pad_hold_v28) { G.pad_hold_v28 = 1; }'),
  ('main.c', '    if (m != MODE_MUTE) mom_v = 0;                  /* v0.41', '    /* v0.41'),
- ('main.c', 'mode == MODE_DRUM && fire_held(IN_ALT) && k < 2', 'mode == MODE_DRUM && fire_held(IN_ALT) && k < 3'),
+ ('main.c', 'mode == MODE_DRUM && (fire_held(IN_ALT) || pick_on) && k < 2', 'mode == MODE_DRUM && (fire_held(IN_ALT) || pick_on) && k < 3'),
  ('main.c', 'int t = vtrack(view_top + r), len = tlen(CURPAT, t);', 'int t = view_top + r, len = tlen(CURPAT, t);'),
  ('main.c', '        if (is_cc(t)) {                             /* a CC track', '        if (0) {                             /* a CC track'),
  ('main.c', 'out_cc(ch, tnote(t), v.lock ? (uint8_t)(v.lock - 1) : (uint8_t)svel);', 'out_cc(ch, tnote(t), (uint8_t)svel);'),
@@ -110,7 +110,7 @@ M = [  # (file, old, new)
  ('main.c', 'return lv16_on && g == lv16_g;', 'return lv16_on;'),
  ('main.c', 'led_set(LED_ROW_G[0], lv16_on ? 7 : 1);', 'led_set(LED_ROW_G[0], 0);'),
  ('main.c', 'lv = vel < 80 ? LV_SOFT : vel < 114 ? LV_NORMAL : LV_ACCENT;', 'lv = LV_NORMAL;'),
- ('main.c', 'fire_held(IN_ALT) && k < 2) {', 'fire_held(IN_ALT) && k < 3) {'),
+ ('main.c', 'bool editing = fire_held(IN_ALT) || pick_on;', 'bool editing = fire_held(IN_ALT);'),
  ('main.c', '&& (!is_x(i) || !track_unused(i) || G.x_note[x_of(i)])) t = i;', ') t = i;'),
  ('main.c', ' || G.x_note[x_of(i)])) t = i;', ')) t = i;'),
  ('main.c', 'else { roll_key = true; roll_key_used = false;', 'else { roll_key = false; roll_key_used = false;'),
@@ -180,8 +180,8 @@ M = [  # (file, old, new)
  ('main.c', '    if (any) save_soon();\n    uni_ed = 0;', '    uni_ed = 0;'),
  ('main.c', '                else if (e) uni_set(pg, key, ne, true);   /* type "off" = the pad is cleared */', ''),
  ('main.c', 'if (uni_ed != 2) { uni_ed = 2; uni_ed_idx = (G.uni_bank & 3) * 4 + k; dirty = true; continue; }', 'if (uni_ed != 2) { uni_ed = 2; uni_ed_idx = (G.uni_bank & 3) * 4 + k; dirty = true; }'),
- ('main.c', '        if (row >= 0 && mode == MODE_UNI) continue;', ''),
- ('main.c', 'G.uni_page = (uint8_t)np; touched_global(); }', 'G.uni_page = (uint8_t)np; edited_global(); }'),
+ ('main.c', '        if (row >= 0 && mode == MODE_UNI) { uni_button(row, down); continue; }', ''),   # (v0.49: rows reach the mute-mode handler)
+ ('main.c', 'G.uni_page = (uint8_t)np; touched_global(); pop_kind = 3;', 'G.uni_page = (uint8_t)np; edited_global(); pop_kind = 3;'),
  ('main.c', '            else if (mode == MODE_UNI && uni_ed == 1) uni_ed_kpage ^= 1;', '            else if (0) {}'),
  ('main.c', '    if (m != MODE_UNI) { if (uni_ed || uni_copy_src >= 0 || uni_unsaved()) uni_edit_end(); uni_held = 0; uni_latch_off(-1); }', '    if (m != MODE_UNI) { if (uni_ed || uni_copy_src >= 0 || uni_unsaved()) uni_edit_end(); uni_held = 0; }'),
  ('main.c', '    if (uw.state) return;                           /* v0.31', '    /* v0.31'),
@@ -208,7 +208,7 @@ M = [  # (file, old, new)
  ('main.c', '                uni_cached(p);                      /* (length + sum cached per page change: no walk here) */\n                uint32_t len = uni_cache[p].len, sum = uni_cache[p].sum;', '                uint32_t len = uni_patched_len(b, bl, uni_ps, UNI_SLOTS, p, UNI_ALL), sum = uni_patched_sum(b, bl, uni_ps, UNI_SLOTS, p, UNI_ALL);'),
  ('main.c', '    return uni_ix[key] == 255 ? 0 : r + UNI_HDR + UNI_ENT * (uint32_t)uni_ix[key];', '    int fi = uni_find(r, len, key);\n    return fi < 0 ? 0 : r + UNI_HDR + UNI_ENT * (uint32_t)fi;'),
  ('main.c', '                int nl = uni_latch_press(uni_lat, uni_pad_key(pad, ly), p, m);', '                int nl = 3; m[0] = (uint8_t)(0x90 | p.ch); m[1] = p.num; m[2] = p.on;'),
- ('main.c', '    if (page == G.uni_page && key < 2 * UNI_PADS) uni_latch_off(key >> 1);\n', '\n'),
+ ('main.c', '    if (page == G.uni_page && (key < 2 * UNI_PADS || key >= 2 * UNI_BTN_VPAD)) uni_latch_off(key >> 1);', ''),
  ('main.c', '            if (G.uni_page == p) uni_latch_off(-1);\n', '\n'),
  ('main.c', 'uni_edit_end(); uni_latch_off(-1); G.uni_page = (uint8_t)np;', 'uni_edit_end(); G.uni_page = (uint8_t)np;'),
  ('main.c', '    uni_latch_init(uni_lat);\n', '\n'),
@@ -356,7 +356,7 @@ M = [  # (file, old, new)
  ('main.c', 'static uint32_t solo_v;', 'static bool mpcrem; static uint32_t solo_v;'),
  ('main.c', '                if (fire_held(IN_SHIFT)) solo_to(solo_next() ^ (1u << row_trk[row])); else mute_flip(row_trk[row]);', '                mute_flip(row_trk[row]);'),
  ('main.c', '{ if (fire_held(IN_SHIFT)) solo_to(solo_next() ^ (1u << row_trk[m])); else mute_flip(row_trk[m]); }', '{ mute_flip(row_trk[m]); }'),
- ('main.c', '        if (row >= 0 && (mode == MODE_NOTE || mode == MODE_DRUM)) continue;', '        if (row >= 0 && mode == MODE_NOTE) continue;'),
+ ('main.c', '        if (row >= 0 && (mode == MODE_NOTE || mode == MODE_DRUM || mode == MODE_CHORD)) continue;', '        if (row >= 0 && (mode == MODE_NOTE || mode == MODE_CHORD)) continue;'),
  ('main.c', 'static inline bool muted(int t) { return solo_v ? !((solo_v | mom_v) >> t & 1) : mute_bit(t); }', 'static inline bool muted(int t) { return solo_v ? !(solo_v >> t & 1) : mute_bit(t); }'),   # v0.41 a held track unheard
  ('main.c', '        if (mute_bit(t)) toggle_mute(t);\n        edited_global();', '        if (muted(t)) toggle_mute(t);\n        edited_global();'),
  ('main.c', '    mute_apply(g);                                  /* v0.40', '    /* v0.40'),
@@ -371,7 +371,7 @@ M = [  # (file, old, new)
  ('main.c', '            else if (sv & b) solo_to(sv & ~b);', '            else if (sv & b) mute_flip(t);'),
  ('main.c', '            else if (sv) mom_v |= b;', '            else if (sv) mute_flip(t);'),
  ('main.c', 'for (int i = 0; i < n; i++) midi_send3((uint8_t)(0x90 | ch), nt[i], vel);', 'for (int i = 0; i < 1; i++) midi_send3((uint8_t)(0x90 | ch), nt[i], vel);'),
- ('main.c', 'if (rec_arm) for (int i = 0; i < n; i++) record_step(t, nt[i], lv, 0, now);', 'if (rec_arm) record_step(t, nt[0], lv, 0, now);'),
+ ('main.c', 'if (rec_arm) for (int i = 0; i < n; i++) record_step(t, nt[i], lv, 0, now, (uint16_t)(pad + 1));', 'if (rec_arm) record_step(t, nt[0], lv, 0, now, (uint16_t)(pad + 1));'),
  ('main.c', 'live[pad].n3 = (uint8_t)(n > 2 ? nt[2] + 1 : 0); live[pad].n4', 'live[pad].n3 = 0; live[pad].n4'),
  ('main.c', '                cslot_make(slot_cap, slot_cap_n, s4);\n', ''),
  ('main.c', 'if (slot_held >= 0 && slot_cap_n < 4) slot_cap[slot_cap_n++] = nt[0];', 'if (0) slot_cap[slot_cap_n++] = nt[0];'),
@@ -381,12 +381,12 @@ M = [  # (file, old, new)
  ('main.c', 'cat(cat(tl, "4 timing: "), TM[G.mute_timing % MT_N]);', 'cat(cat(tl, "4 timing: "), TM[0]);'),
  ('main.c', '                if (kn < 0) continue;', '                (void)0;'),
  ('main.c', 'uint8_t mgrp[16];', 'uint8_t mgrp[17];'),
- ('main.c', 'if (down) crow_held = row; else if (crow_held == row) crow_held = -1;', 'if (down) crow_held = row;'),
- ('main.c', '    if (m != MODE_CHORD) { crow_held = -1; slot_held = -1; }\n', ''),
+ ('main.c', 'if (row >= 0 && (mode == MODE_NOTE || mode == MODE_DRUM || mode == MODE_CHORD)) continue;', 'if (row >= 0 && (mode == MODE_NOTE || mode == MODE_DRUM)) continue;'),
+ ('main.c', '    if (m != MODE_CHORD) slot_held = -1;\n', ''),
  # v0.47
  ('main.c', 'else if (step_mod()) { scroll_tracks(d * VIEW_ROWS); step_used = true; }', 'else if (step_mod()) { scroll_tracks(d); step_used = true; }'),
  ('main.c', 'else if (step_mod()) { scroll_tracks(d * VIEW_ROWS); step_used = true; }', 'else if (step_mod()) { scroll_tracks(d * VIEW_ROWS); }'),
- ('main.c', '{ jump_tracks(); step_used = true; } break;', '{ jump_tracks(); } break;'),
+ ('main.c', '{ jump_tracks(); step_used = true; }\n            break;', '{ jump_tracks(); }\n            break;'),
  ('main.c', 'view_top = view_top < DTRACKS + XTRACKS ? DTRACKS + XTRACKS : 0;', 'view_top = view_top ? 0 : DTRACKS;'),
  ('main.c', 'if (step_down && !step_used && mode == MODE_STEP', 'if (step_down && mode == MODE_STEP'),
  ('main.c', 'G.bank_view[G.knob_bank & 3] = (uint8_t)(1 + view_top); touched_global(); }', 'touched_global(); }'),
@@ -403,7 +403,7 @@ M = [  # (file, old, new)
  ('main.c', '                G.song_on = !G.song_on;\n                queued_pat = -1; chain_n = 0;', '                queued_pat = -1; chain_n = 0;'),
  ('main.c', 'if (ps_down && !ps_used && mode == MODE_MUTE) { set_mode(MODE_STEP); song_edit = true; trkvol = false; }', 'if (0) {}'),
  ('main.c', '    if (m != MODE_STEP) { song_edit = false; trkvol = false; }', '    if (m != MODE_STEP) { song_edit = false; }'),
- ('main.c', 'if ((mode == MODE_DRUM && !picker_on()) || fire_held(IN_SHIFT)) tap_tempo();', 'if (mode == MODE_DRUM && !picker_on()) tap_tempo();'),
+ ('main.c', '            if (fire_held(IN_SHIFT)) tap_tempo();\n            else set_mode(MODE_DRUM);', '            if (fire_held(IN_SHIFT) || mode == MODE_DRUM) tap_tempo();\n            else set_mode(MODE_DRUM);'),
  ('main.c', '        if (!down && idx == UNI_EDIT_BTN && mode == MODE_UNI) uni_edit_end();', ''),
  ('main.c', 'led_set(LED_DRUM_Y, mode == MODE_DRUM ? 7 : 1);', 'led_set(LED_DRUM_Y, 1);'),
  ('main.c', 'key_triad(base, sc, p, out);', 'key_triad(base, sc, p + 1, out);'),
@@ -417,10 +417,15 @@ M = [  # (file, old, new)
  ('main.c', 'accent_on = !accent_on; status_brief', 'status_brief'),
  ('main.c', 'uint8_t vel = accent_on ? LIVE_ACCENT : LIVE_VEL, note, ch;', 'uint8_t vel = LIVE_VEL, note, ch;'),
  ('main.c', 'steps_set(CURPAT, t, s, accent_on ? LV_ACCENT : LV_NORMAL,', 'steps_set(CURPAT, t, s, LV_NORMAL,'),
- ('main.c', 'int nn = kbd_note(r / 2, kbd_deg(r, c));', 'int nn = kbd_note(r / 2, c - 8);'),
- ('main.c', 'return (r % 2 ? 0 : 8) + c - 8; }', 'return (r % 2 ? 8 : 0) + c - 8; }'),
- ('main.c', 'if ((sel == CT_KBD1 || sel == CT_ALL) && !(sel == CT_ALL && t1 == t0)) mchan_step(t1, s1);', 'if (sel == CT_KBD1) mchan_step(t1, s1);'),
- ('main.c', '                if (sel == CT_CHORDS || sel == CT_ALL) ch_oct_step(s1);', '                if (sel == CT_CHORDS) ch_oct_step(s1);'),
+ ('main.c', 'int nn = kbd_note(r, kbd_deg(c));', 'int nn = kbd_note(r / 2, kbd_deg(c));'),
+ ('main.c', 'static inline int kbd_deg(int c) { return c - 8; }', 'static inline int kbd_deg(int c) { return c - 9; }'),
+ ('main.c', 'if (fire_held(IN_ALT) || pick_on) { mchan_step(cpick ? crow_track(cpick - 1) : kb_track(), d); edited_global(); }', 'if (fire_held(IN_ALT) || pick_on) { mchan_step(kb_track(), d); edited_global(); }'),
+ ('main.c', '            if (pick_on) { pick_on = false; status_brief("done"); dirty = true; }\n', ''),
+ ('main.c', '    pick_on = false;                                /* v0.48: nor does a DRUM / CHORD pick */\n', ''),
+ ('main.c', 'grid_sel = grid_at(c); pick_on = true;', 'grid_sel = grid_at(c);'),
+ ('main.c', 'if (cpick) kbd_oct_step(cpick - 1, s1); else ch_oct_step(s1);', 'ch_oct_step(s1);'),
+ ('main.c', 'if (fire_held(IN_ALT)) { cpick = c >= 8 ? r + 1 : 0; pick_on = true; dirty = true; continue; }', 'if (fire_held(IN_ALT)) { cpick = c >= 8 ? r + 1 : 0; pick_on = true; dirty = true; }'),
+ ('main.c', 'int c = grid_chan(grid_sel) + d; *grid_chan_p(grid_sel) = (uint8_t)(c < 1 ? 1 : c > 16 ? 16 : c); edited_global();', 'edited_global();'),
  ('main.c', 'if (p > len || (p == len && len > 7)) return 0;', 'if (p > 7) return 0;'),
  # v0.44 CHORD mode rebuilt; the key page and NOTE layouts gone
  ('main.c', 'G.key_scale = (uint8_t)(i + 1);', 'G.key_scale = (uint8_t)i;'),
@@ -479,6 +484,43 @@ M = [  # (file, old, new)
  ('main.c', 'for (int s = 0; s < ST_MAXSTEPS; s++) if (steps_get(p, t, s) & 3)', 'for (int s = 0; s < 16; s++) if (steps_get(p, t, s) & 3)'),
  ('main.c', '    edited_pattern(p);\n    char *o = cat(msg', '    char *o = cat(msg'),   # never saved
  ('main.c', 'fire_held(IN_ALT) ? 7 : row_clear_ok() ? (((ms_ticks / 300) & 1) ? 7 : 1) : 1);', 'fire_held(IN_ALT) ? 7 : 1);'),
+ # v0.49 REC records what was played
+ ('steps.h', '#define ST_MEL_SIZE 11u', '#define ST_MEL_SIZE 9u'),
+ ('steps.h', '#define ST_DRUM_SIZE 5u', '#define ST_DRUM_SIZE 4u'),   # drums lose their start
+ ('main.c', 'if (v.held && nr == 1 && !roll_c1[t]) gate', 'if (v.held && !roll_c1[t]) gate'),   # ratchets stretched
+ ('main.c', 'if (v.held && nr == 1 && !roll_c1[t]) gate', 'if (0) gate'),   # held times never play
+ ('main.c', 'uint32_t dly = v.off && !hold_of(v.cond) ? units_us(v.off, cur_step_us()) : 0;', 'uint32_t dly = 0;'),   # always on the grid
+ ('main.c', 'uint32_t dly = v.off && !hold_of(v.cond) ?', 'uint32_t dly = v.off ?'),   # a TIE gets an end
+ ('main.c', '            if (!dly) add_off(notes[i], ch, now + gate, (uint8_t)(t + 1));', '            add_off(notes[i], ch, now + gate, (uint8_t)(t + 1));'),   # ends before it starts
+ ('main.c', 'ratq[q].at_us = now + dly + (uint32_t)k * sub;', 'ratq[q].at_us = now + (uint32_t)k * sub;'),
+ ('main.c', 'if (muted(t)) { if (held_notes[t].n) play_release(&held_notes[t], &OUT); continue; }', 'if (muted(t)) { continue; }'),   # a mute leaves a TIE hanging
+ ('main.c', 'G.rec_loose ? loose_step(r, tr, S, W, now, &off) :', 'G.rec_loose ? r :'),   # quantize off does nothing
+ ('main.c', '            v.off = off; v.held = 0; v.cond &= 0x3F;', '            v.off = off; v.cond &= 0x3F;'),   # an old held time survives a re-record
+ ('main.c', '            v.off = off; v.held = 0; v.cond &= 0x3F;', '            v.off = off; v.held = 0;'),   # a recorded note keeps an old TIE
+ ('main.c', 'v.vel = vel; v.off = off;', 'v.vel = vel;'),   # drums always on the grid
+ ('main.c', '        if (ok && key) rec_pend_add(key, t, P, s, note, now);\n', ''),
+ ('main.c', '    if (iv && iv != v.ch2 && iv != v.ch3 && iv != v.ch4) return;', '    (void)iv;'),   # writes over a re-recorded step
+ ('main.c', '    if (v.held >= u) return;\n', ''),   # a chord's short note wins
+ ('main.c', '(uint32_t)tlen(P, t) * 128u);', 'ST_HELD_MAX);'),   # longer than a loop
+ ('main.c', '        rec_finish(old, now); f = old;', '        return;'),   # a full table drops notes
+ ('main.c', '        if (rec_held(t, CURPAT, track_pos(t, gp), now)) continue;', ''),   # plays over the held note
+ ('main.c', '            else rec_finish(i, now);', ''),   # a lost note-off silences the step for good
+ ('main.c', '    rec_release((uint16_t)(pad + 1), us_now());', '    (void)0;'),   # pads never set a length
+ ('main.c', 'record_step(kb_track(), note, vel == LIVE_ACCENT ? LV_ACCENT : LV_NORMAL, 0, now, (uint16_t)(pad + 1));', 'record_step(kb_track(), note, vel == LIVE_ACCENT ? LV_ACCENT : LV_NORMAL, 0, now, 0);'),
+ ('main.c', '(pkt[0] & 0xF) == 0x8 || ((pkt[0] & 0xF) == 0x9 && !pkt[3])', '(pkt[0] & 0xF) == 0x8'),   # a velocity-0 note-on ignored
+ ('main.c', '((uint16_t)(0x800u | (uint16_t)(c) << 7 | (n)))', '((uint16_t)(0x100u | (uint16_t)(c) << 7 | (n)))'),   # channels 1 / 3 collide
+ ('main.c', '    for (int i = 0; i < NRECP; i++) if (recp[i].key) rec_finish(i, us_now());', '    (void)recp;'),
+ ('main.c', '            sv.held = 0;                            /* v0.49', '            /* v0.49'),   # the gate knob does nothing on a recorded note
+ ('main.c', '{"Quantize",    0, MK_ENUM,   &G.rec_loose, 2, NM_QUANT, 0},', '{"Quantize",    2, MK_ENUM,   &G.rec_loose, 2, NM_QUANT, 0},'),   # back on Playing
+ # v0.49 UNIVERSAL (issue 5)
+ ('main.c', 'if (row >= 0 && mode == MODE_UNI) { uni_button(row, down); continue; }', 'if (row >= 0 && mode == MODE_UNI) continue;'),   # buttons dead again
+ ('main.c', '        if (row >= 0 && !down && ubr[row].on) uni_btn_off(row);', ''),   # a held button never ends
+ ('main.c', 'ubtn_tog[page][0] = ubtn_tog[page][1] = 0;', ''),   # toggles survive a host rewrite
+ ('main.c', '(key < 2 * UNI_PADS || key >= 2 * UNI_BTN_VPAD)) uni_latch_off', '(key < 2 * UNI_PADS)) uni_latch_off'),   # an edited button's latch hangs
+ ('main.c', '        if (rel != UREL_NONE) { ubr[r].on = 1;', '        if (0) { ubr[r].on = 1;'),   # a hold never releases
+ ('main.c', '            uni_ed = 2; uni_ed_idx = UNI_SEL_SLOT;', '            (void)0;'),   # ALT + SELECT edits nothing
+ ('main.c', 'if (uni_knob_get(G.uni_page, UNI_SEL_SLOT, &kn)) midi_sendn(', 'if (0) midi_sendn('),   # SELECT sends nothing
+ ('main.c', 'G.uni_page = (uint8_t)np; touched_global(); pop_kind = 3; pop_ms = ms_ticks; }', 'G.uni_page = (uint8_t)np; touched_global(); }'),   # no page popup
 ]
 red = 0
 for fn, a, b in M:

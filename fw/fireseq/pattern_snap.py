@@ -4,7 +4,8 @@ Understands both step layouts: up to v0.39m (a fixed `map` array) and v0.39s on 
     python3 -B pattern_snap.py <the RUNNING build's .elf> <out.json>
     python3 -B pattern_snap.py --compare a.json b.json        (exit 0 = identical)
 v0.40 grew each step by a velocity byte (drum 3 -> 4, melodic 6 -> 7) and the settings struct (568 -> 620, appended),
-v0.43 melodic steps by the chord's 4th note (7 -> 8) and the settings by the slots' 4th notes (620 -> 628):
+v0.43 melodic steps by the chord's 4th note (7 -> 8) and the settings by the slots' 4th notes (620 -> 628), v0.49
+melodic steps by start + held (8 -> 11) and drum steps by start (4 -> 5), settings unchanged (rec_loose took a reserved byte): on the pool-maps layout the entry size is read off each block):
 comparing across that, a step counts as the same when the shorter entry is a prefix of the longer one and the extra
 bytes are 0 (an old step loads with velocity 0 = its level), and the settings over the shorter length."""
 import json, os, subprocess, sys, time
@@ -103,6 +104,11 @@ for k in range(PATS * TRACKS):
     # 568 = up to v0.39 (6 / 3), 620 = v0.40-v0.42 (7 / 4, + velocity), 628 = v0.43 on (8 / 4, + the chord's 4th note)
     gsz = SZ.get("G", 0)
     e = (8 if gsz >= 628 else 7 if gsz >= 620 else 6) if 16 <= t < 24 else (4 if gsz >= 620 else 3)
+    if not old_layout:  # v0.49: a block = its 16-byte map + its entries, so the block's size says the entry size
+        bsz = off[k + 1] - off[k] - 16
+        if bsz % len(lit):
+            raise SystemExit(f"block {p + 1}/{t + 1}: {bsz} bytes is not {len(lit)} whole entries")
+        e = bsz // len(lit)
     ent = mem(data, e * len(lit))
     steps[f"{p + 1}/{t + 1}"] = [[s, ent[e * j:e * j + e].hex()] for j, s in enumerate(lit)]
 snap = {"elf": os.path.basename(ELF), "layout": "old" if old_layout else "pool-maps",

@@ -9,22 +9,26 @@ const char *const UNI_TYPE_NAME[UT_N] = {"off", "note", "note latch", "CC hold",
 /* the fader palette's names (main.c FAD_COL_NAME, same order) + grey */
 const char *const UNI_COL_NAME[UNI_COLS] = {"red", "orange", "amber", "yellow", "lime", "green", "mint", "teal",
     "cyan", "sky", "blue", "indigo", "purple", "magenta", "pink", "white", "grey"};
-static const char *const UK_NAME[UK_N] = {"none", "CC", "pitch bend"};
+static const char *const UK_NAME[UK_N] = {"none", "CC", "pitch bend", "rel 64+-", "rel 2s comp"};
 
 int uni_len_ok(uint32_t len) { return len >= UNI_HDR && len <= UNI_MAX_LEN && (len - UNI_HDR) % UNI_ENT == 0; }
 
-int uni_key(const uint8_t *e) { return e[0] < UNI_PADS ? e[0] * 2 + (e[1] & 1) : 2 * UNI_PADS + (e[0] - UNI_PADS); }
+int uni_key(const uint8_t *e)
+{
+    if (e[0] >= UNI_BTN_T) return (e[0] - UNI_BTN_T + UNI_BTN_VPAD) * 2 + (e[1] & 1);   /* v0.49 a mute button */
+    return e[0] < UNI_PADS ? e[0] * 2 + (e[1] & 1) : 2 * UNI_PADS + (e[0] - UNI_PADS);
+}
 int uni_pad_key(int pad, int layer) { return pad * 2 + (layer & 1); }
 int uni_knob_key(int slot) { return 2 * UNI_PADS + slot; }
 
 static int entry_ok(const uint8_t *e)
 {
     for (int i = 0; i < UNI_ENT; i++) if (e[i] > 127) return 0;
-    if (e[0] < UNI_PADS) {
+    if (e[0] < UNI_PADS || (e[0] >= UNI_BTN_T && e[0] < UNI_BTN_T + UNI_BTNS)) {   /* a pad, or (v0.49) a mute button */
         int type = e[2] >> 4;
         return (e[1] >> 1) <= UNI_COL_GREY && type >= UT_NOTE && type < UT_N;
     }
-    if (e[0] >= UNI_PADS + UNI_KNOBS) return 0;
+    if (e[0] >= UNI_BTN_T) return 0;
     return e[1] >= UK_CC && e[1] < UK_N && e[2] <= 15 && e[5] == 0;
 }
 
@@ -63,7 +67,7 @@ void uni_index(const uint8_t *r, uint32_t len, uint8_t ix[UNI_KEYS])
     if (!r || !uni_len_ok(len)) return;
     for (uint32_t o = UNI_HDR, i = 0; o < len && i < 255; o += UNI_ENT, i++) {
         UNI_OP();
-        if (r[o] < UNI_PADS + UNI_KNOBS) ix[uni_key(r + o)] = (uint8_t)i;
+        if (r[o] < UNI_BTN_T + UNI_BTNS) ix[uni_key(r + o)] = (uint8_t)i;
     }
 }
 
@@ -82,12 +86,12 @@ uni_knob_t uni_knob_of(const uint8_t *e)
 }
 void uni_pad_enc(uint8_t e[UNI_ENT], int pad, int layer, uni_pad_t p)
 {
-    e[0] = (uint8_t)(pad & 63); e[1] = (uint8_t)((layer & 1) | ((p.col > UNI_COL_GREY ? UNI_COL_GREY : p.col) << 1));
+    e[0] = (uint8_t)(pad < UNI_PADS ? pad : UNI_BTN_T + (pad - UNI_BTN_VPAD) % UNI_BTNS); e[1] = (uint8_t)((layer & 1) | ((p.col > UNI_COL_GREY ? UNI_COL_GREY : p.col) << 1));
     e[2] = (uint8_t)(((p.type % UT_N) << 4) | (p.ch & 15)); e[3] = p.num & 127; e[4] = p.on & 127; e[5] = p.off & 127;
 }
 void uni_knob_enc(uint8_t e[UNI_ENT], int slot, uni_knob_t k)
 {
-    e[0] = (uint8_t)(UNI_PADS + (slot & 15)); e[1] = (uint8_t)(k.type % UK_N); e[2] = k.ch & 15; e[3] = k.cc & 127;
+    e[0] = (uint8_t)(UNI_PADS + slot % UNI_KNOBS); e[1] = (uint8_t)(k.type % UK_N); e[2] = k.ch & 15; e[3] = k.cc & 127;
     e[4] = k.init & 127; e[5] = 0;
 }
 uni_pad_t uni_pad_blank(void) { uni_pad_t p = {UT_OFF, 0, 36, 100, 0, 0}; return p; }
@@ -143,6 +147,10 @@ int uni_latch_release(uni_latch_t L[UNI_LATCH_MAX], int pad, uint8_t *out, int c
 int uni_knob_turn(uni_knob_t k, uint8_t *val, int d, uint8_t m[3])
 {
     if (k.type == UK_NONE || !d) return 0;
+    if (k.type >= UK_REL64) {                     /* v0.49 relative: the clicks themselves, the value stays put */
+        d = d > 63 ? 63 : d < -63 ? -63 : d;
+        m[0] = (uint8_t)(0xB0 | (k.ch & 15)); m[1] = k.cc & 127; m[2] = (uint8_t)(k.type == UK_REL64 ? 64 + d : d > 0 ? d : 128 + d); return 3;
+    }
     int v = *val + d;
     v = v < 0 ? 0 : v > 127 ? 127 : v;
     if (v == *val) return 0;
@@ -229,18 +237,20 @@ void uni_knob_lines(uni_knob_t k, char L[4][20])
     o = put(L[0], "1 type "); put(o, UK_NAME[k.type % UK_N]);
     if (k.type == UK_NONE) { put(L[1], "(knob does nothing)"); return; }
     o = put(L[1], "2 ch "); put_n(o, k.ch + 1);
-    if (k.type == UK_CC) { o = put(L[2], "3 CC "); put_n(o, k.cc); }
+    if (k.type != UK_PB) { o = put(L[2], "3 CC "); put_n(o, k.cc); }
     else put(L[2], "3 -");
-    o = put(L[3], "4 start "); put_n(o, k.init);
+    if (k.type >= UK_REL64) put(L[3], "4 -");      /* (relative: no value to start from) */
+    else { o = put(L[3], "4 start "); put_n(o, k.init); }
 }
 
 void uni_knob_row(uni_knob_t k, int slot, char out[20])
 {
     char *o = out;
-    *o++ = (char)('1' + (slot >> 2 & 3)); *o++ = (char)('A' + (slot & 3)); *o++ = ' '; *o = 0;
+    if (slot == UNI_SEL_SLOT) o = put(o, "SL ");   /* (SELECT: the row has 13) */
+    else { *o++ = (char)('1' + (slot >> 2 & 3)); *o++ = (char)('A' + (slot & 3)); *o++ = ' '; *o = 0; }
     if (k.type == UK_NONE) { put(o, "--"); return; }
     if (k.type == UK_PB) o = put(o, "PB");
-    else { o = put(o, "CC"); o = put_n(o, k.cc); }
+    else { o = put(o, k.type >= UK_REL64 ? "r" : "CC"); o = put_n(o, k.cc); }   /* (r = relative CC: the row has 13) */
     o = put(o, " ch"); put_n(o, k.ch + 1);
 }
 

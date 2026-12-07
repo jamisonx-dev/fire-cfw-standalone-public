@@ -32,7 +32,7 @@ end = src.index("} global_t;")
 start = src.rindex("typedef struct", 0, end)
 defs = "\n".join(l for l in src.splitlines() if re.match(r"#define [A-Z_0-9]+ +[\w() +*-]+\s*(/\*.*)?$", l))
 fields = ["bpm", "knob_bank", "kb_fn", "pad_vel", "note", "chan", "cur_pat", "mute_bits", "m_mute", "x_mute", "kb_track", "kb_base", "m_chan", "key_root", "key_scale", "note_layout", "trk_lvl", "x_trk_lvl",
-          "mute_timing", "crow_trk", "crow_oct", "cslot", "mgrp", "cslot4", "ch_oct", "ch_inv", "root_hi", "song_on", "song_cur", "knob_bank", "bank_view", "m_chan", "grid_chan2", "grid_base2"]
+          "mute_timing", "crow_trk", "crow_oct", "cslot", "mgrp", "cslot4", "ch_oct", "ch_inv", "root_hi", "song_on", "song_cur", "knob_bank", "bank_view", "m_chan", "grid_chan2", "grid_base2", "grid_chan"]
 c = ("#include <stdio.h>\n#include <stdint.h>\n#include <stdbool.h>\n#include <stddef.h>\n#define CH_SLOTS 8\n" + defs + "\n"
      + src[start:end] + "} global_t;\nint main(void){" + "".join(f'printf("{f} %zu\\n", offsetof(global_t, {f}));' for f in fields)
      + 'printf("size %zu\\n", sizeof(global_t));return 0;}\n')
@@ -258,15 +258,39 @@ try:
     run("tap P0.3\nwait 100\ntap P0.3\nwait 100\ntap P0.3\nwait 150")
     check(sorted(n for on, n in got if on) == [cbase + 4, cbase + 7, cbase + 12] and g("ch_inv") == 0,
           f"the inversion pad: 1st inversion (B D G), 4 taps = back to root position ({got})")
-    # the top keyboard (right half, row 1): the scale's degrees from G in its octave
-    ko = (g("crow_oct", 0) - 1) if g("crow_oct", 0) else 4
+    # v0.48 four one-row keyboards: keyboard 1 = the top row, the scale's degrees from G in its octave (default C5)
+    ko = (g("crow_oct", 0) - 1) if g("crow_oct", 0) else 5
     kr = key_base(7, 12 * (ko + 1) + 11)
     major = [0, 2, 4, 5, 7, 9, 11, 12]
-    got = notes_during("tap P1.8\ntap P1.12\ntap P1.15\ntap P0.8")
-    check([n for on, n in got if on] == [kr, kr + major[4], kr + 12, kr + 14],
-          f"v0.45 keyboard 1 = G major from G: its lower row pads 1, 5, 8, its upper row pad 1 = degree 9 (A an octave up) ({got}, root {kr})")
+    got = notes_during("tap P0.8\ntap P0.12\ntap P0.15")
+    check([n for on, n in got if on] == [kr, kr + major[4], kr + 12],
+          f"v0.48 keyboard 1 (top row) = G major from G: pads 1, 5, 8 ({got}, root {kr})")
+    k4o = (g("crow_oct", 3) - 1) if g("crow_oct", 3) else 2
+    k4 = key_base(7, 12 * (k4o + 1) + 11)
+    got = notes_during("tap P3.8")
+    check([n for on, n in got if on] == [k4], f"v0.48 keyboard 4 (bottom row) pad 1 = G in its own octave ({got}, root {k4})")
+    # v0.48 ALT + tap picks (nothing plays) and it stays picked after ALT is let go: SELECT = its channel, GRID = its
+    # octave; a push on SELECT = done
+    kt = g("kb_track") % 8
+    t3 = (g("crow_trk", 2) - 1) % 8 if g("crow_trk", 2) else (kt + 3) % 8
+    c3 = g("m_chan", t3) or t3 + 1
+    o3 = g("crow_oct", 2)
+    got = notes_during("press ALT\nwait 100\ntap P2.9\nwait 100\nrelease ALT\nwait 100\nturn SELECT +1\nwait 100\ntap GRID_R\nwait 150")
+    c3b, o3b, pk, po = g("m_chan", t3), g("crow_oct", 2), word("cpick"), byte(S["pick_on"])
+    run("turn SELECT -1\nwait 100\ntap GRID_L\nwait 100\ntap SELECT\nwait 150")
+    po2 = byte(S["pick_on"])
+    check(po == 1 and po2 == 0, f"v0.48 the pick stays after ALT is let go ({po}); a push on SELECT ends it ({po2})")
+    check(not [n for on, n in got if on] and pk == 3 and c3b == c3 % 16 + 1 and o3b == ((o3 - 1) if o3 else 3) + 2
+          and (g("m_chan", t3) or t3 + 1) == c3 and (g("crow_oct", 2) - 1 if g("crow_oct", 2) else 3) == ((o3 - 1) if o3 else 3),
+          f"v0.48 ALT + tap keyboard 3: picked ({pk}), nothing played ({got}); then SELECT = its channel ({c3} -> {c3b}), GRID = its octave ({o3} -> {o3b}); both back")
+    ck = g("m_chan", kt) or kt + 1
+    run("press ALT\nwait 100\ntap P3.1\nwait 100\nturn SELECT +1\nwait 150")
+    ckb, pk = g("m_chan", kt), word("cpick")
+    run("turn SELECT -1\nwait 100\nrelease ALT\nwait 100\ntap SELECT\nwait 150")
+    check(pk == 0 and ckb == ck % 16 + 1 and (g("m_chan", kt) or kt + 1) == ck,
+          f"v0.48 ALT + tap a chord pad: the chords picked ({pk}); ALT + SELECT = NOTE's track's channel ({ck} -> {ckb} -> back)")
     # slot 1 (row 3, left): hold it, play G B D F# on the top keyboard = Gmaj7
-    run("press P2.0\nwait 100\ntap P1.8\ntap P1.10\ntap P1.12\ntap P1.14\nwait 100\nrelease P2.0\nwait 200")
+    run("press P2.0\nwait 100\ntap P0.8\ntap P0.10\ntap P0.12\ntap P0.14\nwait 100\nrelease P2.0\nwait 200")
     c4 = g("cslot4", 0)
     check([g("cslot", k) for k in range(3)] == [kr + 1, 4, 7] and c4 == 11, f"v0.43 hold slot 1 + play G B D F#: saved as root G +4 +7 +11 ({c4})")
     got = notes_during("tap P2.0")
@@ -473,15 +497,25 @@ try:
             tap("P0.0")                               # the step this check added: gone again
             check(blk_size(pt, t) == 0, "the step this check added is gone again")
     print("  (loop max so far: %d us)" % word("loop_max_us"))
-    # ---- 9. v0.45: tap tempo on DRUM, accent mode, SELECT = channel, song mode back, 8 drum groups, the triad row ----
+    # ---- 9. v0.45: tap tempo (v0.48 SHIFT + DRUM only), accent mode, SELECT = channel, song mode back, 8 drum groups, the triad row ----
     to_step()
     bpm0 = g("bpm") | g("bpm", 1) << 8
-    run("tap DRUM\nwait 300\nloop 5\ntap DRUM 60\nwait 440\nend\nwait 300")
+    run("tap DRUM\nwait 300\nloop 4\ntap DRUM 60\nwait 440\nend\nwait 300")
+    bpm_plain, m_plain = g("bpm") | g("bpm", 1) << 8, mode()
+    check(bpm_plain == bpm0 and m_plain == 2, f"v0.48 DRUM again x4 = nothing (stays on DRUM, tempo {bpm0} -> {bpm_plain})")
+    run("press SHIFT\nwait 100\nloop 5\ntap DRUM 60\nwait 440\nend\nrelease SHIFT\nwait 300")
     bpm1 = g("bpm") | g("bpm", 1) << 8
     d = bpm0 - bpm1
     if d:
         run(f"press SHIFT\nwait 100\nturn SELECT {'+' if d > 0 else ''}{d}\nwait 200\nrelease SHIFT\nwait 150")
-    check(110 <= bpm1 <= 130 and (g("bpm") | g("bpm", 1) << 8) == bpm0, f"v0.45 DRUM again x5, 500 ms apart = tap tempo ({bpm0} -> {bpm1}), put back")
+    check(110 <= bpm1 <= 130 and (g("bpm") | g("bpm", 1) << 8) == bpm0, f"v0.48 SHIFT + DRUM x5, 500 ms apart = tap tempo ({bpm0} -> {bpm1}), put back")
+    # v0.48 DRUM: ALT + tap a group, ALT + SELECT = its channel
+    gc0 = g("grid_chan", 1)
+    run("tap DRUM\nwait 150\npress ALT\nwait 100\ntap P0.4\nwait 100\nrelease ALT\nwait 100\nturn SELECT +1\nwait 150")
+    gc1, gs = g("grid_chan", 1), word("grid_sel")
+    run("turn SELECT -1\nwait 100\ntap SELECT\nwait 150")
+    check(gs == 1 and (gc1 or 1) == (gc0 or 1) % 16 + 1 and g("grid_chan", 1) == (gc0 or 1) and byte(S["pick_on"]) == 0,
+          f"v0.48 DRUM: ALT + tap group 2, let go, SELECT = its channel ({gc0} -> {gc1} -> back), push = done ({byte(S['pick_on'])})")
     # 8 groups: GRID right = groups 5-8 (group 5's pad 1 on its own channel)
     gb = g("grid_base2", 0) or 36
     gc = g("grid_chan2", 0) or 4

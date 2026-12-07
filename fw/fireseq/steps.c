@@ -9,8 +9,8 @@ static uint8_t pool[ST_POOL];
 uint16_t steps_saved[ST_PATTERNS];                  /* pool bytes of each pattern's newest SAVED record (set by main.c from steps_pattern_size) */
 
 /* field offsets inside an entry */
-enum { D_B = 0, D_COND = 1, D_LOCK = 2, D_VEL = 3 };
-enum { M_B = 0, M_NOTE = 1, M_COND = 2, M_LOCK = 3, M_CH2 = 4, M_CH3 = 5, M_VEL = 6, M_CH4 = 7 };
+enum { D_B = 0, D_COND = 1, D_LOCK = 2, D_VEL = 3, D_OFF = 4 };
+enum { M_B = 0, M_NOTE = 1, M_COND = 2, M_LOCK = 3, M_CH2 = 4, M_CH3 = 5, M_VEL = 6, M_CH4 = 7, M_OFF = 8, M_HELD = 9 };
 
 static inline int blk(int p, int t) { return p * ST_TRACKS + t; }
 static inline bool mel(int t) { return st_mel(t); }
@@ -92,15 +92,16 @@ static void close_gap(uint32_t pos, uint32_t n, int k)
 
 static void pack(int t, const step_t *v, uint8_t *e)
 {
-    if (mel(t)) { e[M_B] = v->b; e[M_NOTE] = v->note; e[M_COND] = v->cond; e[M_LOCK] = v->lock; e[M_CH2] = (uint8_t)v->ch2; e[M_CH3] = (uint8_t)v->ch3; e[M_VEL] = v->vel; e[M_CH4] = (uint8_t)v->ch4; }
-    else { e[D_B] = v->b; e[D_COND] = v->cond; e[D_LOCK] = v->lock; e[D_VEL] = v->vel; }
+    if (mel(t)) { e[M_B] = v->b; e[M_NOTE] = v->note; e[M_COND] = v->cond; e[M_LOCK] = v->lock; e[M_CH2] = (uint8_t)v->ch2; e[M_CH3] = (uint8_t)v->ch3; e[M_VEL] = v->vel; e[M_CH4] = (uint8_t)v->ch4; e[M_OFF] = v->off; e[M_HELD] = (uint8_t)v->held; e[M_HELD + 1] = (uint8_t)(v->held >> 8); }
+    else { e[D_B] = v->b; e[D_COND] = v->cond; e[D_LOCK] = v->lock; e[D_VEL] = v->vel; e[D_OFF] = v->off; }
 }
 static void unpack(int t, const uint8_t *e, step_t *v)
 {
     memset(v, 0, sizeof *v);
-    if (mel(t)) { v->b = e[M_B]; v->note = e[M_NOTE]; v->cond = e[M_COND]; v->lock = e[M_LOCK]; v->ch2 = (int8_t)e[M_CH2]; v->ch3 = (int8_t)e[M_CH3]; v->vel = e[M_VEL]; v->ch4 = (int8_t)e[M_CH4]; }
-    else { v->b = e[D_B]; v->cond = e[D_COND]; v->lock = e[D_LOCK]; v->vel = e[D_VEL]; }
+    if (mel(t)) { v->b = e[M_B]; v->note = e[M_NOTE]; v->cond = e[M_COND]; v->lock = e[M_LOCK]; v->ch2 = (int8_t)e[M_CH2]; v->ch3 = (int8_t)e[M_CH3]; v->vel = e[M_VEL]; v->ch4 = (int8_t)e[M_CH4]; v->off = e[M_OFF]; v->held = (uint16_t)(e[M_HELD] | e[M_HELD + 1] << 8); }
+    else { v->b = e[D_B]; v->cond = e[D_COND]; v->lock = e[D_LOCK]; v->vel = e[D_VEL]; v->off = e[D_OFF]; }
     if (v->vel > 127) v->vel = 127;                 /* (a junk byte never sends a bad note-on) */
+    if (v->held > ST_HELD_MAX) v->held = ST_HELD_MAX;   /* (nor holds a note for minutes) */
 }
 
 uint32_t steps_pattern_size(int p) { return p >= 0 && p < ST_PATTERNS ? live_size(p) : 0; }

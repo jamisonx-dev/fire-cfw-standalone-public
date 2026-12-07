@@ -162,6 +162,31 @@ int main(void)
         CHECK(nearest_sounding_step(0, 0, 1000, 0, 100) == 0, "step 0 has no step before it");
         CHECK(nearest_sounding_step(5, 0xFFFFFF00u, 1000, 0, 0xFFFFFF00u + 700) == 6, "works across the 32-bit timer wrap");
     }
+    /* v0.49 REC with quantize off: the step that sounded last, + how far after it (1/128 step) */
+    {
+        uint8_t o = 99;
+        CHECK(loose_step(2, 2000, 1000, 0, 2600, &o) == 2 && o == 76, "no swing: 600 us into step 2 = step 2 + 76/128 (nearest would say 3)");
+        CHECK(loose_step(2, 2000, 1000, 0, 2000, &o) == 2 && o == 0, "right on the step: offset 0");
+        CHECK(loose_step(2, 2000, 1000, 0, 1990, &o) == 1 && o == 126, "10 us early: the step before, nearly a whole step late");
+        CHECK(loose_step(1, 1000, 1000, 500, 1400, &o) == 0 && o == 179, "swing: step 1 sounds at 1500, so 1400 is step 0 + 1.4 steps");
+        CHECK(loose_step(1, 1000, 1000, 500, 1600, &o) == 1 && o == 12, "just after swung step 1 sounded: step 1 + 100 us");
+        CHECK(loose_step(0, 0, 1000, 0, 0xFFFFFFF0u, &o) == 0 && o == 0, "before step 0: step 0, on it");
+        CHECK(loose_step(5, 0xFFFFFF00u, 1000, 0, 0xFFFFFF00u + 700, &o) == 5 && o == 89, "across the 32-bit timer wrap");
+        CHECK(loose_step(2, 2000, 1000, 0, 2000 + 5000, &o) == 3 && o == 255, "a late look (the next step not started): capped at 255");
+    }
+    {
+        CHECK(units_us(128, 125000) == 125000 && units_us(64, 125000) == 62500 && units_us(16384, 500000) == 64000000u,
+              "1/128-step units back to time; 128 steps at 30 BPM does not overflow");
+        CHECK(held_units(62500, 125000, 16384) == 64 && held_units(125000 * 3, 125000, 16384) == 384, "held half a step = 64, 3 steps = 384");
+        CHECK(held_units(0, 125000, 16384) == 1 && held_units(500, 0, 16384) == 0, "a tap is at least 1; no tempo = 0 (nothing written)");
+        CHECK(held_units(4000000000u, 500000, 2048) == 2048 && held_units(125000 * 16, 125000, 2048) == 2048, "capped at one loop (here 16 steps)");
+        int back = 1;
+        for (uint32_t d = 1000; d < 128u * 125000u; d += 70001) {
+            uint32_t u = held_units(d, 125000, 16384), b = units_us(u, 125000);
+            if (b > d || d - b > 125000 / 128 + 1) back = 0;
+        }
+        CHECK(back, "what is held plays back as long, within 1/128 of a step");
+    }
 
     printf("%d checks, %s\n", checks, fails ? "FAILED" : "ALL PASSED");
     return fails != 0;

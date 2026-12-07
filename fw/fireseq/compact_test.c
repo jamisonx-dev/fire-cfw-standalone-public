@@ -45,9 +45,10 @@ static uint32_t make_page(uint8_t *r, int p, uint32_t want)   /* a valid page of
 {
     r[0] = UNI_VER; memcpy(r + 1, "PAGE    ", 8); r[5] = (uint8_t)('1' + p);
     uint32_t n = (want - UNI_HDR) / UNI_ENT, o = UNI_HDR;
-    for (uint32_t i = 0; i < n && i < UNI_KEYS; i++, o += UNI_ENT) {
+    for (uint32_t i = 0; i < n && i < (UNI_MAX_LEN - UNI_HDR) / UNI_ENT; i++, o += UNI_ENT) {
         if (i < 128) { uni_pad_t pp = {(uint8_t)(UT_NOTE + (int)(i % 6)), (uint8_t)(i & 15), (uint8_t)(i & 127), 100, 0, (uint8_t)(i % 17)}; uni_pad_enc(r + o, (int)(i / 2), (int)(i & 1), pp); }
-        else { uni_knob_t kk = {UK_CC, 1, (uint8_t)i, 64}; uni_knob_enc(r + o, (int)(i - 128), kk); }
+        else if (i < 128 + UNI_KNOBS) { uni_knob_t kk = {UK_CC, 1, (uint8_t)i, 64}; uni_knob_enc(r + o, (int)(i - 128), kk); }
+        else { uni_pad_t pp = {UT_NOTE, 0, 60, 100, 0, 0}; uni_pad_enc(r + o, UNI_BTN_VPAD + (int)(i - 128 - UNI_KNOBS) / 2, (int)(i & 1), pp); }   /* v0.49 buttons */
     }
     return o;
 }

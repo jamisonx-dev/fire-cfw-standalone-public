@@ -93,7 +93,7 @@ running Fire to switch to update mode by itself; on a Mac you do the button comb
 **Upgrading from an earlier version:** run Install again. It sees your saved patterns and asks: **K** keeps them (the
 new firmware loads them), **F** erases them, **C** stops. Either way they are in the backup it just made.
 
-The installer itself is unchanged since v0.39 (v0.39m and v0.47 swap the firmware file inside it; since v0.47 the zip
+The installer itself is unchanged since v0.39 (v0.39m, v0.47 and v0.49 swap the firmware file inside it; since v0.47 the zip
 also holds `USER GUIDE.md`). How it was tested for
 v0.39 (2026-11-13, on the author's Fire, from that release's files):
 - **Windows 10:** install keeping patterns (found the Fire by itself, as "FLAME" and as v0.29b's "ORC FW seq"); restore
@@ -107,6 +107,25 @@ v0.39 (2026-11-13, on the author's Fire, from that release's files):
   identical (the two settings bytes v0.39 adds start at their defaults).
 
 The scripts are in [`installer/`](installer/) if you want to read them first (plain text).
+
+## What's new in v0.49 (2026-12-07, since v0.47; v0.48 was not released on its own)
+
+- **REC records what you play** (NOTE and CHORD pads, and MIDI in): a recorded note sounds for as long as you held it,
+  not one step. Gate, TIE and SLIDE now only shape steps you place by hand.
+- **BROWSER > Quantize** (the first row, one switch for everything, drums included): **on** (out of the box) = a
+  recorded note starts on its step, as before; **off** = it starts where you played it. It only affects what is being
+  recorded; what is already in a pattern stays as it is.
+- **UNIVERSAL** ([issue 5](https://github.com/jamisonx-dev/fire-cfw-standalone-public/issues/5)): two **relative** knob
+  types for DAW lists and endless parameters (**rel 64+-** = 65 up / 63 down, and **rel 2s comp** = 1 up / 127 down);
+  **SELECT** can be a knob of the page (ALT + turn SELECT to set it up); the **4 mute buttons** can be mapped like pads
+  (ALT + press one); changing page shows the page number big.
+- **CHORD mode** = 4 one-row keyboards again. **ALT + tap** a keyboard or a chord pad picks it and it stays picked after
+  ALT is let go: SELECT = its channel, GRID = its octave, push SELECT = done. DRUM's ALT + tap a group works the same way.
+- **SHIFT + DRUM = tap tempo** (DRUM pressed again does nothing for now).
+- A melodic step now takes 11 bytes of step memory (8 before), a drum step 5 (4 before), so a full pattern holds a few
+  fewer steps. Patterns and settings from v0.47 load unchanged.
+
+Every control: `USER GUIDE.md` in the zip, or [`fw/fireseq/USER_GUIDE.md`](https://github.com/jamisonx-dev/fire-cfw-standalone-public/blob/main/fw/fireseq/USER_GUIDE.md).
 
 ## What's new in v0.47 (2026-12-02, since v0.39m)
 
@@ -184,6 +203,18 @@ the last crash. Then say what you were doing. Any language is fine.
 | [`FIRE_HARDWARE_MAP.md`](FIRE_HARDWARE_MAP.md) | The Fire's chip, pins, buttons, LEDs, knobs, screen, boot process |
 | [`fw/DEVELOPER.md`](fw/DEVELOPER.md) | Building, flashing, recovery, code layout, storage format, tests |
 | [`fw/VELOCITY_NOTES.md`](fw/VELOCITY_NOTES.md) | The unsolved pad-velocity investigation: what was tried, best next leads |
+
+## Status (2026-12-07)
+
+- **This release: v0.49** (`ORCBUILD=8ab696cc`), built from this repo's source. The image is identical to the one
+  running on the author's Fire except for its build id, and every test suite passes on this repo's files.
+- **Checked on the author's Fire:** recorded notes play back as long as they were held (within 1 ms) with Quantize on,
+  and start where they were played (within 1.5 ms, drums too) with it off; a mapped mute button and SELECT send what
+  the page says. Patterns and settings read back identical across the v0.47 -> v0.48 -> v0.49 updates (645 steps).
+- **Soaks** (its own sequencer playing, the controls pressed by a script): 4 hours on v0.48, 2 hours on v0.49: no
+  crash, no misread, the Fire never dropped off USB.
+- **Not tested for this release:** the installer on macOS; a direct v0.47 -> v0.49 update (each step in between was);
+  recording by hand over a long session.
 
 ## Status (2026-12-03)
 

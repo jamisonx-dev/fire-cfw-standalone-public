@@ -44,5 +44,12 @@ bool ext_tick_plays(int pos, int late, bool *odd_due);
 /* REC: the step nearest to `now` by when it SOUNDS. r = the step that last started, tr its straight-
    grid time, S the step length, W the swing delay of odd steps (all us). Looks at r-1, r, r+1. */
 uint32_t nearest_sounding_step(uint32_t r, uint32_t tr, uint32_t S, uint32_t W, uint32_t now);
+/* v0.49 REC with quantize OFF: the step that last SOUNDED at or before `now` (r - 1 .. r + 1, the same steps as
+   nearest_sounding_step looks at) and, in *off, how long after it the note came, in 1/128 of a step (at most 255). */
+uint32_t loose_step(uint32_t r, uint32_t tr, uint32_t S, uint32_t W, uint32_t now, uint8_t *off);
+/* v0.49: u (1/128 step units) as microseconds at S us a step (32-bit safe up to 512 steps of 1 s) */
+uint32_t units_us(uint32_t u, uint32_t S);
+/* v0.49: a note held held_us at S us a step, in 1/128 step: at least 1, at most max_u; 0 = no tempo (S 0) */
+uint32_t held_units(uint32_t held_us, uint32_t S, uint32_t max_u);
 
 #endif

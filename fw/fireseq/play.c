@@ -65,6 +65,33 @@ bool ext_tick_plays(int pos, int late, bool *odd_due)
     return false;
 }
 
+uint32_t loose_step(uint32_t r, uint32_t tr, uint32_t S, uint32_t W, uint32_t now, uint8_t *off)
+{
+    uint32_t g = r, at_g = 0;
+    int have = 0;
+    for (int d = -1; d <= 1; d++) {                 /* (steps sound in order: swing delays an odd step by less than a step) */
+        if (d < 0 && r == 0) continue;
+        uint32_t k = r + (uint32_t)d, at = tr + (uint32_t)(d * (int32_t)S) + ((k & 1) ? W : 0);
+        if ((int32_t)(now - at) >= 0) { g = k; at_g = at; have = 1; }
+    }
+    *off = 0;
+    if (!have) return r ? r - 1 : 0;                /* (before any of them: the earliest, on its step) */
+    uint32_t dt = now - at_g;
+    *off = (uint8_t)(!S || dt >= 2u * S ? 255u : dt * 128u / S > 255u ? 255u : dt * 128u / S);
+    return g;
+}
+
+uint32_t units_us(uint32_t u, uint32_t S) { return (u >> 7) * S + (u & 127u) * S / 128u; }
+
+uint32_t held_units(uint32_t held_us, uint32_t S, uint32_t max_u)
+{
+    if (!S) return 0;
+    uint32_t whole = held_us / S;
+    if (whole >= max_u / 128u) return max_u;
+    uint32_t u = whole * 128u + (held_us % S) * 128u / S;
+    return u < 1 ? 1 : u > max_u ? max_u : u;
+}
+
 uint32_t nearest_sounding_step(uint32_t r, uint32_t tr, uint32_t S, uint32_t W, uint32_t now)
 {
     uint32_t g = r;

@@ -11,9 +11,13 @@
  *
  * A lit step's entry (fields are only ever APPENDED, so an older, shorter entry loads as a prefix
  * with the rest zero = default):
- *   drum tracks    [0] step byte  [1] condition  [2] lock  [3] velocity (v0.40)
+ *   drum tracks    [0] step byte  [1] condition  [2] lock  [3] velocity (v0.40)  [4] start (v0.49, below)
  *   melodic tracks [0] step byte  [1] note       [2] condition  [3] lock  [4] chord 2nd  [5] chord 3rd  [6] velocity (v0.40)
  *                  [7] chord 4th (v0.43: a record from v0.40-v0.42 has 7-byte entries and loads with it 0 = none)
+ *                  [8] start (v0.49)  [9..10] held length (v0.49, little-endian)
+ * v0.49 (REC records what was played): START = how long after its step the note sounds, in 1/128 of a step (0-255,
+ * 0 = on the step: REC with quantize on, every hand-placed step); HELD = how long the note sounds, in 1/128 of a step
+ * (1-16384, 0 = the gate as before: hand-placed steps). Both scale with the tempo.
  * Velocity 0 = the level's (soft 60 / normal 100 / accent 127), else the step's own 1-127. An older record's entries
  * load with it 0 (= exactly as they played before); an older firmware loading a newer record keeps the first bytes.
  * Step byte bits 0-1 level (0 = off: setting it removes the step), 2-3 chance, 4-5 ratchet, 6-7 gate.
@@ -43,8 +47,9 @@
 #define ST_MAXSTEPS 128
 #define ST_POOL 24576u                              /* bytes shared by all patterns' lit steps + used tracks' maps (v0.39s; was 20480 + a 16 KB map array) */
 #define ST_MAPB 16u                                 /* a used block's map (128 bits) at its front */
-#define ST_DRUM_SIZE 4u                             /* v0.40: + velocity (was 3) */
-#define ST_MEL_SIZE 8u                              /* v0.40: + velocity (was 6); v0.43: + the chord's 4th note (was 7) */
+#define ST_DRUM_SIZE 5u                             /* v0.40: + velocity (was 3); v0.49: + start (was 4) */
+#define ST_MEL_SIZE 11u                             /* v0.40: + velocity (was 6); v0.43: + the chord's 4th note (was 7); v0.49: + start, held (was 8) */
+#define ST_HELD_MAX 16384u                          /* v0.49: 128 steps, in 1/128 step */
 #define ST_REC_HDR (4 + ST_TRACKS + ST_TRACKS * 16) /* 548: head + lengths + maps */
 #define ST_REC_HDR_V2 (4 + ST_TRACKS_V2 + ST_TRACKS_V2 * 16)   /* 412 */
 #define ST_REC_HDR_V1 (ST_TRACKS_V2 + ST_TRACKS_V2 * 16)       /* 408 */
@@ -58,6 +63,8 @@ typedef struct {
     int8_t ch2, ch3;                                /* melodic chord: semitones from the note, 0 = none */
     uint8_t vel;                                    /* v0.40: 0 = the level's velocity, else 1-127 */
     int8_t ch4;                                     /* v0.43: the chord's 4th note, semitones from the note, 0 = none */
+    uint8_t off;                                    /* v0.49: start, 1/128 step after the step (0 = on it) */
+    uint16_t held;                                  /* v0.49 melodic: how long it sounds, 1/128 step (0 = the gate) */
 } step_t;
 
 extern uint8_t steps_len[ST_PATTERNS][ST_TRACKS];   /* 1-128, 0 = 16 */

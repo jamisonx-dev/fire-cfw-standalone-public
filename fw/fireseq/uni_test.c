@@ -5,7 +5,7 @@
 #include "uni.h"
 
 static int fails, checks;
-#define EXPECTED 61
+#define EXPECTED 67
 #define CHECK(c, msg) do { checks++; if (!(c)) { printf("FAIL: %s\n", msg); fails++; } } while (0)
 
 static uint32_t page_new(uint8_t *r, const char *name)
@@ -24,8 +24,8 @@ int main(void)
 
     /* format */
     CHECK(uni_len_ok(9) && uni_len_ok(15) && uni_len_ok(UNI_MAX_LEN) && !uni_len_ok(8) && !uni_len_ok(14) && !uni_len_ok(UNI_MAX_LEN + 6),
-          "length = 9 + 6 x entries, at most 144 entries (873 bytes)");
-    CHECK(UNI_MAX_LEN == 873 && UNI_KEYS == 144, "64 pads x 2 layers + 16 knob slots");
+          "length = 9 + 6 x entries, at most 153 entries (927 bytes)");
+    CHECK(UNI_MAX_LEN == 927 && UNI_KEYS == 154, "64 pads x 2 layers + 16 knob slots + SELECT + 4 mute buttons x 2 layers (v0.49)");
     CHECK(uni_check(r, len) == UR_OK, "an empty page (version + name) is valid");
     uni_pad_t note = {UT_NOTE, 9, 36, 100, 0, 3}, hold = {UT_HOLD, 0, 64, 127, 0, 16}, tog = {UT_TOGGLE, 1, 80, 90, 10, 5};
     uni_knob_t kcc = {UK_CC, 2, 74, 64}, kpb = {UK_PB, 0, 0, 64};
@@ -44,11 +44,11 @@ int main(void)
         b[9 + 2] = 0x75; int v5 = uni_check(b, len) == UR_INVALID; b[9 + 2] = r[9 + 2];     /* type 7 */
         CHECK(v1 && v2 && v3 && v4 && v5, "refused: another version, a name byte outside ASCII, colour 17, pad type 0 or 7");
         b[9 + 3] = 128; int w1 = uni_check(b, len) == UR_INVALID; b[9 + 3] = r[9 + 3];
-        b[27] = 80; int w2 = uni_check(b, len) == UR_INVALID; b[27] = r[27];                /* entry 3: target past knob 15 */
+        b[27] = 85; int w2 = uni_check(b, len) == UR_INVALID; b[27] = r[27];                /* entry 3: target past the buttons (81-84, v0.49) */
         b[27 + 1] = 0; int w3 = uni_check(b, len) == UR_INVALID; b[27 + 1] = r[27 + 1];     /* knob type none in an entry */
         b[27 + 2] = 16; int w4 = uni_check(b, len) == UR_INVALID; b[27 + 2] = r[27 + 2];
         b[27 + 5] = 1; int w5 = uni_check(b, len) == UR_INVALID; b[27 + 5] = 0;
-        CHECK(w1 && w2 && w3 && w4 && w5, "refused: a byte > 127, target 80+, knob type 0, knob channel 16, knob spare byte set");
+        CHECK(w1 && w2 && w3 && w4 && w5, "refused: a byte > 127, target 85+, knob type 0, knob channel 16, knob spare byte set");
         memcpy(b + len, b + 9, 6); int d1 = uni_check(b, len + 6) == UR_INVALID;          /* pad 0 base twice */
         memcpy(b + len, b + 27, 6); int d2 = uni_check(b, len + 6) == UR_INVALID;         /* knob 5 twice */
         CHECK(d1 && d2 && uni_check(b, len + 1) == UR_INVALID && uni_check(0, 9) == UR_INVALID, "refused: duplicates, a bad length, no data");
@@ -114,6 +114,37 @@ int main(void)
         v = 126; uni_knob_turn(kpb, &v, 1, m); int hi = m[1] == 127 && m[2] == 127;
         v = 1; uni_knob_turn(kpb, &v, -1, m);
         CHECK(c && hi && m[1] == 0 && m[2] == 0, "pitch bend: 64 = centre 8192, 127 = 16383, 0 = 0");
+        /* v0.49 relative CC (a tester's ask) */
+        uni_knob_t r64 = {UK_REL64, 2, 74, 64}, r2c = {UK_REL2C, 2, 74, 64};
+        v = 127; n = uni_knob_turn(r64, &v, 1, m); int a1 = n == 3 && m[0] == 0xB2 && m[1] == 74 && m[2] == 65 && v == 127;
+        uni_knob_turn(r64, &v, -3, m); int a2 = m[2] == 61;
+        uni_knob_turn(r64, &v, 200, m); int a3 = m[2] == 127;
+        CHECK(a1 && a2 && a3, "relative 64+-: 65 = one click up, 61 = three down, at most 63 a message; the value never moves (no end)");
+        uni_knob_turn(r2c, &v, 1, m); int b1 = m[2] == 1;
+        uni_knob_turn(r2c, &v, -1, m); int b2 = m[2] == 127;
+        uni_knob_turn(r2c, &v, -200, m); int b3 = m[2] == 65;
+        CHECK(b1 && b2 && b3, "relative two's complement: 1 = one up, 127 = one down, -63 = 65");
+        uint8_t e[UNI_ENT]; uni_knob_enc(e, UNI_SEL_SLOT, r2c);
+        uint8_t pg[UNI_HDR + UNI_ENT]; memcpy(pg, r, UNI_HDR); memcpy(pg + UNI_HDR, e, UNI_ENT);
+        uni_knob_t back = uni_knob_of(e);
+        CHECK(e[0] == 80 && uni_key(e) == uni_knob_key(UNI_SEL_SLOT) && uni_check(pg, sizeof pg) == UR_OK && back.type == UK_REL2C && back.cc == 74,
+              "SELECT = knob slot 16 (target 80): encoded, accepted, read back");
+        /* v0.49 mute buttons: virtual pads UNI_BTN_VPAD + 0-3, targets 81-84, both layers */
+        uni_pad_t bp = {UT_TOGGLE, 3, 20, 127, 0, 0};
+        uint8_t eb[UNI_ENT], es[UNI_ENT]; uni_pad_enc(eb, UNI_BTN_VPAD + 3, UL_BASE, bp); uni_pad_enc(es, UNI_BTN_VPAD + 3, UL_SHIFT, bp);
+        uint8_t pb[UNI_HDR + 2 * UNI_ENT]; memcpy(pb, r, UNI_HDR); memcpy(pb + UNI_HDR, eb, UNI_ENT); memcpy(pb + UNI_HDR + UNI_ENT, es, UNI_ENT);
+        uni_pad_t bb = uni_pad_of(es);
+        CHECK(eb[0] == 84 && es[0] == 84 && uni_key(eb) == uni_pad_key(UNI_BTN_VPAD + 3, UL_BASE) && uni_key(es) == uni_pad_key(UNI_BTN_VPAD + 3, UL_SHIFT)
+              && uni_key(es) == UNI_KEYS - 1 && uni_key(eb) > uni_knob_key(UNI_SEL_SLOT) && uni_check(pb, sizeof pb) == UR_OK && bb.type == UT_TOGGLE && bb.num == 20,
+              "mute button 4 = target 84, both layers: its keys follow the pad rule, after every knob, the last key; accepted, read back");
+        uint8_t ixb[UNI_KEYS]; uni_index(pb, sizeof pb, ixb);
+        CHECK(ixb[uni_pad_key(UNI_BTN_VPAD + 3, UL_BASE)] == 0 && ixb[uni_pad_key(UNI_BTN_VPAD + 3, UL_SHIFT)] == 1 && ixb[uni_pad_key(UNI_BTN_VPAD, UL_BASE)] == 255,
+              "the page index finds a mute button's entries (both layers), and not a button that has none");
+        uni_latch_t L[UNI_LATCH_MAX]; uni_latch_init(L);
+        uni_pad_t lp = {UT_LATCH, 1, 50, 90, 0, 0};
+        uni_latch_press(L, uni_pad_key(UNI_BTN_VPAD, UL_SHIFT), lp, m);
+        uint8_t off[12]; int no = uni_latch_release(L, UNI_BTN_VPAD + 1, off, sizeof off), nb = uni_latch_release(L, UNI_BTN_VPAD, off, sizeof off);
+        CHECK(no == 0 && nb == 3 && off[0] == 0x81 && off[1] == 50, "a latched button (SHIFT layer) ends by its own virtual pad, not its neighbour's");
     }
     /* modes 0-2 = STEP / NOTE / DRUM, 3 FADERS, 4 UNIVERSAL, 5 the DAW page, 6 CHORD (v0.40: UNIVERSAL is PERFORM's 2nd) */
     CHECK(uni_perform_next(1, 1, 3, 4, 5, 1) == 3 && uni_perform_next(3, 1, 3, 4, 5, 1) == 4 && uni_perform_next(4, 1, 3, 4, 5, 1) == 5
@@ -157,6 +188,7 @@ int main(void)
             uni_knob_lines(k, L);
             for (int i = 0; i < 4; i++) if (strlen(L[i]) > 19) ok = 0;
             uni_knob_row(k, 15, row); if (strlen(row) > 13) ok = 0;
+            uni_knob_row(k, UNI_SEL_SLOT, row); if (strlen(row) > 13) ok = 0;
         }
         CHECK(ok, "every edit line fits 19 characters, a knob row 13 (the bar takes the rest)");
         uni_pad_t p = {UT_NOTE, 0, 61, 100, 0, 0};

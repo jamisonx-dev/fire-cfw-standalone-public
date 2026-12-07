@@ -18,7 +18,8 @@ M = [
  ("uni.c", "for (int i = 1; i <= UNI_NAME; i++) if (r[i] < 0x20 || r[i] > 0x7E) return UR_INVALID;", ""),
  ("uni.c", "return e[1] >= UK_CC && e[1] < UK_N && e[2] <= 15 && e[5] == 0;", "return e[1] < UK_N && e[2] <= 15;"),
  ("uni.c", "    return (uint16_t)(s & 0x3FFF);\n}\n\nint uni_find", "    return (uint16_t)s;\n}\n\nint uni_find"),
- ("uni.c", "if (r[o] < UNI_PADS + UNI_KNOBS) ix[uni_key(r + o)] = (uint8_t)i;", "if (r[o] >= UNI_PADS ? r[o] < UNI_PADS + UNI_KNOBS : !(r[o + 1] & 1)) ix[uni_key(r + o)] = (uint8_t)i;"),
+ ("uni.c", "if (r[o] < UNI_BTN_T + UNI_BTNS) ix[uni_key(r + o)] = (uint8_t)i;", "if (r[o] >= UNI_PADS ? r[o] < UNI_BTN_T + UNI_BTNS : !(r[o + 1] & 1)) ix[uni_key(r + o)] = (uint8_t)i;"),
+ ("uni.c", "if (r[o] < UNI_BTN_T + UNI_BTNS) ix[uni_key(r + o)] = (uint8_t)i;", "if (r[o] < UNI_BTN_T) ix[uni_key(r + o)] = (uint8_t)i;"),   # v0.49: the buttons never found
  ("uni.c", "uint8_t ch = p.ch & 15, vel = p.on ? p.on : 1;", "uint8_t ch = p.ch & 15, vel = p.on;"),
  ("uni.c", "    case UT_HOLD: m[0] = (uint8_t)(0xB0 | ch); m[1] = p.num; m[2] = p.on; *n = 3; return UREL_CC;", "    case UT_HOLD: m[0] = (uint8_t)(0xB0 | ch); m[1] = p.num; m[2] = p.on; *n = 3; return UREL_NONE;"),
  ("uni.c", "m[2] = *tog ? p.on : p.off; *n = 3;", "m[2] = p.on; *n = 3;"),

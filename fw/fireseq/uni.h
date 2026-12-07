@@ -19,9 +19,15 @@
 #define UNI_HDR 9
 #define UNI_ENT 6
 #define UNI_PADS 64
-#define UNI_KNOBS 16                         /* 4 banks (KNOB MODE) x 4 knobs */
-#define UNI_KEYS (UNI_PADS * 2 + UNI_KNOBS)  /* pad x layer, then knob slots: 144 */
-#define UNI_MAX_LEN (UNI_HDR + UNI_ENT * UNI_KEYS)   /* 873 */
+#define UNI_KNOBS 17                         /* 4 banks (KNOB MODE) x 4 knobs, + SELECT (slot 16, v0.49: a tester's ask) */
+#define UNI_SEL_SLOT 16
+/* v0.49 (a tester's ask): the 4 mute buttons, set up like pads (types, SHIFT layer). An entry targets UNI_BTN_T + 0-3;
+   inside, button b is the "virtual pad" UNI_BTN_VPAD + b, so its keys (and every pad function) follow the pad rules */
+#define UNI_BTNS 4
+#define UNI_BTN_T (UNI_PADS + UNI_KNOBS)     /* 81-84 */
+#define UNI_BTN_VPAD 73                      /* keys 146-153 (key 145 unused) */
+#define UNI_KEYS (2 * (UNI_BTN_VPAD + UNI_BTNS))   /* pad x layer, knob slots, buttons x layer: 154 */
+#define UNI_MAX_LEN (UNI_HDR + UNI_ENT * (UNI_PADS * 2 + UNI_KNOBS + UNI_BTNS * 2))   /* 927 (873 before v0.49) */
 #define UNI_BUDGET 4096u                     /* all pages together (bytes) */
 #define UNI_CHUNK 24                         /* host write / read chunk (a SysEx holds 31 at most) */
 #define UNI_VER 1
@@ -30,7 +36,7 @@
 #define UNI_COLS 17
 
 enum { UT_OFF, UT_NOTE, UT_LATCH, UT_HOLD, UT_TOGGLE, UT_PRESS, UT_PC, UT_N };   /* pad types */
-enum { UK_NONE, UK_CC, UK_PB, UK_N };                                             /* knob types */
+enum { UK_NONE, UK_CC, UK_PB, UK_REL64, UK_REL2C, UK_N };   /* knob types; v0.49 relative CC: 64 +- clicks / two's complement (1.. up, 127.. down) */
 enum { UL_BASE, UL_SHIFT };
 enum { UREL_NONE, UREL_NOTE, UREL_CC };      /* what a pad's release must do (uni_press) */
 /* host results (the second byte of every reply) */
