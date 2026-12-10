@@ -1,12 +1,14 @@
 # Akai Fire FLAME: A Custom Firmware Project
 
--*Finally, exactly what I wanted this thing to be in the first place* - 
+-*even better than what I wanted this thing to be in the first place* - 
 
 **The Akai Fire is now a standalone sequencer/controller/control surface, and includes:**
 
 - internal clock with clock out and external sync
 
 - patterns, assignments, and settings saved internally to the device memory
+
+- completely untethered to any kind of program. plug it in and the sequencer is up immediately, ready to go
 
 - step sequencer with 32 tracks: 24 drum (single note and/or cc per step) and 8 melodic tracks (expands capability to 4 notes per step)
 
@@ -28,6 +30,8 @@
 
 - automatically assigns notes played to the next empty sequencer track if record is enabled (this includes incoming midi)
 
+- 4 banks of the four encoder knobs for both drum and note/chord modes, assignable in the menu to whatever you want them to send
+
 - 32 pattern slots, autosaved. scroll through them with PAT+ & PAT- and the unit jumps to the new pattern selection at the end of the bar, regardless of how many steps are left. hold SHIFT and press PAT + or - to copy your current pattern to a new one.
 
 - mute/solo/pattern-select mode, where the left 32 pads are each of the 32 tracks and each of the 32 pads on the right correspond to the 32 patterns this can hold. mute/solo the tracks at as you please via the pads on the left, with timing options of immediately, on beat, or next bar available via the last clicky mute button. jump to any pattern (immediately with ALT or at the end of the bar) or string patterns together (hold PATTERN/SONG and press the pads you want to chain together, up to 16)
@@ -44,11 +48,7 @@
 
 - generally informative context on the oled
 
-- 4 banks of the four encoder knobs for drum and note modes, assignable in the menu to whatever you want them to send
-
 - good-quality, meaningful button LED/pad lighting all around
-
-- the ability to send & receive MIDI over USB to anything that is capable of speaking the language
 
 - easy installation and restore utilities, now for both Windows & Mac/Linux
 
@@ -56,7 +56,7 @@
 
 Some possible defaults in here (displaying the line markers in the seq, for example) may be confusing, but everything can be turned off/adjusted in the menu. 
 
-The device will show up to other things as FLAME. I tried to settle on a more esoteric name but eventually bowed to the immense weight of obviousness.
+The device will show up to other things as FLAME. I tried to settle on a more esoteric name but eventually bowed to the immense weight of obviousness. I still have mixed feelings.
 
 
 *A note here about some of the things one might find in addition*
