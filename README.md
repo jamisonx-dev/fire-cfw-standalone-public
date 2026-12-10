@@ -12,19 +12,21 @@
 
 - step sequencer with 32 tracks: 24 drum (single note and/or cc per step) and 8 melodic tracks (expands capability to 4 notes per step). each individual sequencer track can be send to any midi channel & note/cc by holding the clicky green mute button beside it and turning the encoders. 
 
-- any sequencer track can be of any length from 1 to 128 steps, adjustable on the fly by pressing ALT+the desired last step for that row. tracks can stretch up to 8 pages in length if needed (use GRID + & - to move through pages)
+-any sequencer track can be of any length from 1 to 128 steps, adjustable on the fly by pressing ALT+the desired last step for that row. tracks can stretch up to 8 pages in length if needed (use GRID + & - to move through pages)
 
-- accents, probability, ratchets, step conditions: hold a step, then turn the knobs to adjust the likelihood that it will sound, ratcheting, and gate length. press the grey MODE while holding a pad and the the knobs become options related to the step's midi cc output, chords for melodic tracks, etc. accents can be adjusted by pressing SHIFT+step to cycle between strong, soft, and normal, or simply hold the pads down and adjust velocity via the select encoder. 
+-accents, probability, ratchets, step conditions: hold a step, then turn the knobs to adjust the likelihood that it will sound, ratcheting, and gate length. press the grey MODE while holding a pad and the the knobs become options related to the step's midi cc output, chords for melodic tracks, etc. accents can be adjusted by pressing SHIFT+step to cycle between strong, soft, and normal, or simply hold the pads down and adjust velocity via the select encoder. 
 
-- 4 independent view windows in the step sequencer via the grey MODE button, each with its own set of 4 mappable knobs
+-4 independent view windows in the step sequencer via the grey MODE button, each with its own set of 4 mappable knobs
 
 - melodic mode (press NOTE) where the pads mimic the layout of bass guitar fretboard in standard tuning. the root note is set in chord mode's tiny piano keyboard (see below). turn the SELECT encoder to flip through midi channel it outputs on, SHIFT+turn SELECT encoder to flip through which of the 8 melodic tracks it is sending to.
 
 - chord mode (press NOTE twice) where one can choose the root note, octave, scale/mode, and inversions via a tiny piano in the corner. 8 chord pads on the bottom row play the chords, with a space above to save your own chords. the left half is taken up by four keyboards, each locked to the scale/mode/key. Each section (chords, keyboards 1, 2, 3, and 4) is able to be assigned its own midi channel via holding ALT and pressing whichever one you want to edit.
 
-- drum mode, where there are eight 16 pad drum grids (four grids x 2 pages), each assignable to whatever midi channels and note ranges. pressing the top clicky green mute button puts you into 16 levels, wherein the last pad you pressed is mapped to increasing velocities across its 4x4 pad grid. press again to get out. keep tapping the DRUM mode key for tap tempo. mapping works the same as chord mode (ALT+press one of the associated pads)
+- drum mode, where there are eight 16 pad drum grids (four grids x 2 pages), each assignable to whatever midi channels and note ranges. pressing the top MUTE button puts you into 16 levels, wherein the last pad you pressed is mapped to increasing velocities across its 4x4 pad grid. press again to get out. mapping works the same as chord mode (ALT+press one of the associated pads)
 
-- toggle quantization (first menu option when you press BROWSE, and defaults to on), and anything played on or into the device while recording will follow
+-tap DRUM for tap tempo
+
+- toggle quantization (first menu option when you press BROWSE, and defaults to on), and anything played on or into the device while recording will follow your choice. there is no after-the-fact quantization, and turning quantize off will record the free timing of note and chord on & offs accurate to ~1/128th of a step
 
 - automatically assigns notes played to the next empty sequencer track if record is enabled (this includes incoming midi)
 
