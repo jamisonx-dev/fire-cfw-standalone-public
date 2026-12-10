@@ -18,11 +18,11 @@
 
 - 4 independent view windows in the step sequencer via the grey MODE button, each with its own set of 4 mappable knobs
 
-- melodic mode (press NOTE) where the pads mimic the layout of bass guitar fretboard in standard tuning. turn the SELECT encoder to flip through midi channel it outputs on, SHIFT+turn SELECT encoder to flip through which of the 8 melodic tracks it is sending to
+- melodic mode (press NOTE) where the pads mimic the layout of bass guitar fretboard in standard tuning. the root note is set in chord mode's tiny piano keyboard (see below). turn the SELECT encoder to flip through midi channel it outputs on, SHIFT+turn SELECT encoder to flip through which of the 8 melodic tracks it is sending to.
 
-- chord mode (press NOTE twice) where one can choose the root note, octave, scale/mode, and inversions via a tiny piano in the corner. 8 chord pads on the bottom row play the chords, with a space above to save your own chords. the left half is taken up by four keyboards, each locked to the scale/mode/key. Each section (chords, keyboards 1, 2, 3, and 4) is able to be assigned its own midi channel via holding ALT and then pressing the one you want to edit.
+- chord mode (press NOTE twice) where one can choose the root note, octave, scale/mode, and inversions via a tiny piano in the corner. 8 chord pads on the bottom row play the chords, with a space above to save your own chords. the left half is taken up by four keyboards, each locked to the scale/mode/key. Each section (chords, keyboards 1, 2, 3, and 4) is able to be assigned its own midi channel via holding ALT and pressing whichever one you want to edit.
 
-- drum mode, where there are eight 16 pad drum grids (four grids x 2 pages), each assignable to whatever midi channels. keep tapping the DRUM mode key for tap tempo. mapping works the same as chord mode (ALT+press one of the associated pads)
+- drum mode, where there are eight 16 pad drum grids (four grids x 2 pages), each assignable to whatever midi channels and note ranges. pressing the top clicky green mute button puts you into 16 levels, wherein the last pad you pressed is mapped to increasing velocities across its 4x4 pad grid. press again to get out. keep tapping the DRUM mode key for tap tempo. mapping works the same as chord mode (ALT+press one of the associated pads)
 
 - toggle quantization (first menu option when you press BROWSE, and defaults to on), and anything played on or into the device while recording will follow
 
