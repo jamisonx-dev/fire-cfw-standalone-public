@@ -18,7 +18,7 @@
 
 - automatically assigns notes played to the next empty sequencer track if record is enabled (this includes incoming midi)
 
-- accents, probability, ratchets: hold a step, then turn the knobs to adjust the likelihood that it will sound, whether any ratcheting occurs, and the gate length. accents can be adjusted by pressing shift+step to cycle between strong, soft, and normal, or simply hold the pads down and adjust velocity via the select encoder.
+- accents, probability, ratchets, step conditions: hold a step, then turn the knobs to adjust the likelihood that it will sound, whether any ratcheting occurs, and the gate length. press the grey MODE while holding a pad and the the knobs become options related to the step's midi cc, etc. the accents can be adjusted by pressing SHIFT+step to cycle between strong, soft, and normal, or simply hold the pads down and adjust velocity via the select encoder. 
 
 - 4 independent view windows in the step sequencer via the grey MODE button, each with its own set of 4 mappable knobs
 
