@@ -12,7 +12,7 @@
 
 - each individual sequencer track can be sent to any midi channel & note/cc by holding the green mute by it and turning the encoders. 
 
-- any sequencer track can be of any length from 1 to 128 steps, adjustable on the fly by pressing ALT+the desired last step for that row. tracks can stretch up to 8 pages in length if needed (use the GRID + & - to move through pages)
+- any sequencer track can be of any length from 1 to 128 steps, adjustable on the fly by pressing ALT+the desired last step for that row. tracks can stretch up to 8 pages in length if needed (use GRID + & - to move through pages)
 
 - easily toggle quantization (the very first menu option when you press BROWSE, defaults to on), and anything played on or into the device while recording will follow
 
