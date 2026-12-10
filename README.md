@@ -6,42 +6,77 @@
 
 - internal clock with clock out and external sync
 
-- patterns, assignments, and settings autosaved internally to the device memory
+- patterns, assignments, and settings saved internally to the device memory
 
 - completely standalone. give it power and you are immediately at the sequencer, ready to go, no boot animations or waiting
 
-- step sequencer with 32 tracks: 24 drum (single note and/or cc per step) and 8 melodic tracks (expands capability to 4 notes per step). each individual sequencer track can be send to any midi channel & note/cc by holding the clicky green mute button beside it and turning the encoders. 
+*step sequencer with 32 tracks*
 
---any sequencer track can be of any length from 1 to 128 steps, adjustable on the fly by pressing ALT+the desired last step for that row. tracks can stretch up to 8 pages in length if needed (use GRID + & - to move through pages)
+- 24 drum (single note and/or cc per step) and 8 melodic tracks (expands capability to 4 notes per step). 
 
--accents, probability, ratchets, step conditions: hold a step, then turn the knobs to adjust the likelihood that it will sound, ratcheting, and gate length. press the grey MODE while holding a pad and the the knobs become options related to the step's midi cc output, chords for melodic tracks, etc. accents can be adjusted by pressing SHIFT+step to cycle between strong, soft, and normal, or simply hold the pads down and adjust velocity via the select encoder. 
+- each individual sequencer track can be send to any midi channel & note/cc by holding the MUTE button beside it and turning the encoders. 
 
--4 independent view windows in the step sequencer via the grey MODE button, each with its own set of 4 mappable knobs
+- any sequencer track can be of any length from 1 to 128 steps, adjustable on the fly by pressing ALT+the desired last step for that row. tracks can stretch up to 8 pages in length if needed (use GRID + & - to move through pages)
 
-- melodic mode (press NOTE) where the pads mimic the layout of bass guitar fretboard in standard tuning. the root note is set in chord mode's tiny piano keyboard (see below). turn the SELECT encoder to flip through midi channel it outputs on, SHIFT+turn SELECT encoder to flip through which of the 8 melodic tracks it is sending to.
+- accents, probability, ratchets, step conditions: hold a step, then turn the knobs to adjust the likelihood that it will sound, ratcheting, and gate length. press the grey MODE while holding a pad and the the knobs become options related to the step's midi cc output, chords for melodic tracks, etc. accents can be adjusted by pressing SHIFT+step to cycle between strong, soft, and normal, or simply hold the pads down and adjust velocity via the select encoder. 
 
-- chord mode (press NOTE twice) where one can choose the root note, octave, scale/mode, and inversions via a tiny piano in the corner. 8 chord pads on the bottom row play the chords, with a space above to save your own chords. the left half is taken up by four keyboards, each locked to the scale/mode/key. Each section (chords, keyboards 1, 2, 3, and 4) is able to be assigned its own midi channel via holding ALT and pressing whichever one you want to edit.
+- 4 independent view windows in the step sequencer via the grey MODE button, each with its own set of 4 mappable knobs
 
-- drum mode, where there are eight 16 pad drum grids (four grids x 2 pages), each assignable to whatever midi channels and note ranges. pressing the top MUTE button puts you into 16 levels, wherein the last pad you pressed is mapped to increasing velocities across its 4x4 pad grid. press again to get out. mapping works the same as chord mode (ALT+press one of the associated pads)
+*melodic mode* 
+(press NOTE) 
+- the pads mimic the layout of bass guitar fretboard in standard tuning. the root note is set in chord mode's tiny piano display (see below). 
+- turn the SELECT encoder to flip through midi channel it outputs on, SHIFT+turn SELECT encoder to flip through which of the 8 melodic tracks it is sending to.
 
--tap DRUM for tap tempo
+*chord mode* 
+(press NOTE twice)
+- 8 chord pads on the bottom row play the chords, with a space above to save your own chords. 
+- the root note, octave and inversions of the chords are shown/chosen via a tiny piano display in the 8 pads in upper lefthand corner. while holding SHIFT, these pads become the scale/mode selection
+- the right half is taken up by four keyboards, each locked to the scale/mode/key. Each section (chords, keyboards 1, 2, 3, and 4) is able to be assigned its own midi channel via holding ALT and pressing whichever one you want to edit.
 
-- toggle quantization (first menu option when you press BROWSE, and defaults to on), and anything played on or into the device while recording will follow your choice. there is no after-the-fact quantization, and turning quantize off will record the free timing of note and chord on & offs accurate to ~1/128th of a step
+*drum mode* 
+- 8 sixteen pad drum grids (four grids x 2 pages), each assignable to whatever midi channels and note ranges
+- pressing the top MUTE button puts you into 16 levels, wherein the last pad you pressed is mapped to increasing velocities across its 4x4 pad grid. press again to get out. 
+- mapping works the same as chord mode (ALT+press one of the associated pads)
+- tapping DRUM gives TAP TEMPO
+
 
 - automatically assigns notes played to the next empty sequencer track if record is enabled (this includes incoming midi)
 
 - 4 banks of the four encoder knobs for both drum and note/chord modes, assignable in the menu to whatever you want them to send
 
-- 32 pattern slots, each having freely variable length. scroll through the list with PAT+ & PAT-. if the sequencer is playing, it will switch patterns at the end of the bar, regardless of how many steps are left. hold SHIFT and press PAT + or - to copy your current pattern to a new one.
+*quantization* 
+(first menu option when you press BROWSE, and defaults to on)
+- anything played on or into the device while recording will follow your choice here, but there is no after-the-fact quantization 
+- turning quantize off records the unquantized timing of notes and chords  with precision of 1/128th of a step
 
-- mute/solo/pattern-select mode, where the left 32 pads are each of the 32 tracks and each of the 32 pads on the right correspond to the 32 patterns this can hold. mute/solo the tracks at as you please via the pads on the left, with timing options of immediately, on beat, or next bar available via the last MUTE button. jump to any pattern (immediately with ALT or at the end of the bar) or string patterns together (hold PATTERN/SONG and press the pads you want to chain together, up to 16)
+*32 pattern slots* 
+- freely variable length for each 
+- scroll through the list with PAT+ & PAT-. if the sequencer is playing, it will switch patterns at the end of the bar, regardless of how many steps are left. hold SHIFT and press PAT + or - to copy your current pattern to a new one.
 
-- song mode, where you can place however many patterns together along the top row, up to 16, each easily switchable via the 32 pattern pad array below it. the bottom left pad row controls how many times a pattern repeats (up to 8), while the pads along the bottom right are 8 save slots available for your songs. SHIFT+PATTERN/SONG turns song mode on and off
+*mute/solo/pattern-select mode(?)* 
+- the left 32 pads represent each of the 32 tracks 
+- each of the 32 pads on the right correspond to the 32 patterns. 
+- mute/solo the tracks at as you please via the pads on the left, with timing options of immediately, on beat, or next bar available via the last MUTE button. 
+- jump to any pattern (immediately with ALT or at the end of the bar) or string patterns together (hold PATTERN/SONG and press the pads you want to chain together, up to 16)
 
-- fader mode via the PERFORMANCE key, which reimagines the pad grid as a near-endless display of horizontal faders that can be scrolled through.  each has 16-step resolution on the pads and full resolution on the 4 encoders, which match the faders at all times. faders send cc values to whatever cc number and channel you tell them. add as many as you please, recolor, etc
+*song mode* 
+- place however many patterns together along the top row, up to 16
+- each of those is freely and easily switchable to another pattern via the two rows below it. the very bottom left pad row controls how many times a pattern repeats (up to 8), while the pads along the bottom right are 8 save slots available for your songs. SHIFT+PATTERN/SONG turns song mode on and off
 
-- universal control surface mode, entered by pressing PERFORMANCE twice, provides an initially blank slate that allows easy mapping of each of the fire's 64 pads and 4 mute buttons to whatever midi signal, whatever value, toggle/momentary, up to 8 pages deep with 4 banks of mappable knobs + the select encoder on each and every page. it's an absolutely overwhelming amount mappable space plus 40 knobs/encoders. for the knob behavior, you can choose between absolute and two kinds of relative. there's enough for whatever you need it to be at a given time across however many things you need it to be for. it saves automatically like everything else.
+*fader mode*
+(press PERFORMANCE) 
+- reimagines the pad grid as a near-endless display of horizontal faders that can be scrolled through with the SELECT encoder 
+- 16-step resolution on the pads and full resolution on the 4 encoders, which match the faders displayed at all times 
+- send cc values to whatever cc number and channel you tell them. 
+- add as many as you please, recolor, etc
 
+*universal control surface mode* 
+(press PERFORMANCE twice) 
+- provides an initially blank slate that allows easy mapping of each of the fire's 64 pads and 4 MUTE buttons to whatever midi signal, whatever value, toggle/momentary, up to 8 pages deep with 4 banks of mappable knobs + the select encoder on each and every page. it's an overwhelming amount of mappable space and 40 blank encoders 
+- choose between absolute and two kinds of relative for each encoder's behavior 
+- there's enough for whatever you need it to be at a given time across however many things you need it to be for and it saves automatically like everything else.
+
+*yadda yadda*
 - a second midi port for daw/hardware control through MCU/HUI
 
 - user's guide (auto-generated by Claude) 
