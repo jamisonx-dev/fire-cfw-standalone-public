@@ -34,7 +34,7 @@
 
 - fader mode via the PERFORMANCE key, which reimagines the pad grid as a near-endless display of horizontal faders that can be scrolled through.  each has 16-step resolution on the pads and full resolution on the 4 encoders, which match the faders at all times. faders send cc values to whatever cc number and channel you tell them. add as many as you please, recolor, etc
 
-- universal control surface mode, entered by pressing PERFORMANCE twice, provides an initially blank slate that allows easy mapping of each of the fire's 64 pads and mute buttons to whatever midi signal, whatever value, toggle/momentary, up to 8 pages deep with 4 banks of mappable knobs + the select encoder on every page. That's too many pads and buttons for me to math in my head plus 40 knobs/encoders. It's enough for whatever you need it to be at a given time across however many things you need it to be for. It saves automatically like everything else.
+- universal control surface mode, entered by pressing PERFORMANCE twice, provides an initially blank slate that allows easy mapping of each of the fire's 64 pads and 4 mute buttons to whatever midi signal, whatever value, toggle/momentary, up to 8 pages deep with 4 banks of mappable knobs + the select encoder on each and every page. it's an absolutely overwhelming amount mappable space plus 40 knobs/encoders. for the knob behavior, you can choose between absolute and two kinds of relative. there's enough for whatever you need it to be at a given time across however many things you need it to be for. it saves automatically like everything else.
 
 - a second midi port for daw/hardware control through MCU/HUI
 
