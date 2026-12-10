@@ -34,6 +34,7 @@
 - the right half is taken up by four keyboards, each locked to the scale/mode/key. Each section (chords, keyboards 1, 2, 3, and 4) is able to be assigned its own midi channel via holding ALT and pressing whichever one you want to edit.
 
 *drum mode* 
+(press DRUM)
 - 8 sixteen pad drum grids (four grids x 2 pages), each assignable to whatever midi channels and note ranges
 - pressing the top MUTE button puts you into 16 levels, wherein the last pad you pressed is mapped to increasing velocities across its 4x4 pad grid. press again to get out. 
 - mapping works the same as chord mode (ALT+press one of the associated pads)
