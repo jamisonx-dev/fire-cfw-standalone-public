@@ -24,9 +24,9 @@
 
 - note mode, where the pads mimic the layout of bass guitar fretboard in standard tuning, with the ability to set the root note and octaves
 
-- chord mode, where one can choose the root note, octave, scale/mode, and inversions via a tiny piano in the corner. 8 chord pads on the bottom row play the chords, with a space above to save your own chords. the left half is taken up by two keyboards, each locked to the scale/mode/key. Each section (chords, keys1, and keys2) is able to be assigned its own midi channel.
+- chord mode, where one can choose the root note, octave, scale/mode, and inversions via a tiny piano in the corner. 8 chord pads on the bottom row play the chords, with a space above to save your own chords. the left half is taken up by four keyboards, each locked to the scale/mode/key. Each section (chords, keyboards 1, 2, 3, and 4) is able to be assigned its own midi channel via holding ALT and then pressing the one you want to edit.
 
-- drum mode, where there are eight 16 pad drum grids (four grids x 2 pages), each assignable to whatever midi channels. keep tapping the DRUM mode key for tap tempo.
+- drum mode, where there are eight 16 pad drum grids (four grids x 2 pages), each assignable to whatever midi channels. keep tapping the DRUM mode key for tap tempo. mapping works the same as chord mode (ALT+press one of the associated pads)
 
 - mute/solo/pattern mode, where the left 32 pads are each of the 32 tracks and each of the 32 pads on the right correspond to the 32 patterns this can hold. mute/solo the tracks at as you please via the pads on the left, with timing options of immediately, on beat, or next bar via the last mute button. jump to any pattern (immediately with ALT or at the end of the bar) or string patterns together (hold PATTERN/SONG and press the pads you want to chain together, up to 16)
 
@@ -34,7 +34,7 @@
 
 - fader mode via the PERFORMANCE key, which reimagines the pad grid as a near-endless display of horizontal faders that can be scrolled through.  each has 16-step resolution on the pads and full resolution on the 4 encoders, which match the faders at all times. faders send cc values to whatever cc number and channel you tell them. add as many as you please, recolor, etc
 
-- universal control surface mode, entered by pressing PERFORMANCE twice, provides an initially blank slate that allows easy mapping of each of the fire's 64 pads to whatever midi signal, whatever value, toggle/momentary, up to 8 pages deep with 4 banks of mappable knobs per page. That's like 344 pads and 32 knobs, I think. It's enough for whatever you need it to be at a given time across however many things you need it to be for. It saves automatically like everything else.
+- universal control surface mode, entered by pressing PERFORMANCE twice, provides an initially blank slate that allows easy mapping of each of the fire's 64 pads and mute buttons to whatever midi signal, whatever value, toggle/momentary, up to 8 pages deep with 4 banks of mappable knobs + the select encoder on every page. That's too many pads and buttons for me to math in my head plus 40 knobs/encoders. It's enough for whatever you need it to be at a given time across however many things you need it to be for. It saves automatically like everything else.
 
 - a second midi port for daw/hardware control through MCU/HUI
 
