@@ -59,6 +59,7 @@
 - each of the 32 pads on the right correspond to the 32 patterns. 
 - mute/solo the tracks at as you please via the pads on the left, with timing options of immediately, on beat, or next bar available via the last MUTE button. 
 - jump to any pattern (immediately with ALT or at the end of the bar) or string patterns together (hold PATTERN/SONG and press the pads you want to chain together, up to 16)
+- I'm full open for a name change to something better here, but it's good fun no matter what it gets called
 
 *song mode* 
 - place however many patterns together along the top row, up to 16
