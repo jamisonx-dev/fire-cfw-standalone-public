@@ -4,23 +4,25 @@
 
 **The Akai Fire is now a standalone sequencer/controller/control surface, and includes:**
 
-- internal clock with clock out and external sync 
+- internal clock with clock out and external sync
 
 - patterns, assignments, and settings saved internally to the device memory
 
-- step sequencer with 32 tracks: 24 drum (single note and/or cc per step) and 8 melodic tracks (expands capability to 4 notes per step). 
+- step sequencer with 32 tracks: 24 drum (single note and/or cc per step) and 8 melodic tracks (expands capability to 4 notes per step)
 
 - each individual sequencer track can be sent to any midi channel & note/cc by holding the green mute by it and turning the encoders. 
 
 - any sequencer track can be of any length from 1 to 128 steps, changable on the fly by pressing alt+the desired last step for that row. Tracks can stretch up to 8 pages in length if needed.
 
-- automatically assigns notes played to the next empty sequencer track if record is enabled (this includes incoming midi)
+- easily toggle quantization (the very first menu option when you press BROWSE, defaults to on), and anything played on or into the device while recording will follow
 
-- 32 patterns, autosaved. if a new pattern is selected, the change happens at the end of the bar, regardless of how many steps a given sequencer track may contain.
+- automatically assigns notes played to the next empty sequencer track if record is enabled (this includes incoming midi)
 
 - accents, probability, ratchets: hold a step, then turn the knobs to adjust the likelihood that it will sound, whether any ratcheting occurs, and the gate length. accents can be adjusted by pressing shift+step to cycle between strong, soft, and normal, or simply hold the pads down and adjust velocity via the select encoder.
 
 - 4 independent view windows in the step sequencer via the grey MODE button, each with its own set of 4 mappable knobs
+
+- 32 patterns. if a new pattern is selected, the change happens at the end of the bar, regardless of how many steps a given sequencer track may contain
 
 - note mode, where the pads mimic the layout of bass guitar fretboard in standard tuning, with the ability to set the root note and octaves
 
