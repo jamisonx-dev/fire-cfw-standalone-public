@@ -8,7 +8,7 @@
 
 - patterns, assignments, and settings saved internally to the device memory
 
-- completely standalone. give it power and you are immediately on the sequencer, ready to go, no boot animations or waiting.
+- completely standalone. give it power and you are immediately at the sequencer, ready to go, no boot animations or waiting.
 
 - step sequencer with 32 tracks: 24 drum (single note and/or cc per step) and 8 melodic tracks (expands capability to 4 notes per step). each individual sequencer track can be send to any midi channel & note/cc by holding the clicky green mute button beside it and turning the encoders. 
 
@@ -30,11 +30,11 @@
 
 - 4 banks of the four encoder knobs for both drum and note/chord modes, assignable in the menu to whatever you want them to send
 
-- 32 pattern slots, autosaved. scroll through them with PAT+ & PAT- and the unit jumps to the new pattern selection at the end of the bar, regardless of how many steps are left. hold SHIFT and press PAT + or - to copy your current pattern to a new one.
+- 32 pattern slots, each having freely variable length. scroll through the list with PAT+ & PAT-. if the sequencer is playing, it will switch patterns at the end of the bar, regardless of how many steps are left. hold SHIFT and press PAT + or - to copy your current pattern to a new one.
 
-- mute/solo/pattern-select mode, where the left 32 pads are each of the 32 tracks and each of the 32 pads on the right correspond to the 32 patterns this can hold. mute/solo the tracks at as you please via the pads on the left, with timing options of immediately, on beat, or next bar available via the last clicky mute button. jump to any pattern (immediately with ALT or at the end of the bar) or string patterns together (hold PATTERN/SONG and press the pads you want to chain together, up to 16)
+- mute/solo/pattern-select mode, where the left 32 pads are each of the 32 tracks and each of the 32 pads on the right correspond to the 32 patterns this can hold. mute/solo the tracks at as you please via the pads on the left, with timing options of immediately, on beat, or next bar available via the last MUTE button. jump to any pattern (immediately with ALT or at the end of the bar) or string patterns together (hold PATTERN/SONG and press the pads you want to chain together, up to 16)
 
-- song mode, where you can string the patterns together however you wish, up to 16, easily switchable via the corresponding pattern pad below it, with the ability to play each of the 16 as many as 8 times in a row, and 8 save slots are available for your songs. SHIFT+PATTERN/SONG turns song mode on and off
+- song mode, where you can place however many patterns together along the top row, up to 16, each easily switchable via the 32 pattern pad array below it. the bottom left pad row controls how many times a pattern repeats (up to 8), while the pads along the bottom right are 8 save slots available for your songs. SHIFT+PATTERN/SONG turns song mode on and off
 
 - fader mode via the PERFORMANCE key, which reimagines the pad grid as a near-endless display of horizontal faders that can be scrolled through.  each has 16-step resolution on the pads and full resolution on the 4 encoders, which match the faders at all times. faders send cc values to whatever cc number and channel you tell them. add as many as you please, recolor, etc
 
