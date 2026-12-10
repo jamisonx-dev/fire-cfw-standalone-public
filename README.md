@@ -8,7 +8,7 @@
 
 - patterns, assignments, and settings saved internally to the device memory
 
-- completely standalone. plug it in and it pops up immediately, ready to go
+- completely standalone. plug it in and it pops up immediately on the sequencer, ready to go, no boot animations or waiting
 
 - step sequencer with 32 tracks: 24 drum (single note and/or cc per step) and 8 melodic tracks (expands capability to 4 notes per step)
 
