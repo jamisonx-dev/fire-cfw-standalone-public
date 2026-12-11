@@ -63,7 +63,9 @@
 
 *song mode* 
 - place however many patterns together along the top row, up to 16
-- each of those is freely and easily switchable to another pattern via the two rows below it. the very bottom left pad row controls how many times a pattern repeats (up to 8), while the pads along the bottom right are 8 save slots available for your songs. SHIFT+PATTERN/SONG turns song mode on and off
+- each of those is freely and easily switchable to another pattern via the two rows below it. 
+- bottom left pad row controls how many bars a pattern plays for (up to 8)
+- the pads along the bottom right are 8 save slots available for your songs. SHIFT+PATTERN/SONG turns song mode on and off
 
 *fader mode*
 (press PERFORMANCE) 
