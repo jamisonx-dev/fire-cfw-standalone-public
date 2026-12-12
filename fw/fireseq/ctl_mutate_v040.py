@@ -17,6 +17,13 @@ def run():
 if run() != "GREEN":
     print("the unmutated copy fails: nothing measured"); sys.exit(1)
 M = [
+    # v0.49a (public issue 6): a long hold is a look, not a tap
+    ("int ctl_held_long(uint32_t at, uint32_t now_ms) { return (uint32_t)(now_ms - at) >= CTL_TAP_MS; }",
+     "int ctl_held_long(uint32_t at, uint32_t now_ms) { return (uint32_t)(now_ms - at) > CTL_TAP_MS; }"),     # off by one
+    ("int ctl_held_long(uint32_t at, uint32_t now_ms) { return (uint32_t)(now_ms - at) >= CTL_TAP_MS; }",
+     "int ctl_held_long(uint32_t at, uint32_t now_ms) { return (int32_t)now_ms - (int32_t)at >= (int32_t)CTL_TAP_MS && now_ms > at; }"),   # breaks on wrap
+    ("if (ctl_held_long(h->e[i].at, now_ms)) h->e[i].turned = 1; }", "if (0) h->e[i].turned = 1; }"),          # a long hold erases again
+    ("if (ctl_held_long(h->e[i].at, now_ms)) h->e[i].turned = 1; }", "if (ctl_held_long(h->e[0].at, now_ms)) h->e[i].turned = 1; }"),   # all age with the oldest
     ("        return e.was_lit && !e.turned;", "        return e.was_lit;"),                    # an edited step erased on release
     ("        return e.was_lit && !e.turned;", "        return !e.turned;"),                    # a step the press lit erased
     ("void ctl_hold_turned(ctl_hold_t *h) { for (int i = 0; i < h->n; i++) h->e[i].turned = 1; }",

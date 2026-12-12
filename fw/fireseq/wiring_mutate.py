@@ -246,7 +246,11 @@ M = [  # (file, old, new)
  ('main.c', '    else if (fader_mode()) paint_faders();', '    else if (mode == MODE_FADER) paint_faders();'),
  ('main.c', '        } else if (fader_mode()) {\n            scroll_faders(d);', '        } else if (mode == MODE_FADER) {\n            scroll_faders(d);'),
  ('main.c', 'if (tap == 1) { steps_set(CURPAT, rt, rs, 0, 0); edited_pattern(CURPAT); }', ''),
- ('main.c', 'if (ctl_hold_add(&hold, pad, t, s, was_lit) >= 0) {', 'if (ctl_hold_clear(&hold), ctl_hold_add(&hold, pad, t, s, was_lit) >= 0) {'),
+ ('main.c', 'int hi = ctl_hold_add(&hold, pad, t, s, was_lit);', 'int hi = (ctl_hold_clear(&hold), ctl_hold_add(&hold, pad, t, s, was_lit));'),
+ ('main.c', '    if (held_row >= 0 && ctl_held_long(held_row_ms, ms_ticks)) held_row_turned = true;\n', '\n'),   # v0.49a long row hold = tap again
+ ('main.c', '    ctl_hold_age(&hold, ms_ticks);\n', '\n'),   # v0.49a long step hold = erase again
+ ('main.c', 'held_row_turned = turned; held_row_ms = ms_ticks;', 'held_row_turned = turned;'),
+ ('main.c', '                    hold.e[hi].at = ms_ticks;', '                    ;'),
  ('main.c', 'step_knob(hold.e[i].t, hold.e[i].s, k, v, i == hold.n - 1)', 'step_knob(held_t, held_s, k, v, true)'),
  ('main.c', '            if (got) ctl_hold_turned(&hold);', '            if (0) ctl_hold_turned(&hold);'),
  ('main.c', '            step_vel_turn(d * (fire_held(IN_ALT) ? 10 : 1));', '            step_vel_turn(d);'),

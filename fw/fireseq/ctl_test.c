@@ -5,7 +5,7 @@
 #include "ctl.h"
 
 static int fails, checks;
-#define EXPECTED 188
+#define EXPECTED 195
 #define CHECK(c, msg) do { checks++; if (!(c)) { printf("FAIL: %s\n", msg); fails++; } } while (0)
 
 int main(void)
@@ -272,6 +272,34 @@ int main(void)
               "a pad already held pressed again becomes the newest, never a second entry");
         ctl_hold_clear(&h);
         CHECK(h.n == 0, "clear empties the set");
+    }
+
+    /* ---------------- v0.49a (public issue 6): a long hold is a look, not a tap ---------------- */
+    {
+        CHECK(!ctl_held_long(1000, 1000 + CTL_TAP_MS - 1) && ctl_held_long(1000, 1000 + CTL_TAP_MS), "CTL_TAP_MS is the line between a tap and a look");
+        CHECK(ctl_held_long(0xFFFFFF00u, 0x100u) && !ctl_held_long(0xFFFFFFF0u, 0x10u), "...and it holds across ms_ticks wrapping");
+        ctl_hold_t h; ctl_hold_clear(&h);
+        int t, s, i = ctl_hold_add(&h, 4, 0, 4, 1); h.e[i].at = 1000;
+        ctl_hold_age(&h, 1000 + CTL_TAP_MS - 1);
+        CHECK(ctl_hold_release(&h, 4, &t, &s) == 1, "a lit step let go quickly is still a tap (off)");
+        i = ctl_hold_add(&h, 4, 0, 4, 1); h.e[i].at = 1000;
+        ctl_hold_age(&h, 1000 + CTL_TAP_MS);
+        CHECK(ctl_hold_release(&h, 4, &t, &s) == 0, "a lit step held to look at it: letting go keeps it");
+        i = ctl_hold_add(&h, 2, 0, 2, 1); h.e[i].at = 1000;
+        i = ctl_hold_add(&h, 6, 0, 6, 1); h.e[i].at = 1300;
+        ctl_hold_age(&h, 1000 + CTL_TAP_MS);
+        int a = ctl_hold_release(&h, 2, &t, &s), b = ctl_hold_release(&h, 6, &t, &s);
+        CHECK(a == 0 && b == 1, "each held pad ages on its own (the old one is a look, the new one still a tap)");
+
+        /* rows: main.c marks the held row turned once ctl_held_long says so (before the events) */
+        int held = -1, turned = 0; uint8_t con = 0; uint32_t at = 0;
+        ctl_row_press(&held, &turned, &con, 1); at = 5000;
+        if (ctl_held_long(at, 5000 + CTL_TAP_MS)) turned = 1;
+        CHECK(ctl_row_release(&held, &turned, &con, 1) == 0, "a row held to look at its settings: letting go does not mute");
+        held = -1; turned = 0; con = 0;
+        ctl_row_press(&held, &turned, &con, 0); at = 5000;
+        if (ctl_held_long(at, 5000 + CTL_TAP_MS)) turned = 1;
+        CHECK(ctl_row_press(&held, &turned, &con, 2) == -1 && con == 0, "a row pressed on one held long does not count the first as a mute");
     }
 
     /* ---------------- v0.40: per-step velocity ---------------- */

@@ -101,12 +101,19 @@ int ctl_step_displace(int held_pad, int was_lit, int turned);               /* 1
  * several lit steps together and letting go still clears them all (the 11-11 fix), now on release instead of on the next
  * press. A pad that joins after a turn starts untouched. The newest pad is the last one (the screen shows it). */
 #define CTL_HOLD_MAX 16
-typedef struct { int8_t pad, t; uint8_t s, was_lit, turned; } ctl_hstep_t;
+typedef struct { int8_t pad, t; uint8_t s, was_lit, turned; uint32_t at; } ctl_hstep_t;   /* at = ms it was pressed (main.c sets it) */
 typedef struct { ctl_hstep_t e[CTL_HOLD_MAX]; int n; } ctl_hold_t;
 int ctl_hold_add(ctl_hold_t *h, int pad, int t, int s, int was_lit);       /* index it landed at, -1 = the set is full (not held) */
 int ctl_hold_release(ctl_hold_t *h, int pad, int *t, int *s);             /* 1 = a tap: turn step (t, s) off; 0 = edited / was off; -1 = not held */
 void ctl_hold_turned(ctl_hold_t *h);                                       /* a knob / SELECT moved: every pad held now was edited */
 void ctl_hold_clear(ctl_hold_t *h);
+
+/* ---- a long hold is a look, not a tap (v0.49a, public issue 6: holding a row button to see its note / channel, or a lit
+ * step to see its ratchet / condition, then letting go without turning anything, muted the track / erased the step).
+ * A row button or step pad held CTL_TAP_MS or longer counts as "turned": its release does nothing. */
+#define CTL_TAP_MS 400u
+int ctl_held_long(uint32_t at, uint32_t now_ms);                           /* 1 = held long enough to be a look */
+void ctl_hold_age(ctl_hold_t *h, uint32_t now_ms);                         /* every pad held that long: no longer a tap */
 
 /* ---- per-step velocity (v0.40): a step's own 1-127, set with SELECT while it is held ---- */
 int ctl_step_vel(int level_vel, int vel);    /* what a step sends: its own velocity, or (0) its level's */

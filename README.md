@@ -134,7 +134,7 @@ running Fire to switch to update mode by itself; on a Mac you do the button comb
 **Upgrading from an earlier version:** run Install again. It sees your saved patterns and asks: **K** keeps them (the
 new firmware loads them), **F** erases them, **C** stops. Either way they are in the backup it just made.
 
-The installer itself is unchanged since v0.39 (v0.39m, v0.47 and v0.49 swap the firmware file inside it; since v0.47 the zip
+The installer itself is unchanged since v0.39 (v0.39m, v0.47, v0.49 and v0.49a swap the firmware file inside it; since v0.47 the zip
 also holds `USER GUIDE.md`). How it was tested for
 v0.39 (2026-11-13, on the author's Fire, from that release's files):
 - **Windows 10:** install keeping patterns (found the Fire by itself, as "FLAME" and as v0.29b's "ORC FW seq"); restore
@@ -148,6 +148,15 @@ v0.39 (2026-11-13, on the author's Fire, from that release's files):
   identical (the two settings bytes v0.39 adds start at their defaults).
 
 The scripts are in [`installer/`](installer/) if you want to read them first (plain text).
+
+## What's new in v0.49a (2026-12-11, since v0.49)
+
+- **Holding is looking** ([issue 6](https://github.com/jamisonx-dev/fire-cfw-standalone-public/issues/6)): hold a
+  mute button to see a track's channel / note, or a lit step to see its ratchet / chance / note, and let go without
+  turning anything: nothing happens now. Before, letting go muted the track or erased the step. A row button or
+  step held **0.4 s or longer** counts as a look; a quick tap still mutes / turns the step off, exactly as before.
+  FADERS rows follow the same rule (a long hold no longer adds a fader or re-sends its level).
+- Nothing else changed. Patterns and settings carry over as they are.
 
 ## What's new in v0.49 (2026-12-07, since v0.47; v0.48 was not released on its own)
 
@@ -244,6 +253,17 @@ the last crash. Then say what you were doing. Any language is fine.
 | [`FIRE_HARDWARE_MAP.md`](FIRE_HARDWARE_MAP.md) | The Fire's chip, pins, buttons, LEDs, knobs, screen, boot process |
 | [`fw/DEVELOPER.md`](fw/DEVELOPER.md) | Building, flashing, recovery, code layout, storage format, tests |
 | [`fw/VELOCITY_NOTES.md`](fw/VELOCITY_NOTES.md) | The unsolved pad-velocity investigation: what was tried, best next leads |
+
+## Status (2026-12-11)
+
+- **This release: v0.49a** (`ORCBUILD=94acfd82`), built from this repo's source. The image is identical to the one
+  running on the author's Fire except for its build id, and every test suite passes on this repo's files.
+- **Checked on the author's Fire:** a mute button held 0.7 s mutes nothing and a lit step held 0.7 s stays; held
+  0.25 s, both still act as taps (pressed by a script through the Fire's own input code, read back off the Fire).
+  Patterns and settings read back identical across the v0.49 -> v0.49a update (645 steps).
+- **Soak:** 1 hour (on the same code, before only its version label changed) with its sequencer playing and the controls pressed by a script (every mode, plus the long
+  holds): no crash, no misread, the Fire never dropped off USB, and the long holds changed nothing.
+- **Not tested for this release:** the installer on macOS; holding by hand over a long session.
 
 ## Status (2026-12-07)
 

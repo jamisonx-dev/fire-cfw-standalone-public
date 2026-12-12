@@ -83,7 +83,7 @@
 __attribute__((used)) static const char BUILD_TAG[] = "ORCBUILD=" BUILD_ID_STR;
 /* The release name BROWSER > About shows (v0.35, 2026-11-12: a tester's photo of that page says which build they run).
    Bump it with every release; the build id above changes by itself. */
-#define FW_VERSION "v0.49"
+#define FW_VERSION "v0.49a"
 #include <math.h>
 #include <stddef.h>
 
@@ -613,6 +613,7 @@ static void hold_sync(void)
 }
 static void hold_clear(void) { ctl_hold_clear(&hold); hold_sync(); }   /* a held step pad no longer means anything */
 static bool held_row_turned;
+static uint32_t held_row_ms;                        /* v0.49a: when the held row went down (held CTL_TAP_MS = not a tap) */
 static uint8_t row_consumed;                        /* rows whose mute tap was counted when another row landed on them (ctl.h) */
 static int row_trk[4];                              /* the track each row button was on when it went down (VIEW_ROWS rows) */
 static uint32_t save_due;
@@ -3401,6 +3402,9 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
        button's release. The knob loop runs after the events, so a turn right before letting go used to look like a plain tap
        and muted the track (the owner, 2026-10-25). */
     if (held_row >= 0) for (int k = 0; k < 4; k++) if (fire_knob_pending(k)) held_row_turned = true;
+    /* v0.49a (public issue 6): held long without a turn = a look at its settings, not a mute tap / a step erased */
+    if (held_row >= 0 && ctl_held_long(held_row_ms, ms_ticks)) held_row_turned = true;
+    ctl_hold_age(&hold, ms_ticks);
     /* v0.40: the same for held steps (a turn right before letting go must not read as a tap and erase them) */
     if (hold.n && held_row < 0 && (fire_knob_pending(0) || fire_knob_pending(1) || fire_knob_pending(2) || fire_knob_pending(3) || fire_encoder_pending()))
         ctl_hold_turned(&hold);
@@ -3650,7 +3654,9 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
                 check_hold();                       /* a hold from another view / page is already dropped */
                 bool was_lit = (st & 3) != LV_OFF;
                 if (!was_lit && !steps_set(CURPAT, t, s, accent_on ? LV_ACCENT : LV_NORMAL, is_mel(t) ? m_cur[t - DTRACKS] : 0)) { pool_full(); continue; }   /* v0.45: accent mode = an accent */
-                if (ctl_hold_add(&hold, pad, t, s, was_lit) >= 0) {   /* v0.40: joins the pads already held (all full: lit, not held) */
+                int hi = ctl_hold_add(&hold, pad, t, s, was_lit);
+                if (hi >= 0) {                      /* v0.40: joins the pads already held (all full: lit, not held) */
+                    hold.e[hi].at = ms_ticks;       /* v0.49a: held CTL_TAP_MS = a look, its release keeps the step */
                     hold_view = view_top; hold_page = page; hold_pat = CURPAT; hold_songed = song_edit;
                     hold_sync();
                 }
@@ -3668,7 +3674,7 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
             continue;
         }
         if (row >= 0 && mode == MODE_FADER) {       /* hold = set it up (knobs), tap = add (empty row), SHIFT + tap = remove */
-            if (down) { held_row = row; held_row_t = fad_top + row; held_row_turned = false; }
+            if (down) { held_row = row; held_row_t = fad_top + row; held_row_turned = false; held_row_ms = ms_ticks; }
             else if (held_row == row) {
                 int f = held_row_t;
                 if (!held_row_turned) {
@@ -3698,7 +3704,7 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
             int turned = held_row_turned;
             if (down) {
                 int m = ctl_row_press(&held_row, &turned, &row_consumed, row);
-                held_row_turned = turned;
+                held_row_turned = turned; held_row_ms = ms_ticks;
                 if (m >= 0) { if (fire_held(IN_SHIFT)) solo_to(solo_next() ^ (1u << row_trk[m])); else mute_flip(row_trk[m]); }   /* a row another one landed on: its tap counts now */
                 held_row_t = vtrack(view_top + row); row_trk[row] = held_row_t;
             } else if (ctl_row_release(&held_row, &turned, &row_consumed, row)) {   /* a tap: mute; v0.40 SHIFT + tap = solo */

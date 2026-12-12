@@ -169,6 +169,8 @@ int ctl_hold_release(ctl_hold_t *h, int pad, int *t, int *s)
 
 void ctl_hold_turned(ctl_hold_t *h) { for (int i = 0; i < h->n; i++) h->e[i].turned = 1; }
 void ctl_hold_clear(ctl_hold_t *h) { h->n = 0; }
+int ctl_held_long(uint32_t at, uint32_t now_ms) { return (uint32_t)(now_ms - at) >= CTL_TAP_MS; }
+void ctl_hold_age(ctl_hold_t *h, uint32_t now_ms) { for (int i = 0; i < h->n; i++) if (ctl_held_long(h->e[i].at, now_ms)) h->e[i].turned = 1; }
 
 int ctl_step_vel(int level_vel, int vel) { return vel > 0 ? (vel > 127 ? 127 : vel) : level_vel; }
 int ctl_vel_turn(int cur, int d) { int v = cur + d; return v < 1 ? 1 : v > 127 ? 127 : v; }

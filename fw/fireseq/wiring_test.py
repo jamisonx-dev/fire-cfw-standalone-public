@@ -5,7 +5,7 @@ import os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = open(os.path.join(HERE, "main.c"), encoding="utf-8").read().replace("\r\n", "\n")
-EXPECTED = 298
+EXPECTED = 300
 p = f = 0
 
 
@@ -180,6 +180,15 @@ check("if (held_row >= 0) for (int k = 0; k < 4; k++) if (fire_knob_pending(k)) 
       and 0 <= _ev.find("fire_knob_pending(k)") < _ev.find("fire_event()")
       and "int fire_knob_pending(int k) { return knob_out[k] + rin_turn_pending(&rin, k); }" in open(os.path.join(HERE, "fire_hw.c"), encoding="utf-8").read().replace("\r\n", "\n"),
       "v0.29c: a knob turn pending while a row is held counts as 'turned' BEFORE the events (a release right after a turn no longer mutes)")
+# ---- v0.49a (public issue 6): a long hold is a look, not a tap ----
+check("if (held_row >= 0 && ctl_held_long(held_row_ms, ms_ticks)) held_row_turned = true;" in _ev
+      and "ctl_hold_age(&hold, ms_ticks);" in _ev
+      and 0 <= _ev.find("ctl_hold_age(&hold, ms_ticks);") < _ev.find("fire_event()"),
+      "v0.49a a row / step held CTL_TAP_MS counts as turned BEFORE the events (its release no longer mutes / erases)")
+check("held_row_turned = turned; held_row_ms = ms_ticks;" in _ev
+      and "held_row_turned = false; held_row_ms = ms_ticks; }" in _ev
+      and "hold.e[hi].at = ms_ticks;" in _ev,
+      "v0.49a every row press (STEP rows, FADER rows) and step press stamps its time")
 check("row_consumed = 0;" in code(body("set_mode")),
       "row buttons: changing mode forgets a pending chord (a stale 'consumed' bit would swallow the next tap)")
 _ps = _ev[_ev.find("case IN_PATSONG:"):_ev.find("case IN_STEP:")]
@@ -649,7 +658,7 @@ _sv = code(SRC)
 check("int rt, rs, tap = ctl_hold_release(&hold, pad, &rt, &rs);" in _sv and "if (tap == 1) { steps_set(CURPAT, rt, rs, 0, 0); edited_pattern(CURPAT); }" in _sv
       and "if (tap >= 0) { hold_sync(); dirty = true; }" in _sv,
       "v0.40 letting go of ANY held step pad: an untouched lit one is a tap (off), an edited one stays (11-11 fix: several off at once)")
-check("if (ctl_hold_add(&hold, pad, t, s, was_lit) >= 0) {" in _sv and "ctl_step_displace(" not in _sv,
+check("int hi = ctl_hold_add(&hold, pad, t, s, was_lit);" in _sv and "if (hi >= 0) {" in _sv and "ctl_step_displace(" not in _sv,
       "v0.40 a step pad pressed joins the pads already held (no longer turns the previous one off on the spot)")
 check(re.search(r"for \(int i = 0; i < hold\.n; i\+\+\) \{\s*int r = step_knob\(hold\.e\[i\]\.t, hold\.e\[i\]\.s, k, v, i == hold\.n - 1\);\s*"
                 r"if \(r > got\) got = r;\s*\}\s*if \(got\) ctl_hold_turned\(&hold\);", _sv) is not None,
