@@ -83,7 +83,7 @@
 __attribute__((used)) static const char BUILD_TAG[] = "ORCBUILD=" BUILD_ID_STR;
 /* The release name BROWSER > About shows (v0.35, 2026-11-12: a tester's photo of that page says which build they run).
    Bump it with every release; the build id above changes by itself. */
-#define FW_VERSION "v0.49a"
+#define FW_VERSION "v0.49b"
 #include <math.h>
 #include <stddef.h>
 
@@ -676,7 +676,9 @@ static int32_t rec_skip[TRACKS];                    /* gstep + 1 whose note this
 static uint32_t ext_step_at, ext_even_at, ext_step_len;   /* external clock: last step's time, last even step's, step length (us) */
 #define MAXFADERS 32
 static int fad_top;                                 /* first visible fader */
-static int mode_before_faders = MODE_STEP;          /* where a tap on PERFORM goes back to */
+static int mode_before_faders = MODE_STEP;          /* where leaving DAW mode / a vanished DAW page goes back to */
+static int perf_last = MODE_FADER, note_last = MODE_NOTE;   /* v0.49b: the view PERFORM / NOTE reopen (RAM) */
+static bool trkvol_last;                            /* v0.49b: STEP reopens the track faders if they were up */
 /* v0.31d: the DAW page = a second FADER SET the host defines (1A / 1B / 1C), RAM only, never saved. The fader code (pads,
    knobs 1-4, scrolling, the screen) works on the set on screen: fset() = the saved FADERS (G.fad_*) or the DAW page. Only
    what a level change sends (FADERS: its CC + the lazy save; the DAW page: 1D to the host), the colours / names and the
@@ -1523,9 +1525,10 @@ static void paint_chord(void)
             } else if (r < 2 && sh) {               /* SHIFT: the 16 scales (bottom row 1-8, top 9-16), the current one bright */
                 int i = r == 1 ? c : 8 + c;
                 if (i == sc) R = Gn = B = 7; else { Gn = 2; B = 2; }
-            } else if (r == 0 && (c == 0 || c == 7)) {   /* the octave pads: yellow, brighter per octave moved their way */
-                int k = (c == 7 && off > 0) || (c == 0 && off < 0) ? 3 + 2 * (off < 0 ? -off : off) : 1;
-                R = Gn = k > 7 ? 7 : k;
+            } else if (r == 0 && (c == 0 || c == 7)) {   /* the octave pads: cyan, brighter per octave moved their way (v0.49b: were
+                                                       yellow at 1 = the same as keyboard 1's keys beside them; the owner: "confusing and garish") */
+                int k = (c == 7 && off > 0) || (c == 0 && off < 0) ? 3 + 2 * (off < 0 ? -off : off) : 2;
+                Gn = B = k > 7 ? 7 : k;
             } else if (r == 0 && c == 3) {          /* the inversion: light green, darker each step */
                 static const uint8_t IG[4][2] = {{7, 3}, {6, 1}, {4, 0}, {2, 0}};
                 Gn = IG[G.ch_inv % 4][0]; R = B = IG[G.ch_inv % 4][1];
@@ -1614,7 +1617,6 @@ static void paint_drums(void)
         }
     for (int r = 0; r < VIEW_ROWS; r++) { led_set(LED_ROW_G[r], 0); led_set(LED_ROWSIDE_R[r], 0); led_set(LED_ROWSIDE_G[r], 0); }
     led_set(LED_ROW_G[0], lv16_on ? 7 : 1);         /* the top row button = 16 levels: lit while on */
-    led_set(LED_GRID_L, dpage ? 5 : 1); led_set(LED_GRID_R, dpage ? 1 : 5);   /* v0.45: the way to the other page is lit */
 }
 
 static const uint8_t MR_GREY[3] = {3, 3, 3};       /* UNIVERSAL's grey (was the MPC remote's, removed in v0.40) */
@@ -1808,16 +1810,8 @@ static void __attribute__((noinline)) paint(void)
     }
     led_set(LED_PATSONG_G, G.song_on ? 7 : 0);       /* song mode */
     led_set(LED_PATSONG_Y, song_edit ? (((ms_ticks / 300) & 1) ? 7 : 2) : mode == MODE_MUTE ? 7 : 0);   /* v0.45: the launcher lit, the song editor blinks */
-    led_set(LED_PLAY_G, run ? 7 : 0);
-    led_set(LED_PLAY_Y, run ? 0 : 2);
-    led_set(LED_STOP_Y, run ? 2 : 0);
     led_set(LED_SHIFT_Y, fire_held(IN_SHIFT) ? 7 : 1);
     led_set(LED_ALT_Y, fire_held(IN_ALT) ? 7 : row_clear_ok() ? (((ms_ticks / 300) & 1) ? 7 : 1) : 1);   /* v0.40f: blinks = ALT clears the held row */
-    led_set(LED_STEP_Y, accent_on ? (((ms_ticks / 150) & 1) ? 7 : 0)   /* v0.45: accent mode = a fast blink, in every mode */
-                      : mode == MODE_STEP ? (trkvol && ((ms_ticks / 300) & 1) ? 2 : 7) : 1);   /* blinks while the track faders are up */
-    led_set(LED_NOTE_Y, mode == MODE_NOTE ? 7 : mode == MODE_CHORD ? (((ms_ticks / 300) & 1) ? 7 : 2) : 1);   /* v0.40: its 2nd (CHORD) blinks */
-    led_set(LED_DRUM_Y, mode == MODE_DRUM ? 7 : 1);
-    led_set(LED_REC_Y, rec_arm ? 7 : 0);
     /* The four lights beside KNOB MODE (CHANNEL / MIXER / USER 1 / USER 2): only the selected one is lit. The other three
        were at level 1 until v0.34c and the owner could hardly tell which was on (2026-11-12: "the mode lights are blaring
        constantly so hard you almost can't tell which you're on ... the corner ones"; even 1 of 21 steps was "still too
@@ -1833,28 +1827,42 @@ static void __attribute__((noinline)) paint(void)
         led_set(LED_CHANNEL, kb == 0 ? 5 : 0); led_set(LED_MIXER, kb == 1 ? 5 : 0);
         led_set(LED_USER1, kb == 2 ? 5 : 0); led_set(LED_USER2, kb == 3 ? 5 : 0);
     }
-    led_set(LED_PERFORM_Y, mode == MODE_FADER ? 7 : mode == MODE_UNI || mode == MODE_DAW ? (((ms_ticks / 300) & 1) ? 7 : 2) : 1);   /* v0.38: faders lit, its 2nd (the DAW page) blinks */
     led_set(LED_PERFORM_R, fire_held(IN_PERFORM) ? 7 : 0);  /* FILL while held */
-    if (mode == MODE_NOTE) {                        /* GRID = octave */
-        led_set(LED_GRID_L, kb_base() > 1 ? 2 : 0);
-        led_set(LED_GRID_R, kb_base() < 96 ? 2 : 0);
-    } else if (mode == MODE_UNI) {                 /* GRID = page 1-8 */
-        led_set(LED_GRID_L, G.uni_page > 0 ? 2 : 0);
-        led_set(LED_GRID_R, G.uni_page < UNI_PAGES - 1 ? 2 : 0);
-    } else {
-        led_set(LED_GRID_L, mode == MODE_STEP && page > 0 ? 2 : 0);
-        led_set(LED_GRID_R, mode == MODE_STEP && page < PAGES - 1 ? 2 : 0);
-    }
-    bool blink = (ms_ticks / 150) & 1;
-    led_set(LED_PAT_UP, queued_pat >= 0 && queued_pat > CURPAT ? (blink ? 7 : 0) : 1);
-    led_set(LED_PAT_DN, queued_pat >= 0 && queued_pat < CURPAT ? (blink ? 7 : 0) : 1);
     led_set(LED_BROWSER, menu_on ? 7 : 1);   /* the menu button: lit while the menu is open */
+    /* v0.49b: each light is written ONCE per paint. TIM4 shows led_level as it is at any moment, so a light set to one
+       value and then overwritten later in the same paint flickers on every repaint (the owner 2026-12-12: GRID < > while
+       hitting DRUM pads; NOTE / DRUM while scrolling DAW faders). */
     if (dawm) {                                     /* v0.36 DAW mode: the transport shows the DAW's, the views their buttons */
         led_set(LED_PLAY_G, daw_led(DB_PLAY) ? 7 : 0); led_set(LED_PLAY_Y, daw_led(DB_PLAY) ? 0 : 2);
         led_set(LED_STOP_Y, daw_led(DB_STOP) ? 7 : 2); led_set(LED_REC_Y, daw_led(DB_RECORD) ? 7 : 1);
         led_set(LED_STEP_Y, dawm_view ? 7 : 1); led_set(LED_PERFORM_Y, dawm_view ? 1 : 7);
         led_set(LED_NOTE_Y, 0); led_set(LED_DRUM_Y, 0);
         led_set(LED_GRID_L, 2); led_set(LED_GRID_R, 2); led_set(LED_PAT_UP, 2); led_set(LED_PAT_DN, 2);
+    } else {
+        led_set(LED_PLAY_G, run ? 7 : 0);
+        led_set(LED_PLAY_Y, run ? 0 : 2);
+        led_set(LED_STOP_Y, run ? 2 : 0);
+        led_set(LED_STEP_Y, accent_on ? (((ms_ticks / 150) & 1) ? 7 : 0)   /* v0.45: accent mode = a fast blink, in every mode */
+                          : mode == MODE_STEP ? (trkvol && ((ms_ticks / 300) & 1) ? 2 : 7) : 1);   /* blinks while the track faders are up */
+        led_set(LED_NOTE_Y, mode == MODE_NOTE ? 7 : mode == MODE_CHORD ? (((ms_ticks / 300) & 1) ? 7 : 2) : 1);   /* v0.40: its 2nd (CHORD) blinks */
+        led_set(LED_DRUM_Y, mode == MODE_DRUM ? 7 : 1);
+        led_set(LED_REC_Y, rec_arm ? 7 : 0);
+        led_set(LED_PERFORM_Y, mode == MODE_FADER ? 7 : mode == MODE_UNI || mode == MODE_DAW ? (((ms_ticks / 300) & 1) ? 7 : 2) : 1);   /* v0.38: faders lit, its 2nd (the DAW page) blinks */
+        if (mode == MODE_NOTE) {                        /* GRID = octave */
+            led_set(LED_GRID_L, kb_base() > 1 ? 2 : 0);
+            led_set(LED_GRID_R, kb_base() < 96 ? 2 : 0);
+        } else if (mode == MODE_UNI) {                 /* GRID = page 1-8 */
+            led_set(LED_GRID_L, G.uni_page > 0 ? 2 : 0);
+            led_set(LED_GRID_R, G.uni_page < UNI_PAGES - 1 ? 2 : 0);
+        } else if (mode == MODE_DRUM) {                /* v0.45: the way to the other group page is lit */
+            led_set(LED_GRID_L, dpage ? 5 : 1); led_set(LED_GRID_R, dpage ? 1 : 5);
+        } else {
+            led_set(LED_GRID_L, mode == MODE_STEP && page > 0 ? 2 : 0);
+            led_set(LED_GRID_R, mode == MODE_STEP && page < PAGES - 1 ? 2 : 0);
+        }
+        bool blink = (ms_ticks / 150) & 1;
+        led_set(LED_PAT_UP, queued_pat >= 0 && queued_pat > CURPAT ? (blink ? 7 : 0) : 1);
+        led_set(LED_PAT_DN, queued_pat >= 0 && queued_pat < CURPAT ? (blink ? 7 : 0) : 1);
     }
 }
 
@@ -1955,7 +1963,7 @@ static const mitem_t MENU[] = {
     {"Quantize",    0, MK_ENUM,   &G.rec_loose, 2, NM_QUANT, 0},   /* v0.49: REC lands notes on the step, or as played (first: the owner) */
     {"Autosave",    0, MK_ENUM,   &G.autosave_off, 2, NM_AUTOSAVE, 0},
     {"Save now",    0, MK_ACT,    0, 0, 0, menu_save_now},
-    {"ORC mode",    0, MK_ACT,    0, 0, 0, menu_host_now},      /* v0.33: the ORC takes the whole Fire (hostm.h) */
+    {"Host mode",   0, MK_ACT,    0, 0, 0, menu_host_now},      /* v0.33 ORC mode; v0.49b HOST mode on port 3 (hostm.h) */
     {"MCU/HUI/DAW", 0, MK_ACT,    0, 0, 0, menu_dawm_now},      /* v0.36: Mackie Control / HUI for a computer (daw.h) */
     {"Paint",       0, MK_ACT,    0, 0, 0, menu_paint_now},     /* v0.37: paint the pads (paint.h) */
     {"DAW protocol",0, MK_ENUM,   &G.daw_proto, 3, NM_DAWP, 0},
@@ -2044,7 +2052,7 @@ static const minfo_t MINFO[] = {
     {"SH+REC: undo/redo", 11}, {"KNOB MODE+pad: roll", 11},
     {"  left 8: all trks", 11}, {"  right 8: that row", 11},
     {"GRID: octave", 12},
-    {"SELECT: channel", 12}, {"ALT+SEL: track M1-8", 12},
+    {"SELECT: track M1-8", 12}, {"ALT+SEL: channel", 12},
     {"REC: record notes", 12},
     {"NOTE again: CHORD", 12}, {"CHORD piano = key", 12},   /* v0.40 */
     {" SH+piano: scales", 12}, {"gaps: oct- inv oct+", 12}, {" 3 slots, 4 triads", 12},   /* v0.44 */
@@ -2921,11 +2929,14 @@ static void mute_apply(uint32_t g)
 static void set_mode(int m)
 {
     if (m == mode) return;
+    if (mode == MODE_STEP) trkvol_last = trkvol;    /* v0.49b: each mode button reopens the view it was left on */
     mode = m;
+    if (!dawm && (m == MODE_FADER || m == MODE_UNI || m == MODE_DAW)) perf_last = m;   /* (DAW MODE is not the DAW page) */
+    if (m == MODE_NOTE || m == MODE_CHORD) note_last = m;
     hold_clear();            /* a held step pad no longer means anything */
     pick_on = false;                                /* v0.48: nor does a DRUM / CHORD pick */
     row_consumed = 0;                               /* nor does a pending chord of row buttons */
-    if (m != MODE_STEP) { song_edit = false; trkvol = false; }
+    if (m != MODE_STEP) { song_edit = false; trkvol = false; } else trkvol = trkvol_last;
     if (m != MODE_CHORD) slot_held = -1;
     if (m != MODE_MUTE) mom_v = 0;                  /* v0.41: no track stays held through a mode change */
     if (m != MODE_UNI) { if (uni_ed || uni_copy_src >= 0 || uni_unsaved()) uni_edit_end(); uni_held = 0; uni_latch_off(-1); }   /* v0.31: latched notes end too */
@@ -3114,13 +3125,15 @@ static void pads_up_due(void)
 static bool hostm;                                  /* ORC mode is on */
 static bool hostm_flush;                            /* the ORC changed the screen: send fb when the OLED is free */
 static uint32_t hostm_seen;                         /* ms_ticks of the host's last 21 */
+static bool hostm_kept;                             /* v0.49b: the host keeps it alive (21): only then does silence end it */
 static uint8_t hostm_eat[(IN_COUNT + 7) / 8];       /* inputs that were down when ORC mode began: their release is not sent */
 
-static void hostm_send(uint8_t cmd, uint8_t a, uint8_t b)
+/* v0.49b: host mode speaks Akai's protocol on port 3 (USB cable 2), as one packet (never the cable-0 stream: see daw_send) */
+static void host3_send(uint8_t a, uint8_t b, uint8_t c)
 {
     if (!tud_midi_mounted()) return;
-    uint8_t m[9] = {0xF0, 0x7D, 0x4F, 0x52, 0x43, cmd, (uint8_t)(a & 0x7F), (uint8_t)(b & 0x7F), 0xF7};
-    tud_midi_stream_write(0, m, sizeof m);
+    uint8_t pkt[4] = {(uint8_t)(2u << 4 | a >> 4), a, b, c};
+    tud_midi_packet_write(pkt);
 }
 static void hostm_say(void)                         /* 21 <0|1>: the state now (sent on every change and as the answer to a 21) */
 {
@@ -3133,7 +3146,7 @@ static void hostm_enter(void)
     if (hostm) return;
     if (paintm || dawm) { hostm_say(); return; }    /* v0.37 / v0.38b: never over PAINT or DAW mode (the ORC hears "off"; under
                                                        DAW mode a touched fader would stay touched in the DAW all along) */
-    if (!tud_midi_mounted()) { menu_toast_set("no ORC connected"); return; }
+    if (!tud_midi_mounted()) { menu_toast_set("no computer"); return; }
     menu_on = menu_edit = false; menu_grp = 0; menu_sel = 0;
     /* let go of everything the sequencer's own controls were holding: their releases will go to the ORC, not here */
     for (int pad = 0; pad < 64; pad++) {
@@ -3146,7 +3159,7 @@ static void hostm_enter(void)
     song_edit = false; trkvol = false;
     hold_clear(); held_row = -1; held_row_t = -1; row_consumed = 0;
     led_dual = 1;                                   /* v0.34b: TIM4 runs the short LED slot from its next pass on */
-    hostm = true; hostm_seen = ms_ticks;
+    hostm = true; hostm_seen = ms_ticks; hostm_kept = false;   /* (the menu: nobody to keep it alive yet) */
     memset(hostm_eat, 0, sizeof hostm_eat);         /* what is down right now was pressed for the sequencer (SELECT on the menu
                                                        row, a held SHIFT): the ORC never saw the press, so it gets no release */
     for (int i = 0; i < IN_COUNT; i++) if (fire_held(i)) hostm_eat[i >> 3] |= (uint8_t)(1u << (i & 7));
@@ -3154,8 +3167,8 @@ static void hostm_enter(void)
     leds_clear();
     hm_buttons();
     draw_clear();                                   /* shown until the ORC's first screen arrives */
-    draw_text(0, 0, "ORC mode", 2);
-    draw_text(0, 24, "waiting for the ORC", 1);
+    draw_text(0, 0, "Host mode", 2);
+    draw_text(0, 24, "waiting for a host", 1);
     draw_text(0, 46, "SHIFT + BROWSER", 1);
     draw_text(0, 55, "= back to the seq", 1);
     hostm_flush = true;
@@ -3323,47 +3336,38 @@ static void __attribute__((noinline)) pm_screen(void)
     draw_text(0, 56, "row:load  hold:save", 1);
 }
 
-static void __attribute__((noinline)) hostm_events(void)
+/* v0.39f FL Studio mode / v0.49b host mode: every press / turn goes out as Akai's firmware sends it (hm_fl_input); FL
+   Studio mode on its one port, host mode on port 3. Host mode also: SHIFT + BROWSER leaves (never sent), a press held
+   since before it began sends no release, and a host that keeps it alive (21) and goes quiet ends it. */
+static void __attribute__((noinline)) akai_events(void)
 {
+    void (*out)(uint8_t, uint8_t, uint8_t) = flm ? flm_send3 : host3_send;
     rin_tick(&rin, ms_ticks);                       /* the host's remote input (20) works here too: its presses go the same way */
     int e;
+    uint8_t m[3];
     while ((e = fire_event()) >= 0) {
-        if (hm_exit(e, fire_held(IN_SHIFT))) { hostm_leave("ORC off"); return; }   /* SHIFT + BROWSER: never sent */
-        int ei = e & 0x7F;
-        if (ei < IN_COUNT && (hostm_eat[ei >> 3] >> (ei & 7) & 1)) {              /* down since before ORC mode */
-            hostm_eat[ei >> 3] &= (uint8_t)~(1u << (ei & 7));
-            if (!(e & 0x80)) continue;              /* its release: not the ORC's (a new press of it is) */
+        if (!flm) {
+            if (hm_exit(e, fire_held(IN_SHIFT))) { hostm_leave("host off"); return; }   /* SHIFT + BROWSER: never sent */
+            int ei = e & 0x7F;
+            if (ei < IN_COUNT && (hostm_eat[ei >> 3] >> (ei & 7) & 1)) {              /* down since before host mode */
+                hostm_eat[ei >> 3] &= (uint8_t)~(1u << (ei & 7));
+                if (!(e & 0x80)) continue;          /* its release: not the host's (a new press of it is) */
+            }
         }
-        uint8_t m[2];
-        if (hm_input(e, m)) hostm_send(0x22, m[0], m[1]);
+        if (hm_fl_input(e, m)) out(m[0], m[1], m[2]);
     }
     int d = fire_encoder_take();
-    if (d) hostm_send(0x23, 4, hm_rel(d));
+    if (d) out(0xB0, HM_FL_SELECT_CC, hm_rel(d));
     for (int k = 0; k < 4; k++) {
         d = fire_knob_take(k);
-        if (d) hostm_send(0x23, (uint8_t)k, hm_rel(d));
+        if (d) out(0xB0, (uint8_t)(HM_FL_KNOB_CC + k), hm_rel(d));
     }
-    if (hm_quiet(ms_ticks, hostm_seen)) { hostm_leave("ORC gone"); return; }
+    if (!flm && hostm_kept && hm_quiet(ms_ticks, hostm_seen)) { hostm_leave("host gone"); return; }
     /* v0.34b: the short slot's share of a pass, from its MEASURED length (67 us on the owner's Fire = 34 / 256, the
-       default). Measured only while the slot runs, so it is taken here, a pass or more after ORC mode began. */
+       default). Measured only while the slot runs, so it is taken here, a pass or more after host mode began. */
     if (t4_gap_us) { int w = (int)((t4_gap_us * 256u + 250u) / 500u); if (w != hm_weight()) hm_set_weight(w); }
 }
 
-/* v0.39f: every press / turn goes to FL Studio as Akai's firmware sends it */
-static void __attribute__((noinline)) flm_events(void)
-{
-    rin_tick(&rin, ms_ticks);                       /* the host's remote input (20): presses go the same way (bench tests) */
-    int e;
-    uint8_t m[3];
-    while ((e = fire_event()) >= 0) if (hm_fl_input(e, m)) flm_send3(m[0], m[1], m[2]);
-    int d = fire_encoder_take();
-    if (d) flm_send3(0xB0, HM_FL_SELECT_CC, hm_rel(d));
-    for (int k = 0; k < 4; k++) {
-        d = fire_knob_take(k);
-        if (d) flm_send3(0xB0, (uint8_t)(HM_FL_KNOB_CC + k), hm_rel(d));
-    }
-    if (t4_gap_us) { int w = (int)((t4_gap_us * 256u + 250u) / 500u); if (w != hm_weight()) hm_set_weight(w); }   /* as ORC mode */
-}
 
 /* a knob function's name, and the menu's list of them (swing, tempo, pad velocity, CC 1-127) */
 static void kb_fn_name(char *o, int f)
@@ -3729,9 +3733,9 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
             dirty = true;
             continue;
         }
-        if (!down && idx == IN_PERFORM && ms_ticks - perform_down_ms < 300) {   /* a tap: FADERS, again UNIVERSAL (v0.40), again the DAW page (if the host defined one), again back */
-            int to = uni_perform_next(mode, mode_before_faders, MODE_FADER, MODE_UNI, MODE_DAW, daw.n > 0);
-            if (to == MODE_FADER) mode_before_faders = mode;
+        if (!down && idx == IN_PERFORM && ms_ticks - perform_down_ms < 300) {   /* a tap: the view left last (v0.49b), then FADERS -> UNIVERSAL -> the DAW page (if any) -> FADERS */
+            int to = uni_perform_next(mode, perf_last, MODE_FADER, MODE_UNI, MODE_DAW, daw.n > 0);
+            if (!fader_mode() && mode != MODE_UNI) mode_before_faders = mode;   /* (only DAW mode / a vanished DAW page use it now) */
             set_mode(to);
         }
         if (!down && idx == UNI_EDIT_BTN && mode == MODE_UNI) uni_edit_end();   /* v0.31: ALT let go = the edit is done */
@@ -3778,7 +3782,7 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
             if (step_used) set_mode(MODE_STEP);     /* from elsewhere: the steps at once (holding it still jumps) */
             break;
         case IN_NOTE:                               /* v0.44: on the press again (the key page is gone): the keyboard / CHORD */
-            set_mode(picker_on() ? MODE_NOTE : uni_note_next(mode, MODE_NOTE, MODE_CHORD));
+            set_mode(picker_on() ? MODE_NOTE : uni_note_next(mode, note_last, MODE_NOTE, MODE_CHORD));
             break;
         case IN_DRUM:                               /* the groups; v0.48 (the owner): SHIFT + DRUM (the printed TAP) = tap tempo, DRUM again = nothing yet */
             if (fire_held(IN_SHIFT)) tap_tempo();
@@ -3852,10 +3856,10 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
             int c = grid_chan(grid_sel) + d; *grid_chan_p(grid_sel) = (uint8_t)(c < 1 ? 1 : c > 16 ? 16 : c); edited_global();
         } else if (mode == MODE_MUTE && fire_held(IN_ALT)) {   /* v0.41: ALT + SELECT = which choke group ALT + pads edit */
             cg_cur = (cg_cur - 1 + (d > 0 ? 1 : 7)) % 8 + 1;
-        } else if (mode == MODE_NOTE && fire_held(IN_ALT)) {   /* v0.45 NOTE: ALT + SELECT = which melodic track (was the plain turn) */
-            int k = G.kb_track % MTRACKS + d;
-            G.kb_track = (uint8_t)(k < 0 ? 0 : k > MTRACKS - 1 ? MTRACKS - 1 : k);
-            touched_global();
+        } else if (mode == MODE_NOTE && fire_held(IN_ALT)) {   /* v0.49b NOTE: ALT + SELECT = the channel NOTE's track goes out on (as DRUM / CHORD) */
+            int t = kb_track(), c = tchan(t) + d;
+            G.m_chan[t - DTRACKS] = (uint8_t)(c < 1 ? 1 : c > 16 ? 16 : c);
+            edited_global();
         } else if (mode == MODE_UNI && fire_held(UNI_EDIT_BTN)) {
             uni_ed = 2; uni_ed_idx = UNI_SEL_SLOT;  /* v0.49 (a tester's ask): ALT + turn SELECT = edit it (knobs 1-4 set it) */
         } else if (mode == MODE_UNI) {              /* v0.49: SELECT = the page's SELECT knob, if it has one */
@@ -3863,10 +3867,10 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
             if (uni_knob_get(G.uni_page, UNI_SEL_SLOT, &kn)) midi_sendn(m, uni_knob_turn(kn, &uni_kv[G.uni_page][UNI_SEL_SLOT], d, m));
         } else if (fader_mode()) {
             scroll_faders(d);                       /* SELECT: scroll faders (the DAW page: past its ends = 1E, another bank) */
-        } else if (mode == MODE_NOTE) {             /* v0.45 SELECT = the MIDI channel NOTE's track goes out on (was ALT + SELECT) */
-            int t = kb_track(), c = tchan(t) + d;
-            G.m_chan[t - DTRACKS] = (uint8_t)(c < 1 ? 1 : c > 16 ? 16 : c);
-            edited_global();
+        } else if (mode == MODE_NOTE) {             /* v0.49b (the owner, 2026-12-12: v0.45's swap was a mistake) SELECT = which melodic track */
+            int k = G.kb_track % MTRACKS + d;
+            G.kb_track = (uint8_t)(k < 0 ? 0 : k > MTRACKS - 1 ? MTRACKS - 1 : k);
+            touched_global();
         } else {
             scroll_tracks(d);                       /* SELECT: scroll tracks */
         }
@@ -4069,7 +4073,7 @@ static bool sx_on;
                        (Fire -> host: 1D <row> <level> = the user moved a DAW row; 1E <0|1> = scrolled past the first / last row)
    Anything else is ignored. 07-0C: USER_GUIDE "The host protocol". Version 2 = v0.30 (0D / 0E / 0F), 3 = v0.31 (10-15),
    5 = v0.31d (1A-1E; 4 was the rolled-back v0.32's 18 / 19 and is never used). */
-#define HOST_VERSION 9                              /* 9 = v0.34: the short LED slot (about 200 brightness steps), + 25; 8 = v0.33: + 21-24 ORC mode (hostm.h); 7 = v0.31r: + 20 remote input; 03 / 04 / 05 (light shows) gone */
+#define HOST_VERSION 10                             /* 10 = v0.49b: host mode's presses / colours / screen on port 3 (Akai's protocol), 22 / 23 gone; 9 = v0.34: the short LED slot (about 200 brightness steps), + 25; 8 = v0.33: + 21-24 ORC mode (hostm.h); 7 = v0.31r: + 20 remote input; 03 / 04 / 05 (light shows) gone */
 #ifdef CRASH_TEST
 static void __attribute__((noinline)) bench_smash(void)   /* overruns its own buffer: the canary must catch it */
 {
@@ -4231,9 +4235,9 @@ static void __attribute__((noinline)) host_cmd(const uint8_t *p, unsigned n)
         break;
     }
     case HC_HOSTM:                                  /* 21 (v0.33): ORC mode off / on / "still here"; always answered 21 <state> */
-        if (h.arg == 1 && !hostm) { hostm_enter(); break; }       /* (enter and leave say the new state themselves) */
-        if (h.arg == 0 && hostm) { hostm_leave("ORC off"); break; }
-        if (hostm) hostm_seen = ms_ticks;
+        if (h.arg == 1 && !hostm) { hostm_enter(); hostm_kept = hostm; break; }   /* (enter and leave say the new state themselves) */
+        if (h.arg == 0 && hostm) { hostm_leave("host off"); break; }
+        if (hostm) { hostm_seen = ms_ticks; hostm_kept = true; }   /* v0.49b: a host that keeps it alive is timed out */
         hostm_say();
         break;
     case HC_GAMMA: hm_set_gamma(h.arg); break;      /* 24 (v0.33): the pad colour curve x 10; the host repaints */
@@ -4310,7 +4314,8 @@ static void __attribute__((noinline)) midi_in_byte(uint8_t b, uint32_t now)
     }
     if (b == 0xFB) { ext_playing = true; dirty = true; return; }
     if (b == 0xFC) { stop(false); return; }
-    if ((hostm || flm) && (hm_byte(b) & HM_OLED_DONE)) hostm_flush = true;   /* v0.33: Akai-format colours / bitmaps, of any length (v0.39f: FL's too) */
+    if (flm && (hm_byte(b) & HM_OLED_DONE)) hostm_flush = true;   /* v0.39f FL Studio mode: Akai-format colours / bitmaps, any length
+                                                       (v0.49b: host mode's arrive on port 3, midi_task) */
     if (b == 0xF0) { sx_on = true; sx_len = 0; }
     if (sx_on) {
         if (sx_len < sizeof sx) sx[sx_len++] = b;
@@ -4488,7 +4493,7 @@ static void __attribute__((noinline)) dawm_events(void)
         case IN_GRID_L: if (down) daw_channel(-1); break;
         case IN_GRID_R: if (down) daw_channel(1); break;
         case IN_STEP:   if (down) { dawm_view = 1; dirty = true; } break;
-        case IN_PERFORM: if (down) { dawm_view = 0; dirty = true; } break;
+        case IN_PERFORM: if (down) { dawm_view ^= 1; dirty = true; } break;   /* v0.49b (the owner): one button flips the views */
         case IN_SELECT: if (down && dawm_view) { dawm_half ^= 1; dirty = true; } break;
         case IN_ROW1: case IN_ROW2: case IN_ROW3: case IN_ROW4: {   /* fader view: the row's MUTE */
             int r = idx == IN_ROW1 ? 0 : idx == IN_ROW2 ? 1 : idx == IN_ROW3 ? 2 : 3, f = daw_top + r;
@@ -4554,8 +4559,15 @@ static void __attribute__((noinline)) midi_task(uint32_t now)
     while (tud_midi_packet_read(pkt)) {
         /* v0.36: cable 1 = the DAW port (Mackie Control / HUI). Nothing on it reaches the sequencer: no clock, no
            host SysEx, no fader_follow (a DAW sends clock and CCs to every port it is told to). */
-        if (pkt[0] >> 4) { daw_in_packet(pkt); continue; }
         uint8_t n = len[pkt[0] & 0xF];
+        if (pkt[0] >> 4 == 2) {                     /* v0.49b: port 3 = host mode (Akai's protocol); ignored while it is off */
+            uint8_t cin = pkt[0] & 0xF;
+            if (!hostm) continue;
+            if (cin == 0xB) hm_cc(pkt[2], pkt[3]);
+            else if (cin >= 0x4 && cin <= 0x7) for (uint8_t i = 0; i < n; i++) if (hm_byte(pkt[1 + i]) & HM_OLED_DONE) hostm_flush = true;
+            continue;
+        }
+        if (pkt[0] >> 4) { daw_in_packet(pkt); continue; }
         if (flm) {                                  /* v0.39f FL Studio mode: a button light (CC), else only SysEx (colours, screen,
                                                        DFU, our read-only commands): no clock, transport, notes or CCs for the sequencer */
             uint8_t cin = pkt[0] & 0xF;
@@ -4917,7 +4929,7 @@ int main(void)
         batch_flush();
 
         crash_stage(ST_EVENTS);
-        if (flm) flm_events(); else if (hostm) hostm_events(); else if (dawm) dawm_events(); else if (paintm) paintm_events(); else handle_events(now);   /* v0.33 ORC mode / v0.36 DAW mode own every press */
+        if (flm || hostm) akai_events(); else if (dawm) dawm_events(); else if (paintm) paintm_events(); else handle_events(now);   /* v0.33 ORC mode / v0.36 DAW mode own every press */
 
         crash_stage(ST_GATES);
         /* (v0.31r: the idle light start that lived here is gone with the shows; nothing lights the pads by itself) */

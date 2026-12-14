@@ -15,7 +15,7 @@ static tusb_desc_device_t const desc_device = {
     .bMaxPacketSize0    = CFG_TUD_ENDPOINT0_SIZE,
     .idVendor           = 0x1209,
     .idProduct          = 0x0001,
-    .bcdDevice          = 0x0001,
+    .bcdDevice          = 0x0002,                   /* v0.49b: 3 ports (a fresh number so no OS reuses the 2-port layout) */
     .iManufacturer      = 1,
     .iProduct           = 2,
     .iSerialNumber      = 3,
@@ -48,7 +48,7 @@ uint8_t const *tud_descriptor_device_cb(void) { return (uint8_t const *)(usb_ide
    its notes, clock, the ORC's host SysEx); cable 1 = DAW control (Mackie Control / HUI), so a DAW never reads the
    sequencer's notes as button presses. Each jack carries its own name (string 4 / 5). */
 enum { ITF_NUM_MIDI = 0, ITF_NUM_MIDI_STREAMING, ITF_NUM_TOTAL };
-#define MIDI_CABLES 2
+#define MIDI_CABLES 3                               /* v0.49b: + cable 2 = HOST MODE, Akai's protocol, jack "FL STUDIO FIRE" */
 #define MIDI_DESC_LEN_N (TUD_MIDI_DESC_HEAD_LEN + MIDI_CABLES * TUD_MIDI_DESC_JACK_LEN + 2 * TUD_MIDI_DESC_EP_LEN(MIDI_CABLES))
 #define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + MIDI_DESC_LEN_N)
 #define EPNUM_MIDI_OUT 0x01
@@ -61,8 +61,9 @@ static uint8_t const desc_configuration[] = {
     TUD_MIDI_DESC_HEAD(ITF_NUM_MIDI, 0, MIDI_CABLES),
     TUD_MIDI_DESC_JACK_DESC(1, STR_JACK_SEQ),
     TUD_MIDI_DESC_JACK_DESC(2, STR_JACK_DAW),
-    TUD_MIDI_DESC_EP(EPNUM_MIDI_OUT, 64, MIDI_CABLES), TUD_MIDI_JACKID_IN_EMB(1), TUD_MIDI_JACKID_IN_EMB(2),
-    TUD_MIDI_DESC_EP(EPNUM_MIDI_IN, 64, MIDI_CABLES), TUD_MIDI_JACKID_OUT_EMB(1), TUD_MIDI_JACKID_OUT_EMB(2),
+    TUD_MIDI_DESC_JACK_DESC(3, 7),                  /* v0.49b: string 7 = "FL STUDIO FIRE" (Linux: "FLAME FL STUDIO FIRE") */
+    TUD_MIDI_DESC_EP(EPNUM_MIDI_OUT, 64, MIDI_CABLES), TUD_MIDI_JACKID_IN_EMB(1), TUD_MIDI_JACKID_IN_EMB(2), TUD_MIDI_JACKID_IN_EMB(3),
+    TUD_MIDI_DESC_EP(EPNUM_MIDI_IN, 64, MIDI_CABLES), TUD_MIDI_JACKID_OUT_EMB(1), TUD_MIDI_JACKID_OUT_EMB(2), TUD_MIDI_JACKID_OUT_EMB(3),
 };
 _Static_assert(sizeof desc_configuration == CONFIG_TOTAL_LEN, "MIDI descriptor length");
 

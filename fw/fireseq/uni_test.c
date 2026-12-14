@@ -147,14 +147,16 @@ int main(void)
         CHECK(no == 0 && nb == 3 && off[0] == 0x81 && off[1] == 50, "a latched button (SHIFT layer) ends by its own virtual pad, not its neighbour's");
     }
     /* modes 0-2 = STEP / NOTE / DRUM, 3 FADERS, 4 UNIVERSAL, 5 the DAW page, 6 CHORD (v0.40: UNIVERSAL is PERFORM's 2nd) */
-    CHECK(uni_perform_next(1, 1, 3, 4, 5, 1) == 3 && uni_perform_next(3, 1, 3, 4, 5, 1) == 4 && uni_perform_next(4, 1, 3, 4, 5, 1) == 5
-          && uni_perform_next(5, 1, 3, 4, 5, 1) == 1, "PERFORM with a DAW page: -> FADERS -> UNIVERSAL -> DAW page -> back");
-    CHECK(uni_perform_next(0, 2, 3, 4, 5, 0) == 3 && uni_perform_next(3, 2, 3, 4, 5, 0) == 4 && uni_perform_next(4, 2, 3, 4, 5, 0) == 2,
-          "PERFORM with no DAW page: -> FADERS -> UNIVERSAL -> back");
-    CHECK(uni_perform_next(5, 0, 3, 4, 5, 0) == 0, "on the DAW page when it is gone: PERFORM still goes back");
-    CHECK(uni_perform_next(6, 1, 3, 4, 5, 1) == 3, "PERFORM from CHORD: FADERS");
-    CHECK(uni_note_next(1, 1, 6) == 6 && uni_note_next(6, 1, 6) == 1 && uni_note_next(0, 1, 6) == 1 && uni_note_next(4, 1, 6) == 1
-          && uni_note_next(5, 1, 6) == 1, "NOTE: the keyboard -> CHORD -> back; from anywhere else (UNIVERSAL too) -> the keyboard");
+    CHECK(uni_perform_next(1, 3, 3, 4, 5, 1) == 3 && uni_perform_next(3, 3, 3, 4, 5, 1) == 4 && uni_perform_next(4, 3, 3, 4, 5, 1) == 5
+          && uni_perform_next(5, 3, 3, 4, 5, 1) == 3, "PERFORM with a DAW page: -> FADERS -> UNIVERSAL -> DAW page -> FADERS (v0.49b: a ring)");
+    CHECK(uni_perform_next(0, 3, 3, 4, 5, 0) == 3 && uni_perform_next(3, 3, 3, 4, 5, 0) == 4 && uni_perform_next(4, 3, 3, 4, 5, 0) == 3,
+          "PERFORM with no DAW page: -> FADERS -> UNIVERSAL -> FADERS");
+    CHECK(uni_perform_next(5, 5, 3, 4, 5, 0) == 3 && uni_perform_next(0, 5, 3, 4, 5, 0) == 3 && uni_perform_next(0, 5, 3, 4, 5, 1) == 5,
+          "the DAW page: gone = FADERS (on it, or left last); there = reopened");
+    CHECK(uni_perform_next(6, 4, 3, 4, 5, 1) == 4 && uni_perform_next(0, 4, 3, 4, 5, 0) == 4 && uni_perform_next(2, 3, 3, 4, 5, 1) == 3,
+          "PERFORM from elsewhere: the view left last (UNIVERSAL / FADERS)");
+    CHECK(uni_note_next(1, 1, 1, 6) == 6 && uni_note_next(6, 6, 1, 6) == 1 && uni_note_next(0, 1, 1, 6) == 1 && uni_note_next(4, 6, 1, 6) == 6
+          && uni_note_next(5, 1, 1, 6) == 1, "NOTE: the keyboard <-> CHORD; from anywhere else (UNIVERSAL too) -> the one left last");
 
     /* on-Fire edit */
     {

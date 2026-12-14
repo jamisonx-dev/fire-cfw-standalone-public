@@ -134,7 +134,7 @@ running Fire to switch to update mode by itself; on a Mac you do the button comb
 **Upgrading from an earlier version:** run Install again. It sees your saved patterns and asks: **K** keeps them (the
 new firmware loads them), **F** erases them, **C** stops. Either way they are in the backup it just made.
 
-The installer itself is unchanged since v0.39 (v0.39m, v0.47, v0.49 and v0.49a swap the firmware file inside it; since v0.47 the zip
+The installer itself is unchanged since v0.39 (v0.39m, v0.47, v0.49, v0.49a and v0.49b swap the firmware file inside it; since v0.47 the zip
 also holds `USER GUIDE.md`). How it was tested for
 v0.39 (2026-11-13, on the author's Fire, from that release's files):
 - **Windows 10:** install keeping patterns (found the Fire by itself, as "FLAME" and as v0.29b's "ORC FW seq"); restore
@@ -148,6 +148,25 @@ v0.39 (2026-11-13, on the author's Fire, from that release's files):
   identical (the two settings bytes v0.39 adds start at their defaults).
 
 The scripts are in [`installer/`](installer/) if you want to read them first (plain text).
+
+## What's new in v0.49b (2026-12-12, since v0.49a)
+
+- **Host mode** (BROWSER > Host mode; called "ORC mode" before) now speaks **Akai's own Fire protocol** on a
+  **third USB port** named `FL STUDIO FIRE` (Linux: `FLAME FL STUDIO FIRE`; Windows 10: `MIDIIN3 (FLAME)` /
+  `MIDIOUT3 (FLAME)`). Software written for a stock Fire can drive the pads, buttons, knobs, screen and lights, while
+  **the Fire's own sequencer keeps playing underneath** on port 1. SHIFT + BROWSER comes back. Ports 1 and 2 are
+  unchanged. FL Studio on port 3 has not been tried yet; **FL Studio mode** (BROWSER > Start as) still makes the whole
+  Fire a stock one.
+- **PERFORM, NOTE and STEP reopen the view you left them on.** PERFORM goes round FADERS -> UNIVERSAL -> the DAW page
+  (when the host defined one), and another mode button leaves it. NOTE remembers NOTE or CHORD, and STEP remembers the
+  steps or the track levels.
+- **DAW mode:** PERFORM flips between the fader view and the button view.
+- **NOTE mode:** SELECT picks the track again (M1-M8), and ALT + SELECT picks its MIDI channel (as in DRUM and CHORD).
+- **CHORD mode:** the octave pads are cyan, brighter the further you went.
+- Two button lights that flickered (some lights were written twice per repaint) are fixed.
+- For anyone running the ORC (the author's Raspberry Pi rig): host mode's old SysEx presses (`22` / `23`) are gone, so
+  the ORC needs its matching update (hello version 10).
+- Patterns and settings carry over as they are.
 
 ## What's new in v0.49a (2026-12-11, since v0.49)
 
@@ -253,6 +272,19 @@ the last crash. Then say what you were doing. Any language is fine.
 | [`FIRE_HARDWARE_MAP.md`](FIRE_HARDWARE_MAP.md) | The Fire's chip, pins, buttons, LEDs, knobs, screen, boot process |
 | [`fw/DEVELOPER.md`](fw/DEVELOPER.md) | Building, flashing, recovery, code layout, storage format, tests |
 | [`fw/VELOCITY_NOTES.md`](fw/VELOCITY_NOTES.md) | The unsolved pad-velocity investigation: what was tried, best next leads |
+
+## Status (2026-12-13)
+
+- **This release: v0.49b** (`ORCBUILD=56f82469`), built from this repo's source. The image is identical to the one
+  running on the author's Fire except for its build id, and every test suite passes on this repo's files.
+- **Checked on the author's Fire:** after the update the computer sees all three ports; host mode on and off, with
+  presses arriving on port 3 as Akai's notes / CCs and none on port 1; the host's pad colours landing in the Fire's
+  LED memory. Patterns read back identical across the v0.49a -> v0.49b update (670 steps).
+- **Soak:** 1 hour with the sequencer playing and the controls pressed by a script (every mode), plus host mode
+  switched on, used and switched off 18 times while the sequencer kept playing underneath (it kept sending its notes on
+  port 1 every time): no crash, no misread, the Fire never dropped off USB, longest main-loop pass 3.9 ms. Every
+  step read back identical after it.
+- **Not tested for this release:** the installer on macOS; FL Studio (or other Fire software) on the new third port.
 
 ## Status (2026-12-11)
 

@@ -5,7 +5,7 @@ import os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = open(os.path.join(HERE, "main.c"), encoding="utf-8").read().replace("\r\n", "\n")
-EXPECTED = 300
+EXPECTED = 304
 p = f = 0
 
 
@@ -219,7 +219,7 @@ check("else if (step_mod()) { scroll_tracks(d * VIEW_ROWS); step_used = true; }"
 check("trk_level_set(vtrack(view_top + pad / 16), ctl_trk_pad_level(pad % 16))" in _ev
       and "trk_level_set(vtrack(view_top + k), trk_level(vtrack(view_top + k)) + v)" in _ev,
       "track volume: a pad tap and the knobs set the level of the track on that row")
-check("{ song_edit = false; trkvol = false; }" in code(body("set_mode")),
+check("{ song_edit = false; trkvol = false; }" in code(body("set_mode")),   # (v0.49b: STEP brings them back, check above)
       "track volume: any other mode button leaves the faders")
 
 # ── 2026-10-19: fader pads: bright up to a dim TIP pad at the level, dark above ──
@@ -413,16 +413,21 @@ _ps = code(body("play_step"))
 check(0 < _ps.find("queued_pat = -1; touched_global(); }") < _ps.find("batch_flush();") < _ps.find("if (bar_msgs && tud_midi_mounted()) {")
       and "ctl_bar_msg(bm, g, PAGE, CURPAT, song_active() ? song_slot : CTL_NO_SLOT)" in _ps,
       "v0.30 0F: sent from play_step after the bar's pattern switch and after the notes, with the pattern now playing")
-check("#define HOST_VERSION 9" in SRC, "v0.34 hello says version 9 (9: the short LED slot + 25; 8: 21-24 ORC mode; 7: 20 remote input, no 03-05; 6: 14-bit DAW levels; 5: the DAW page 1A-1E; 4 = the rolled-back v0.32, skipped; 3: UNIVERSAL 10-15; 2 = v0.30)")
+check("#define HOST_VERSION 10" in SRC, "v0.49b hello says version 10 (10: host mode on port 3, 22 / 23 gone; 9: the short LED slot + 25; 8: 21-24 ORC mode; 7: 20 remote input, no 03-05; 6: 14-bit DAW levels; 5: the DAW page 1A-1E; 4 = the rolled-back v0.32, skipped; 3: UNIVERSAL 10-15; 2 = v0.30)")
 # ── v0.31 UNIVERSAL mode (uni.c holds the rules; these prove main.c uses them) ──
 _C = code(SRC)
 _ev2 = code(body("handle_events"))
-check("int to = uni_perform_next(mode, mode_before_faders, MODE_FADER, MODE_UNI, MODE_DAW, daw.n > 0);" in _ev2
-      and "if (to == MODE_FADER) mode_before_faders = mode;" in _ev2 and "set_mode(to);" in _ev2
-      and "if (mode != MODE_FADER && mode != MODE_UNI && mode != MODE_DAW) mode_before_faders = mode;" in code(SRC),
-      "v0.40 PERFORM tap: FADERS, again UNIVERSAL, again the DAW page if the host defined one, then back to the mode before FADERS")
+_sm = code(body("set_mode"))
+check("int to = uni_perform_next(mode, perf_last, MODE_FADER, MODE_UNI, MODE_DAW, daw.n > 0);" in _ev2
+      and "if (!fader_mode() && mode != MODE_UNI) mode_before_faders = mode;" in _ev2 and "set_mode(to);" in _ev2
+      and "if (mode != MODE_FADER && mode != MODE_UNI && mode != MODE_DAW) mode_before_faders = mode;" in code(SRC)
+      and "if (!dawm && (m == MODE_FADER || m == MODE_UNI || m == MODE_DAW)) perf_last = m;" in _sm
+      and "if (m == MODE_NOTE || m == MODE_CHORD) note_last = m;" in _sm
+      and 0 <= _sm.find("if (mode == MODE_STEP) trkvol_last = trkvol;") < _sm.find("mode = m;")
+      and "} else trkvol = trkvol_last;" in _sm,
+      "v0.49b each mode button reopens the view it was left on (PERFORM: FADERS / UNIVERSAL / the DAW page, then a ring; NOTE: NOTE / CHORD; STEP: steps / track faders); DAW MODE does not count as the DAW page")
 _nt = _ev2[_ev2.find("case IN_NOTE:"):_ev2.find("case IN_DRUM:")]
-check("set_mode(picker_on() ? MODE_NOTE : uni_note_next(mode, MODE_NOTE, MODE_CHORD));" in _nt and _ev2.count("uni_note_next") == 1
+check("set_mode(picker_on() ? MODE_NOTE : uni_note_next(mode, note_last, MODE_NOTE, MODE_CHORD));" in _nt and _ev2.count("uni_note_next") == 1
       and "note_down_ms" not in code(SRC) and "KEYSET_MS" not in code(SRC)
       and "if (mode == m_fader) return m_uni;" in code(body("uni_perform_next", open(os.path.join(HERE, "uni.c")).read())),
       "v0.44 NOTE acts on the press again: the keyboard / CHORD (and back); no hold (the key page is gone); UNIVERSAL is PERFORM's second")
@@ -566,9 +571,21 @@ check("tud_midi_packet_write(pkt);" in _ds and "stream_write" not in _ds and "DA
       and "(end ? 4 + k : 4)" in _ds,
       "v0.36 daw_send packs its own cable-1 packets (never stream_write: TinyUSB has one stream state per interface); SysEx CIN 4 / 5-7")
 USBD = code(open(os.path.join(HERE, "usb_descriptors.c"), encoding="utf-8").read().replace("\r\n", "\n"))
-check("#define MIDI_CABLES 2" in USBD and "TUD_MIDI_DESC_JACK_DESC(1, STR_JACK_SEQ)," in USBD and "TUD_MIDI_DESC_JACK_DESC(2, STR_JACK_DAW)," in USBD
-      and "TUD_MIDI_JACKID_IN_EMB(1), TUD_MIDI_JACKID_IN_EMB(2)," in USBD and "TUD_MIDI_JACKID_OUT_EMB(1), TUD_MIDI_JACKID_OUT_EMB(2)," in USBD,
-      "v0.36 the USB descriptor has two MIDI cables (seq + DAW), both endpoints list both jacks")
+check("#define MIDI_CABLES 3" in USBD and "TUD_MIDI_DESC_JACK_DESC(1, STR_JACK_SEQ)," in USBD and "TUD_MIDI_DESC_JACK_DESC(2, STR_JACK_DAW)," in USBD
+      and "TUD_MIDI_DESC_JACK_DESC(3, 7)," in USBD and '"FL STUDIO FIRE",' in USBD
+      and "TUD_MIDI_JACKID_IN_EMB(1), TUD_MIDI_JACKID_IN_EMB(2), TUD_MIDI_JACKID_IN_EMB(3)," in USBD
+      and "TUD_MIDI_JACKID_OUT_EMB(1), TUD_MIDI_JACKID_OUT_EMB(2), TUD_MIDI_JACKID_OUT_EMB(3)," in USBD
+      and ".bcdDevice          = 0x0002," in USBD,
+      "v0.36 + v0.49b the USB descriptor has three MIDI cables (seq, DAW, host = jack 'FL STUDIO FIRE'), both endpoints list all three; bcdDevice 2")
+_mt3 = code(body("midi_task"))
+_mt3 = _mt3[_mt3.find("if (pkt[0] >> 4 == 2) {"):_mt3.find("if (pkt[0] >> 4) { daw_in_packet(pkt); continue; }")]
+check(_mt3.startswith("if (pkt[0] >> 4 == 2) {") and "daw_in_packet" not in _mt3
+      and "if (!hostm) continue;" in _mt3 and "if (cin == 0xB) hm_cc(pkt[2], pkt[3]);" in _mt3
+      and "else if (cin >= 0x4 && cin <= 0x7) for (uint8_t i = 0; i < n; i++) if (hm_byte(pkt[1 + i]) & HM_OLED_DONE) hostm_flush = true;" in _mt3,
+      "v0.49b port 3 (cable 2) = host mode: its CCs are button lights, its SysEx Akai's colours / screen; ignored while host mode is off; never the DAW side or the sequencer")
+_h3 = code(body("host3_send"))
+check("tud_midi_packet_write(pkt);" in _h3 and "2u << 4 | a >> 4" in _h3 and "stream_write" not in _h3,
+      "v0.49b host mode sends one cable-2 packet per message (never the cable-0 stream)")
 _ff = code(body("fader_follow"))
 check("ctl_fader_follow(G.fad_val, G.fad_ch, G.fad_cc, G.fad_n, st, num, val)" in _ff
       and "if (m && mode == MODE_FADER && (m >> fad_top & ((1u << VIEW_ROWS) - 1u))) dirty = true;" in _ff,
@@ -694,23 +711,25 @@ check(0 < _hi.find("for (int f = 0; f < LED_FRAMES; f++) led_lit[f] = ledpat_lit
 check("ledpat_fine(level);" in code(body("led_set", HWH)),
       "v0.33 every old 0-7 level is stored as its fine level (led_set)")
 _mn = code(body("main"))
-check("if (hostm) hostm_events(); else if (dawm) dawm_events(); else if (paintm) paintm_events(); else handle_events(now);" in _mn,
-      "v0.33 in ORC mode the presses go to hostm_events, never to the sequencer's controls")
+check("if (flm || hostm) akai_events(); else if (dawm) dawm_events(); else if (paintm) paintm_events(); else handle_events(now);" in _mn,
+      "v0.33 / v0.49b in host mode (and FL Studio mode) the presses go to akai_events, never to the sequencer's controls")
 check("if (dirty && !hostm && !flm) paint();" in _mn and "if (hostm || flm) { if (hostm_flush && oled_flush()) hostm_flush = false; }" in _mn
       and 0 < _mn.find("if (hostm || flm) { if (hostm_flush") < _mn.find("render();"),
       "v0.33 in ORC mode the Fire neither paints the pads nor renders its screen: the ORC's bitmap is flushed as it arrived")
 _mb = code(body("midi_in_byte"))
-check(0 < _mb.find("if (b == 0xFC) { stop(false); return; }") < _mb.find("if ((hostm || flm) && (hm_byte(b) & HM_OLED_DONE)) hostm_flush = true;") < _mb.find("if (b == 0xF0) { sx_on = true; sx_len = 0; }"),
-      "v0.33 Akai-format colours / bitmaps reach hm_byte only in ORC mode (v0.39f: and FL Studio mode), after the clock bytes (the sequencer still follows the clock)")
-_he2 = code(body("hostm_events"))
-check(0 < _he2.find('if (hm_exit(e, fire_held(IN_SHIFT))) { hostm_leave("ORC off"); return; }') < _he2.find("if (hm_input(e, m)) hostm_send(0x22, m[0], m[1]);")
-      and "hostm_send(0x23, 4, hm_rel(d));" in _he2 and "hostm_send(0x23, (uint8_t)k, hm_rel(d));" in _he2,
-      "v0.33 SHIFT + BROWSER leaves before anything is sent; pads / buttons go as 22, SELECT as 23 4, knobs as 23 0-3")
-check('if (hm_quiet(ms_ticks, hostm_seen)) { hostm_leave("ORC gone"); return; }' in _he2,
-      "v0.33 a host that stops saying 'still here' cannot strand the Fire in ORC mode")
+check(0 < _mb.find("if (b == 0xFC) { stop(false); return; }") < _mb.find("if (flm && (hm_byte(b) & HM_OLED_DONE)) hostm_flush = true;") < _mb.find("if (b == 0xF0) { sx_on = true; sx_len = 0; }"),
+      "v0.39f Akai-format colours / bitmaps on port 1 reach hm_byte only in FL Studio mode (v0.49b: host mode's come on port 3), after the clock bytes (the sequencer still follows the clock)")
+_he2 = code(body("akai_events"))
+check("void (*out)(uint8_t, uint8_t, uint8_t) = flm ? flm_send3 : host3_send;" in _he2
+      and 0 < _he2.find("if (!flm) {") < _he2.find('if (hm_exit(e, fire_held(IN_SHIFT))) { hostm_leave("host off"); return; }') < _he2.find("if (hm_fl_input(e, m)) out(m[0], m[1], m[2]);")
+      and "out(0xB0, HM_FL_SELECT_CC, hm_rel(d));" in _he2 and "out(0xB0, (uint8_t)(HM_FL_KNOB_CC + k), hm_rel(d));" in _he2,
+      "v0.49b host mode: SHIFT + BROWSER leaves before anything is sent (not in FL Studio mode); pads / buttons as Akai's notes, SELECT / knobs as CC 76 / 10-13, to FL (port 1) or the host port (3)")
+check('if (!flm && hostm_kept && hm_quiet(ms_ticks, hostm_seen)) { hostm_leave("host gone"); return; }' in _he2
+      and "hostm_kept = false;" in code(body("hostm_enter")),
+      "v0.33 / v0.49b a host that keeps host mode alive (21) and goes quiet cannot strand the Fire; one entered from the menu (FL, Bitwig ...) is not timed out")
 _hm = case_text("HC_HOSTM")
-check("if (h.arg == 1 && !hostm) { hostm_enter(); break; }" in _hm and 'if (h.arg == 0 && hostm) { hostm_leave("ORC off"); break; }' in _hm
-      and "if (hostm) hostm_seen = ms_ticks;" in _hm and "hostm_say();" in _hm,
+check("if (h.arg == 1 && !hostm) { hostm_enter(); hostm_kept = hostm; break; }" in _hm and 'if (h.arg == 0 && hostm) { hostm_leave("host off"); break; }' in _hm
+      and "if (hostm) { hostm_seen = ms_ticks; hostm_kept = true; }" in _hm and "hostm_say();" in _hm,
       "v0.33 host 21: on / off / still here, each answered with the state")
 _en = code(body("hostm_enter"))
 _lv = code(body("hostm_leave"))
@@ -722,9 +741,9 @@ check("hostm = false;" in _lv and "leds_clear();" in _lv and "dirty = true;" in 
       and "led_set" not in code(body("play_step")) and "draw_" not in code(body("play_step")),
       "v0.33 leaving repaints the sequencer and tells the host; play_step touches no light and no screen (so it can run under ORC mode)")
 check("for (int i = 0; i < IN_COUNT; i++) if (fire_held(i)) hostm_eat[i >> 3] |= (uint8_t)(1u << (i & 7));" in _en
-      and 0 < _he2.find("hostm_eat[ei >> 3] &= (uint8_t)~(1u << (ei & 7));") < _he2.find("if (!(e & 0x80)) continue;") < _he2.find("if (hm_input(e, m))"),
+      and 0 < _he2.find("hostm_eat[ei >> 3] &= (uint8_t)~(1u << (ei & 7));") < _he2.find("if (!(e & 0x80)) continue;") < _he2.find("if (hm_fl_input(e, m))"),
       "v0.33 an input already down when ORC mode begins (SELECT on the menu row) never sends the ORC a release it saw no press for")
-check('{"ORC mode",    0, MK_ACT,    0, 0, 0, menu_host_now}' in SRC and "hostm_enter();" in code(body("menu_host_now"))
+check('{"Host mode",   0, MK_ACT,    0, 0, 0, menu_host_now}' in SRC and "hostm_enter();" in code(body("menu_host_now"))
 ,
       "v0.33 BROWSER > ORC mode is the host-mode toggle; PI VU cannot take the pads while it is on")
 # ---- v0.33b stability (the 2026-11-11 crashes = TIM4's entry instruction fetched with one bit wrong) ----
@@ -776,7 +795,7 @@ _fw = case_text("HC_FINEW")
 check("if (h.arg) hm_set_weight(h.arg);" in _fw and "(uint8_t)hm_weight(), (uint8_t)(t4_gap_us & 0x7F), (uint8_t)(t4_len_us > 127 ? 127 : t4_len_us), 0xF7" in _fw
       and "hm_init(fb, led_level, led_fine, LED_FRAMES);" in code(body("main"))
       and "t4_len_us = (uint8_t)(l > 255 ? 255 : l);" in _t4
-      and "if (t4_gap_us) { int w = (int)((t4_gap_us * 256u + 250u) / 500u); if (w != hm_weight()) hm_set_weight(w); }" in code(body("hostm_events")),
+      and "if (t4_gap_us) { int w = (int)((t4_gap_us * 256u + 250u) / 500u); if (w != hm_weight()) hm_set_weight(w); }" in code(body("akai_events")),
       "v0.34 host 25: the short slot's share can be set, and the answer carries the slot's MEASURED length and the interrupt's; ORC mode keeps the share on that measurement")
 # ---- v0.34b: the short slot only while ORC mode needs it (v0.34 measured 208 us of every 500 in TIM4 with both always on) ----
 _t4 = code(body("tim4_body", HW))
@@ -963,19 +982,19 @@ check(0 < _mainf.find("load_state();") < _mainf.find("bool other = fire_held(IN_
       and _mainf.count("tusb_init(") == 1 and "while (ms_ticks - t0 < 60) IWDG->KR = 0xAAAA;" in _mainf,
       "v0.39f the identity is decided from the saved Start as (BROWSER held at plug-in = the other one) BEFORE USB starts")
 check("if (flm) flm_begin();" in _mainf and _mainf.find("tusb_init(0, &dev_init);") < _mainf.find("if (flm) flm_begin();")
-      and "if (flm) flm_events(); else if (hostm) hostm_events();" in _mainf
+      and "if (flm || hostm) akai_events();" in _mainf
       and "if (dirty && !hostm && !flm) paint();" in _mainf and "if (hostm || flm) { if (hostm_flush && oled_flush()) hostm_flush = false; }" in _mainf,
-      "v0.39f FL Studio mode owns the presses (flm_events), the lights and the screen (FL's bitmap, never the sequencer's)")
+      "v0.39f FL Studio mode owns the presses (akai_events), the lights and the screen (FL's bitmap, never the sequencer's)")
 _mtk = code(body("midi_task"))
 _fb = _mtk[_mtk.find("if (flm) {"):]
 check(0 < _mtk.find("if (flm) {") < _mtk.find("fader_follow(") < _mtk.find("record_in(")
       and "if (cin == 0xB) hm_cc(pkt[2], pkt[3]);" in _fb and "else if (cin >= 0x4 && cin <= 0x7)" in _fb
       and _fb.find("continue;") < _fb.find("fader_follow("),
       "v0.39f in FL Studio mode only light CCs + SysEx get in: no clock, transport, notes (MIDI-in REC) or fader CCs reach the sequencer")
-_fe = code(body("flm_events"))
-check("if (hm_fl_input(e, m)) flm_send3(m[0], m[1], m[2]);" in _fe and "flm_send3(0xB0, HM_FL_SELECT_CC, hm_rel(d));" in _fe
-      and "flm_send3(0xB0, (uint8_t)(HM_FL_KNOB_CC + k), hm_rel(d));" in _fe and "hm_exit" not in _fe and "hm_quiet" not in _fe,
-      "v0.39f presses go out as Akai's notes, knobs / SELECT as CC 10-13 / 76; no way out mid-session, no keep-alive")
+_fe = code(body("akai_events"))
+check("if (hm_fl_input(e, m)) out(m[0], m[1], m[2]);" in _fe and "flm ? flm_send3 : host3_send" in _fe
+      and _fe.find("if (!flm) {") < _fe.find("hm_exit") and "if (!flm && hostm_kept && hm_quiet(" in _fe,
+      "v0.39f FL Studio mode: presses go out as Akai's notes, knobs / SELECT as CC 10-13 / 76 on its one port; no way out mid-session, no keep-alive (both host-mode only)")
 _hc = code(body("host_cmd"))
 _ok = code(body("flm_host_ok"))
 check(_hc.find("if (flm && !flm_host_ok((uint8_t)h.cmd)) return;") < _hc.find("switch (h.cmd)") and "if (flm && !flm_host_ok" in _hc
@@ -1064,7 +1083,7 @@ check("if (row >= 0 && (mode == MODE_NOTE || mode == MODE_DRUM || mode == MODE_C
 
 _kp = code(body("paint_keyset"))
 _pc = code(body("paint_chord"))
-check("int k = (c == 7 && off > 0) || (c == 0 && off < 0) ? 3 + 2 * (off < 0 ? -off : off) : 1;" in _pc and "R = Gn = k > 7 ? 7 : k;" in _pc
+check("int k = (c == 7 && off > 0) || (c == 0 && off < 0) ? 3 + 2 * (off < 0 ? -off : off) : 2;" in _pc and "Gn = B = k > 7 ? 7 : k;" in _pc
       and "Gn = IG[G.ch_inv % 4][0]; R = B = IG[G.ch_inv % 4][1];" in _pc
       and "else if (G.cslot[c][0]) { int k = live[pad].on ? 7 : 4; Gn = k; B = (k * 5 + 6) / 7; }" in _pc and "else { R = 1; B = 2; }" in _pc
       and "if (q == KQ_MAJ) { R = k; Gn = (k + 1) / 2; } else if (q == KQ_MIN) { B = k; Gn = k / 3; } else { R = k; Gn = k / 3; B = k / 3; }" in _pc
@@ -1140,11 +1159,11 @@ check("if (fire_held(IN_ALT)) { cpick = c >= 8 ? r + 1 : 0; pick_on = true; dirt
       and "if (fire_held(IN_ALT) || pick_on) { mchan_step(cpick ? crow_track(cpick - 1) : kb_track(), d); edited_global(); }" in _ce
       and "if (mode == MODE_CHORD && (fire_held(IN_ALT) || pick_on)) {" in _ce and "if (cpick) kbd_oct_step(cpick - 1, s1); else ch_oct_step(s1);" in _ce
       and _ce.find("} else if (mode == MODE_CHORD) {") < _ce.find("} else if (mode == MODE_NOTE && fire_held(IN_ALT)) {") < _ce.rfind("} else if (mode == MODE_NOTE) {")
-      and re.search(r"else if \(mode == MODE_NOTE\) \{\s*int t = kb_track\(\), c = tchan\(t\) \+ d;", _ce) is not None
-      and re.search(r"else if \(mode == MODE_NOTE && fire_held\(IN_ALT\)\) \{\s*int k = G\.kb_track % MTRACKS \+ d;", _ce) is not None
+      and re.search(r"else if \(mode == MODE_NOTE\) \{[^\n]*\n\s*int k = G\.kb_track % MTRACKS \+ d;\s*G\.kb_track = \(uint8_t\)", _ce) is not None
+      and re.search(r"else if \(mode == MODE_NOTE && fire_held\(IN_ALT\)\) \{[^\n]*\n\s*int t = kb_track\(\), c = tchan\(t\) \+ d;\s*G\.m_chan\[t - DTRACKS\] = \(uint8_t\)\(c < 1 \? 1 : c > 16 \? 16 : c\);", _ce) is not None
       and "int c = grid_chan(grid_sel) + d; *grid_chan_p(grid_sel) = (uint8_t)(c < 1 ? 1 : c > 16 ? 16 : c); edited_global();" in _ce
       and _ce.find("} else if (mode == MODE_DRUM && (fire_held(IN_ALT) || pick_on)) {") < _ce.find("scroll_tracks(d);"),
-      "v0.48 CHORD: ALT + tap picks a keyboard (right half) or the chords (left; nothing plays) and it stays picked (pads dimmed) until SELECT is pushed or the mode changes: SELECT = its channel, GRID = its octave; NOTE keeps SELECT = channel, ALT + SELECT = track; DRUM: ALT + SELECT = the picked group's channel")
+      "v0.48 CHORD: ALT + tap picks a keyboard (right half) or the chords (left; nothing plays) and it stays picked (pads dimmed) until SELECT is pushed or the mode changes: SELECT = its channel, GRID = its octave; NOTE (v0.49b, back as before v0.45): SELECT = track, ALT + SELECT = channel; DRUM: ALT + SELECT = the picked group's channel")
 check("if (p > len || (p == len && len > 7)) return 0;" in code(body("chord_pad_notes")) and "key_triad(base, sc, p, out);" in code(body("chord_pad_notes"))
       and "if (!chord_pad_notes(c, nt)) { led_set(led_pad(r, c, 0), 0);" in code(body("paint_chord")),
       "v0.45 the triad row follows the scale: pads 1..len its chords, the next = I an octave up, the rest dark (a 5-note scale's pad 6 was = pad 8)")
@@ -1236,6 +1255,16 @@ check("if (p == CURPAT) R = Gn = B = 7;" in code(body("paint_mute")) and "else p
 check("} else if (mode == MODE_MUTE && fire_held(IN_ALT)) {" in _ev4 and "cg_cur = (cg_cur - 1 + (d > 0 ? 1 : 7)) % 8 + 1;" in _ev4
       and _ev4.find("} else if (mode == MODE_MUTE && fire_held(IN_ALT)) {") < _ev4.find("} else if (mode == MODE_NOTE && fire_held(IN_ALT)) {"),
       "v0.41 ALT + SELECT in MUTE = which choke group (1-8, wraps); the painted pads show it while ALT is held")
+_pt = code(body("paint"))
+_pe = _pt.find("if (dawm) {")
+check("LED_GRID" not in code(body("paint_drums"))
+      and 0 <= _pe < _pt.find("} else {", _pe) < _pt.find("led_set(LED_NOTE_Y, mode == MODE_NOTE")
+      and _pt.find("} else {", _pe) < _pt.find("led_set(LED_PLAY_G, run ? 7 : 0);")
+      and _pt.find("} else {", _pe) < _pt.find("} else if (mode == MODE_DRUM) {", _pe)
+      and _pt.count("led_set(LED_NOTE_Y") == 2 and _pt.count("led_set(LED_PLAY_G") == 2,
+      "v0.49b each button light is written ONCE per paint (TIM4 shows the in-between value: GRID < > flickered on DRUM pad hits, NOTE / DRUM while scrolling DAW faders); DAW mode's lights in the if (dawm) branch, the rest in its else, DRUM's GRID page lights there too")
+check("case IN_PERFORM: if (down) { dawm_view ^= 1; dirty = true; } break;" in code(SRC),
+      "v0.49b DAW mode: PERFORM flips the fader / button views (the owner: one button for both)")
 print(f"wiring_test: {p} passed, {f} failed (expected {EXPECTED})")
 sys.exit(1 if f or p + f != EXPECTED else 0)
 

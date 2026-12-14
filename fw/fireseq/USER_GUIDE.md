@@ -2,21 +2,22 @@
 
 Custom firmware that turns the Akai Fire into a **standalone step sequencer**. It keeps its own time,
 lights itself and sends MIDI notes over USB to whatever it's plugged into (a computer, a USB host, the
-ORC). Since v0.36 it is called **FLAME** and has **two USB MIDI ports**:
+ORC). Since v0.36 it is called **FLAME**; it has **three USB MIDI ports** (two up to v0.49a):
 
 | Port | Linux / macOS name | Windows 10 name | What it is |
 |---|---|---|---|
 | 1 | `FLAME seq` | `FLAME` | the sequencer: its notes, CCs and clock, MIDI clock in, the host protocol (below). Up to v0.35b this was the only port, named `ORC FW seq`. |
 | 2 | `FLAME DAW` | `MIDIIN2 (FLAME)` / `MIDIOUT2 (FLAME)` | **DAW mode** only: Mackie Control / HUI for a DAW (below). Nothing else uses it. |
+| 3 | `FLAME FL STUDIO FIRE` (the port is named `FL STUDIO FIRE`, as on Akai's firmware; Linux puts the device name first) | `MIDIIN3 (FLAME)` / `MIDIOUT3 (FLAME)` | **Host mode** only (v0.49b): the Fire as a stock Akai Fire for software that drives one (below). Ignored while host mode is off. |
 
 (The Windows names come from Windows itself, which names a device's extra ports this way. Newer Windows MIDI may show
 the Linux names.)
 
-**What needs what.** Everything in this guide works with just the Fire and whatever it plays, except three things that
-only do something with the ORC, the owner's Raspberry Pi rig: **ORC mode**, **the DAW page** (PERFORM three times) and the
+**What needs what.** Everything in this guide works with just the Fire and whatever it plays, except two things that
+only do something with the ORC, the owner's Raspberry Pi rig: **the DAW page** (PERFORM three times) and the
 host commands the Pi sends. Without the ORC they stay out of the way.
 
-Version described: **v0.49a** (2026-12-11, GitHub issue 6: a mute button or a lit step HELD 0.4 s or longer is a look, so letting it go no longer mutes the track or erases the step). Before that **v0.49** (2026-12-07: **REC records what you play**: a note sounds as long as you held it,
+Version described: **v0.49b** (2026-12-12: **host mode** (was ORC mode) on a **third USB port** that speaks Akai's own protocol, the sequencer playing underneath; **PERFORM, NOTE and STEP reopen the view you left** (PERFORM now goes round FADERS -> UNIVERSAL -> the DAW page and is left with another mode button); in DAW mode **PERFORM flips** the fader / button views; NOTE mode's **SELECT = the melodic track** again, **ALT + SELECT = its channel**; CHORD's octave pads are cyan; the GRID < > lights no longer flicker when you hit DRUM pads, nor NOTE / DRUM while you scroll DAW faders). Before that **v0.49a** (2026-12-11, GitHub issue 6: a mute button or a lit step HELD 0.4 s or longer is a look, so letting it go no longer mutes the track or erases the step). Before that **v0.49** (2026-12-07: **REC records what you play**: a note sounds as long as you held it,
 and with **BROWSER > Quantize off** (the first row) it also starts where you played it (drums too); see "Recording
 what you play". UNIVERSAL (GitHub issue 5): **relative knobs**, **SELECT** and the **mute buttons** can be set up,
 and a page change shows the page big) on **v0.48** (2026-12-03: CHORD = **4 one-row keyboards** again; **ALT + tap** a keyboard or a chord pad picks it and it **stays picked** after ALT is let go (pads dimmed): **SELECT = its channel**, **GRID = its octave**, **push SELECT = done**; CHORD's mute buttons do nothing; **SHIFT + DRUM = tap tempo** (DRUM again does nothing for now); DRUM's ALT + tap a group works the same way (SELECT or knob 1 = its channel, knob 2 = pad 1's note, push SELECT = done); the launcher's chain reminder says PAT/SONG) on **v0.47** (2026-12-02: **hold STEP + SELECT**: turn = 4 tracks a click, push = jump T1 <-> M1; **STEP's knob banks = track bookmarks** (T1 / T5 / M1 / M5 to start); the STEP faders now flip when STEP is let go) on **v0.46** (2026-12-01: **8 songs** (the song editor's bottom pads 9-16); CHORD's mute buttons pick what SELECT / GRID change: 1 everything, 2 the chords, 3 keyboard 1, 4 keyboard 2; the two keyboards default to their own tracks (the chords, keyboard 1 and keyboard 2 = three places); the CHORD screen's channel no longer runs off the edge; the row buttons are called **mute buttons**, the Fire's own name) on **v0.45** (2026-12-01: **PATTERN/SONG = the launcher page + songs** (song mode back; tap tempo / info / mapping off it); **DRUM again / SHIFT + DRUM = tap tempo**; **8 drum groups** (GRID pages); **accent mode** = SHIFT + STEP; NOTE / CHORD: **SELECT = the channel**; CHORD: **2 two-row keyboards**; the triad row follows the scale) on **v0.44** (2026-12-01: **CHORD mode rebuilt**: a piano for the key (SHIFT = scales), octave and inversion pads, 8 slots, the triads; 4 scale keyboards on the right. The hold-NOTE key page and NOTE's layout choices are gone: NOTE = the bass layout from the key's root) on **v0.43** (2026-12-01: **4-note chords**: a melodic step, a recorded chord and a chord slot hold up to 4 notes; the step chord knob's sevenths keep their 5th) + MUTE mode's mute buttons without SHIFT (1 = clear, 2 = mute all, each again = back) and the playing pattern white; on **v0.42** (2026-12-01: **PATTERN/SONG = tap tempo** (its light = the beat), hold it on a pad / knob = what it sends + edit a knob's mapping, SHIFT + it = latched; **pad velocity** (BROWSER > Playing, or a knob); **song mode removed** (MUTE mode's chains instead)) on **v0.41** (2026-12-01: **MUTE mode redesigned**: tracks left with solo / hold / choke groups, a pattern launcher right with chains; undo / redo messages go by themselves) on **v0.40f** (2026-12-01: **hold a mute button + ALT = clear that track** in this pattern, ALT blinks while you hold it; see "Tracks") on **v0.40e** (2026-12-01: NOTE's pads start on the key's root in chromatic too, scale mode's default = rows an octave apart (Sequential), SHIFT + GRID = the root a semitone; "slot N cleared" goes by itself; 6.5 KB of flash freed for the next chord work, nothing else changes) on **v0.40d** (2026-11-30: the key page's layout = the Launchpad X's Note settings, chromatic / scale + an overlap each; a clearer MUTE screen) on **v0.40** (2026-11-30: new second views: **NOTE twice = CHORD mode**, **DRUM twice = MUTE mode**, **PERFORM twice = UNIVERSAL** (three times = the DAW page); **hold NOTE = the key and scale** (Launchpad X style), **SOLO** (SHIFT + a mute button), each step's own **velocity** (hold a step + SELECT); the MPC remote is gone, see "MUTE mode") on **v0.39g** (the FL Studio / FLAME start-up choice fixed) on **v0.39f** (2026-11-30: **FL Studio mode**, the Fire as FL Studio's own Fire, see below) on **v0.39s** (2026-11-30: about 14 KB of the Fire's RAM freed, nothing you play changes; the step memory grew from 20 to 24 KB) on **v0.39m** (2026-11-30: REC records notes from outside, see "MIDI" below) on **v0.39** (2026-11: **FLAME** with two USB ports (v0.36), **DAW mode** = Mackie Control / HUI on its
@@ -292,8 +293,8 @@ Letting go of a pad always ends the exact note it started, even after a mode or 
 | Do | Gets |
 |---|---|
 | GRID left / right | octave down / up |
-| SELECT turn | the **MIDI channel** its track goes out on (v0.45; it was ALT + SELECT) |
-| ALT + SELECT turn | which melodic track it plays (M1-M8) (v0.45; it was the plain turn) |
+| SELECT turn | which melodic track it plays (M1-M8) (v0.49b: back as before v0.45) |
+| ALT + SELECT turn | the **MIDI channel** its track goes out on (v0.49b, as in DRUM and CHORD) |
 | REC (while playing) | record what you play into that track at the nearest step, notes included |
 | Two pads on the same note | the note keeps sounding until the last of them is let go |
 | NOTE again (v0.40) | **CHORD mode** (below), and back (NOTE's light blinks while it is up) |
@@ -315,12 +316,12 @@ two set layouts, this one and CHORD mode.)
 |---|---|
 | Rows 1-2: a **piano** (black keys over white ones, one octave plus the high C) | tap a key = the key's **root**, at once (the root bright white, the key's notes dim). The **high C** = root C with the chord pads an octave up (a move up resolves upward) |
 | SHIFT + those 16 pads | the **16 scales** (bottom row 1-8, top row 9-16: Minor, Major, Dorian, Phrygian, Mixolydian, Melodic Minor, Harmonic Minor, Bebop Dorian, Blues, Minor Pentatonic, Hungarian Minor, Ukrainian Dorian, Marva, Todi, Whole Tone, Hirajoshi); the current one white |
-| Top row, the gap pad on the left / right | the chord pads an **octave down / up** (yellow, brighter the further you went; -3 to +3) |
+| Top row, the gap pad on the left / right | the chord pads an **octave down / up** (cyan since v0.49b, brighter the further you went; -3 to +3) |
 | Top row, the middle gap pad | the next **inversion** (root, 1st, 2nd, 3rd, then back; light green getting darker): the lowest note goes up an octave each step |
 | Row 3: **8 chord slots** | tap = play it. **Hold one and play up to 4 keys** on the keyboards: let go = saved (the lowest note is its root). **SHIFT + tap** = cleared. Dark purple = empty, teal = saved |
 | Row 4: **the key's triads** | one pad per scale degree (the scale's notes 1-3-5 from it), then chord I an octave up; a scale of fewer than 7 notes leaves the last pads dark (v0.45: a 5-note scale's pad 6 played the same chord as pad 8). Amber = major, blue = minor, dusty rose = diminished / other |
 
-The triads and slots play on **NOTE's track** (NOTE mode's ALT + SELECT picks which one) and follow the octave and
+The triads and slots play on **NOTE's track** (NOTE mode's SELECT picks which one) and follow the octave and
 inversion pads.
 
 **Right half: 4 keyboards** (v0.48, as in v0.44; v0.45-v0.47 had 2 of two rows), one per row, each the first 8
@@ -333,7 +334,7 @@ track). Each is in its track's colour, the root pads brighter.
 **Changing a channel or an octave (v0.48, like DRUM mode):** hold **ALT** and **tap a key** of a keyboard (that
 keyboard) or **any left-half pad** (the chord pads); nothing plays. It **stays picked when you let go of ALT** (the
 other keyboards' root pads go dim, the screen says "SEL/GRID, push=ok"): **SELECT = its MIDI channel**, **GRID = its
-octave** (for the chord pads, the same as the yellow octave pads). **Push SELECT** when done ("done"): back to normal
+octave** (for the chord pads, the same as the cyan octave pads). **Push SELECT** when done ("done"): back to normal
 play, where SELECT and GRID do nothing in CHORD. Changing mode ends a pick too. The pads still play while a pick is
 open. The screen always shows the last pick: its track, channel and octave.
 
@@ -438,8 +439,8 @@ repo (`orc/fire/mpc1000_universal_page.json`, 55 pads on channel 14), to load fr
 
 ## Faders (v0.13)
 
-**Tap PERFORM** to open the faders (its yellow light is on); tap it again, or press STEP / NOTE / DRUM,
-to go back. (**Holding** PERFORM is still FILL; its red light shows that.)
+**Tap PERFORM** to open the faders (its yellow light is on); press STEP / NOTE / DRUM to go back (v0.49b: tapping it
+again goes on to UNIVERSAL, see below). (**Holding** PERFORM is still FILL; its red light shows that.)
 
 Up to **32 faders**, 4 rows at a time. Each row is one fader in its own colour, lit up to its level (the pads are bright up to the level and the pad AT the level is dim; everything above it is dark; at level 0 the first pad is the dim one; changed 2026-10-19).
 Each fader sends one CC on one channel.
@@ -469,8 +470,10 @@ no Pi. A second set of faders that the **host** (the Pi, e.g. bridging REAPER as
 You don't set anything up: the rows appear when the host sends them, and they are **never saved** on the Fire (RAM only:
 after a power-on there is no DAW page until the host sends it again).
 
-**Getting there (v0.40):** tap PERFORM: FADERS, again: UNIVERSAL, **a third time: the DAW page** (only while the host has
-defined one; without it the third tap goes back), again: back to where you were. Pressing a mode button again gives a
+**Getting there (v0.49b):** tap PERFORM from another mode: **the one of FADERS / UNIVERSAL / the DAW page you were on
+last** (FADERS the first time). Then each tap goes round FADERS -> UNIVERSAL -> **the DAW page** (only while the host has
+defined one) -> FADERS; STEP / NOTE / DRUM leave. (v0.40-v0.49a: always FADERS first, and the end of the round went
+back.) NOTE and STEP remember their view the same way (NOTE or CHORD; the steps or the track levels). Pressing a mode button again gives a
 second view (STEP: track levels, NOTE: CHORD, PERFORM: UNIVERSAL, then the DAW page; DRUM again does nothing for now (v0.48;
 v0.45-v0.47 it was a tap-tempo tap, now SHIFT + DRUM), the launcher page moved to PATTERN/SONG), and its light blinks while it is up. STEP / NOTE / DRUM leave it too. If the
 host removes the page while it is on screen, the Fire goes back to where you were before FADERS.
@@ -530,13 +533,13 @@ output. Most DAWs open their MIDI ports only when they start, so plug the Fire i
 - **BROWSER > DAW protocol**: **auto** (the default: it waits and follows whichever protocol the DAW speaks first),
   **MCU** or **HUI**. Saved.
 - **BROWSER > MCU/HUI/DAW** starts DAW mode (it says `no computer` when the Fire is not plugged into one). **SHIFT +
-  BROWSER** leaves, as in ORC mode; the screen says `DAW off`.
+  BROWSER** leaves, as in host mode; the screen says `DAW off`.
 - The screen's top line says `DAW auto` / `DAW MCU` / `DAW HUI`, with `waiting` until the DAW has said anything. Below:
   the 8 track names (the DAW's, else 1-8), the DAW's time display, and which knobs are which.
 - What the DAW has sent is kept while you are out of DAW mode (the port is listened to from power-on), so going back
   in shows the DAW's current names and levels.
 
-Two views; **PERFORM** = the fader view (it opens there), **STEP** = the button view (the lit button shows which):
+Two views; it opens on the fader view. **PERFORM flips between them** (v0.49b), **STEP** = straight to the button view (the lit button shows which):
 
 | Fader view (PERFORM) | Does |
 |---|---|
@@ -564,35 +567,39 @@ behaves.
 host), Logic, Ableton, Cubase, Bitwig, FL Studio. The protocol bytes come from public documentation and other people's
 work, not from a real HUI host: if your DAW does something odd, please report it (see the README). Meters are not shown.
 
-## ORC mode (v0.33): the ORC takes the whole Fire
+## Host mode (v0.49b; "ORC mode" v0.33-v0.49a): software drives the whole Fire, the sequencer keeps playing
 
-**Needs the ORC** (the owner's Raspberry Pi rig); with nothing answering it gives up after 5 seconds.
+**BROWSER > Host mode** hands the Fire to software on the computer, through the Fire's **third port** (`FL STUDIO
+FIRE`, see the ports table), which speaks **exactly Akai's own protocol**: the pads and buttons go out as Akai's
+notes, the knobs as its CCs 16-19, SELECT as CC 118; the pad colours, the screen and the button lights come in as
+Akai's firmware takes them. So software written for a stock Fire can drive it. **The Fire's own sequencer keeps
+playing underneath** on port 1, on its own clock or the external one; you just cannot see or edit it until you
+come back.
 
-
-**BROWSER > ORC mode** hands the Fire to the ORC: the pads, every button, the four knobs, SELECT and the
-screen are the ORC's (its own sequencer view, chord rows, keyboards, FX, faders: whatever the ORC's Fire
-handler shows). **The Fire's own sequencer keeps playing underneath**, on its own clock or the external one;
-you just cannot see or edit it until you come back.
-
-- **Back to the sequencer: SHIFT + BROWSER.** It is the one combination the ORC never sees.
-- The Fire also comes back **by itself** if the ORC stops answering for 5 seconds (unplugged, the ORC
-  restarting): the status line says `ORC gone`. With no ORC listening, ORC mode shows `waiting for the ORC`
-  and gives up after those 5 seconds.
+- **Back to the sequencer: SHIFT + BROWSER.** It is the one combination the host never sees.
+- **The ORC** (the owner's Raspberry Pi rig) uses it for its Fire surface: it can also turn host mode on (`21 01`) and
+  keeps it alive; if it then goes quiet for 5 seconds (unplugged, restarting) the Fire comes back by itself and the
+  status line says `host gone`.
+- Software that only speaks Akai's protocol (entered from the menu) is never timed out: SHIFT + BROWSER is the way back.
+- **FL Studio:** its built-in Fire support finds a Fire by name. On Linux / macOS the third port carries that name; on
+  Windows 10 every extra port is named after the device (`MIDIIN3 (FLAME)`), so FL may need "Akai FL Studio Fire" picked
+  by hand for that port (not tried yet). **FL Studio mode** (below) still makes the whole Fire a stock one.
 - Entering lets go of anything held (live notes, a roll, latched UNIVERSAL pads), so nothing hangs.
-- Nothing is saved or changed by ORC mode; it is off at power-on.
+- Nothing is saved or changed by host mode; it is off at power-on.
+- v0.33-v0.49a ("ORC mode") sent the presses as SysEx `22` / `23` on port 1 instead; the ORC needs hello version 10 now.
 - The older, smaller **ORC pads** page (only the pads went to the ORC's `/pads` layout) was removed in v0.36.
 
 ### Brightness: 22 steps instead of 8 (v0.33)
 Every light used to have 8 brightness steps; the ORC's colours looked washed out on them. Now there are 22.
 The sequencer's own lights use the same 8 as before (each is exactly the same brightness: step k of 7 = fine
-level 3 x k of 21), and ORC mode's colours use all 22 through a curve (`24`, below; 2.0 at power-on) so dim
+level 3 x k of 21), and host mode's colours use all 22 through a curve (`24`, below; 2.0 at power-on) so dim
 colours stay dim and distinct. How it is done: a light is switched on in k of every 21 chain refreshes, spread
 evenly, instead of k of 7. **The chain interrupt's timing and its button scan are unchanged** (still one pass
 every 500 us): the 2026-10-13 attempt at finer brightness changed both and broke SHIFT + pad; this does not
 touch them. The slowest blink, on the very dimmest step only, is 95 times a second.
 
-**Finer still since v0.34:** while ORC mode is on, the LED interrupt also runs a second, short slot whose steps are a
-tenth the size of the normal ones, so ORC mode's colours get about 200 brightness steps instead of 22 (`25`, below,
+**Finer still since v0.34:** while host mode is on, the LED interrupt also runs a second, short slot whose steps are a
+tenth the size of the normal ones, so host mode's colours get about 200 brightness steps instead of 22 (`25`, below,
 sets the short slot's share). The sequencer's own lights are unchanged.
 
 ## PAINT mode (v0.37): paint the pads
@@ -608,13 +615,13 @@ goes back to the sequencer, which keeps playing underneath the whole time.
 - **SHIFT + STOP** clears the canvas (saved paintings are not touched).
 
 The canvas stays until the Fire loses power; saved paintings are kept in flash (32 bytes each, save kinds 57-60) and
-survive the save area's clean-up. The colours go through ORC mode's brightness curve. The knobs do nothing here.
+survive the save area's clean-up. The colours go through host mode's brightness curve. The knobs do nothing here.
 
 ## UNIVERSAL mode (v0.31)
 
 **Tap PERFORM on FADERS** (so: tap PERFORM twice; v0.40, it was NOTE twice in v0.38-v0.39) for UNIVERSAL: the Fire as a
-general MIDI controller. PERFORM again goes on to the DAW page (if the host defined one) or back; STEP / NOTE / DRUM
-leave it too. PERFORM's yellow light blinks.
+general MIDI controller. PERFORM again goes on to the DAW page (if the host defined one), else to FADERS; STEP / NOTE /
+DRUM leave it, and PERFORM brings you back to it (v0.49b). PERFORM's yellow light blinks.
 The sequencer keeps running underneath. Everything is **stored on the Fire**, so it works with no Pi (e.g. through the
 Kenton USB host). The ORC's web page sets pages up (host commands 10-15); the Fire can edit them too.
 
@@ -747,7 +754,7 @@ in after a power cut.
 Press **BROWSER** (it lights). **SELECT** turns to move, **pushing SELECT** opens an item to change
 (turn) and confirms; BROWSER backs out. PLAY / STOP still work.
 
-The top page, in order: **Quantize** (v0.49), **Autosave**, **Save now**, **ORC mode**, **MCU/HUI/DAW**, **Paint**, **DAW protocol**,
+The top page, in order: **Quantize** (v0.49), **Autosave**, **Save now**, **Host mode**, **MCU/HUI/DAW**, **Paint**, **DAW protocol**,
 **Start as**, **Playing >**, **Knobs >**, **Display >**, **Memory >**, **Shortcuts >**, **About >**. Pushing SELECT on an item with
 `>` opens its page; BROWSER goes back up one page (landing on the row you came from), and closes the menu from the
 top page.
@@ -756,7 +763,7 @@ top page.
 |---|---|
 | **Quantize** (v0.49) | ON / OFF: REC lands notes on the nearest step, or where you played them (see "Recording what you play"). The first row, so it is one press away. |
 | **Autosave** | ON / OFF (see Saving). |
-| **ORC mode** | v0.33, **needs the ORC**: the ORC takes the pads, buttons, knobs, SELECT and screen; the sequencer keeps playing. SHIFT + BROWSER comes back. |
+| **Host mode** | v0.49b (was ORC mode): software on port 3 takes the pads, buttons, knobs, SELECT, lights and screen as a stock Fire's; the sequencer keeps playing. SHIFT + BROWSER comes back. See "Host mode". |
 | **MCU/HUI/DAW** | v0.36: **DAW mode**, the Fire as a Mackie Control / HUI surface for a computer (see "DAW mode"). SHIFT + BROWSER comes back. |
 | **Paint** | v0.37: **PAINT mode** (see "PAINT mode"). SHIFT + BROWSER comes back. |
 | **DAW protocol** | v0.36: auto / MCU / HUI, for DAW mode. Saved. |
@@ -803,12 +810,11 @@ is for the ORC; `00`, `06`, `07` and `08` are useful to anyone (the crash readou
 | `1D` | **Fire -> host** (v0.31f): `<row> <level hi> <level lo>` | the user moved a DAW row on the Fire, once per change. A pad tap jumps to its column's level exactly as in FADERS; a knob moves the full 14-bit level with acceleration (a slow click = 1 of 16383, quicker turns 8 / 32 / 128). Never for a level the host set. |
 | `1E` | **Fire -> host** (v0.31f): `<0|1> <count 1-127>` | SELECT turned on the DAW page (`00` = back / up, `01` = on / down; count = detents, SHIFT + PATTERN = 4). The page never scrolls itself: the host moves its list (the Pi: one REAPER track per detent, the tracks then MASTER). |
 | `20` | `<sub> ...` | **remote input** (v0.31r, for troubleshooting: `fire_press.py` plays the Fire from the Pi). `20 00 01` arms it (and keeps it alive), `20 00 00` disarms (every input it holds is released); `20 01 <input 0-87> <1 press / 0 release>` (the input numbers of `fire_map.h`: pads 0-63, buttons 64-87); `20 02 <0-3 knob, 4 SELECT> <1 clockwise / 0 back> <detents 1-127>`; `20 03` releases everything it holds. Every one is answered `F0 7D 4F 52 43 20 <sub> <result: 0 ok, 1 not armed, 2 bad, 3 full> <armed 0/1> F7`. **Off at power-on**; armed, it ends by itself 5 s after the last `20` (a dead script can't leave SHIFT held). The presses and turns go through exactly the code real ones do (SHIFT held from the Pi lights SHIFT and does what a held SHIFT does); only the button scan itself is skipped. At most 7 inputs can be held from the host at once. |
-| `21` | `0` / `1` / `2` | **ORC mode** (v0.33) off / on / "still here". Always answered `F0 7D 4F 52 43 21 <0|1> F7` (the state now); the Fire sends the same frame by itself whenever the state changes (the menu, SHIFT + BROWSER, the 5 s quiet timeout). While on, the host must send any `21` at least every 5 s. |
-| `22` | **Fire -> host** (v0.33, ORC mode): `<note> <vel>` | a pad (notes 54-117, 54 = top left, velocity 100) or a button (Akai's note numbers: STEP 44 .. REC 53, PATTERN 31 / 32, BROWSER 33, GRID 34 / 35, SELECT push 25, KNOB MODE 26, the mute buttons 36-39; velocity 127) pressed, or let go (velocity 0). SysEx and not notes, because the sequencer's own notes leave on the same port. |
-| `23` | **Fire -> host** (v0.33, ORC mode): `<k> <rel>` | knob k (0-3) or SELECT (4) turned: 1..63 = that many detents up, 127..65 = down. |
-| `24` | `<10-30>` | the ORC-mode pad colour curve x 10 (v0.33): 10 = straight, 20 = squared (power-on), 30 = cubed. Not saved; applies to colours sent after it. No answer. |
-| `25` | `<12-64>` / `00` | ORC mode's short LED slot (v0.34): sets the share its colours are split by; `25 00` only asks. Answered `F0 7D 4F 52 43 25 <share> <measured slot, us> <interrupt time, us> F7`. |
-| Akai `65` / `0E` | as Akai's firmware takes them | **only in ORC mode** (v0.33): `F0 47 7F 43 65 <len hi> <len lo> {pad, R, G, B}... F7` pad colours (0-127 each), `F0 47 7F 43 0E <len hi> <len lo> <band0> <band1> <col0> <col1> <bits> F7` a screen bitmap (Akai's 7-bit packing, any window). Any length (they do not go through the 40-byte command buffer). Ignored outside ORC mode. |
+| `21` | `0` / `1` / `2` | **Host mode** (v0.33 as ORC mode) off / on / "still here". Always answered `F0 7D 4F 52 43 21 <0|1> F7` (the state now); the Fire sends the same frame by itself whenever the state changes (the menu, SHIFT + BROWSER, the 5 s quiet timeout). A host that sent `21` (on, or "still here") must then send one at least every 5 s; host mode entered from the menu with no `21` is never timed out (v0.49b). |
+| `22` / `23` | (gone in v0.49b) | v0.33-v0.49a sent the presses / turns in ORC mode as these. Host mode sends Akai's own notes / CCs on port 3 instead. |
+| `24` | `<10-30>` | host mode's pad colour curve x 10 (v0.33): 10 = straight, 20 = squared (power-on), 30 = cubed. Not saved; applies to colours sent after it. No answer. |
+| `25` | `<12-64>` / `00` | host mode's short LED slot (v0.34): sets the share its colours are split by; `25 00` only asks. Answered `F0 7D 4F 52 43 25 <share> <measured slot, us> <interrupt time, us> F7`. |
+| Akai `65` / `0E` | as Akai's firmware takes them | **on port 3, only in host mode** (v0.49b; v0.33-v0.49a on port 1), and on port 1 in FL Studio mode: `F0 47 7F 43 65 <len hi> <len lo> {pad, R, G, B}... F7` pad colours (0-127 each), `F0 47 7F 43 0E <len hi> <len lo> <band0> <band1> <col0> <col1> <bits> F7` a screen bitmap (Akai's 7-bit packing, any window). Any length (they do not go through the 40-byte command buffer). The button lights come as Akai's CCs on port 3 too. Ignored outside host / FL Studio mode. |
 
 Host values in `1A`-`1C` above 127 are clamped (a correct 7-bit frame never has them); a whole frame longer than 40 bytes is dropped, as for every command.
 
@@ -822,7 +828,7 @@ Host values in `1A`-`1C` above 127 are clamped (a correct 7-bit frame never has 
 A pad or knob with no entry does nothing; pads are numbered `row x 16 + column` from the top left. The budget (all 8 pages together) is 4096 bytes: 8 pages of 64 pads + 16 knobs take 3912, the rest is room for ~30 SHIFT assignments. (Why a budget: see "UNIVERSAL mode".)
 
 The hello's version: 1 up to v0.29, **2** in v0.30 (`0D` / `0E` / `0F`), **3** in v0.31-v0.31c (the UNIVERSAL pages, `10`-`15`),
-**5** since v0.31d (the DAW page, `1A`-`1E`; 4 belonged to the rolled-back v0.32 and is never used); **6** since v0.31f (14-bit DAW levels, `1E <dir> <count>`). A host that sees 6 speaks the current DAW page. **7** since v0.31r (`20` remote input; `03`-`05` gone). **8** since v0.33 (`21`-`24` ORC mode). **9** since v0.34 (`25`); still 9 in v0.47 (v0.36 only dropped commands).
+**5** since v0.31d (the DAW page, `1A`-`1E`; 4 belonged to the rolled-back v0.32 and is never used); **6** since v0.31f (14-bit DAW levels, `1E <dir> <count>`). A host that sees 6 speaks the current DAW page. **7** since v0.31r (`20` remote input; `03`-`05` gone). **8** since v0.33 (`21`-`24` ORC mode). **9** since v0.34 (`25`); still 9 in v0.47 (v0.36 only dropped commands). **10** since v0.49b (host mode on port 3, `22` / `23` gone).
 
 **Senders (on the Pi, `~/fire_fw/`):**
 - `fire_press.py` plays the Fire remotely (command `20`, v0.31r): see `20` above. (`host_text.py`, command 05, went with the shows.)

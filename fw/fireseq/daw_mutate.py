@@ -46,9 +46,9 @@ M = [
  ("ctl.c", "(uint8_t)(mx ? (c[i] * 7 + mx / 2) / mx : 6)", "(uint8_t)(c[i] * 7 / 127)"),
  ("ctl.c", "out[5] = 0x1D;", "out[5] = 0x1C;"),
  ("ctl.c", "out[6] = (uint8_t)(dir > 0 ? 1 : 0);", "out[6] = (uint8_t)(dir < 0 ? 1 : 0);"),
- ("uni.c", "    if (mode == m_uni) return has_daw ? m_daw : before;", "    if (mode == m_uni) return m_daw;"),   # v0.40: the rule moved to UNIVERSAL
- ("uni.c", "    if (mode == m_uni) return has_daw ? m_daw : before;", "    if (mode == m_uni) return before;"),
- ("uni.c", "    if (mode == m_daw) return before;\n", ""),
+ ("uni.c", "    if (mode == m_uni) return has_daw ? m_daw : m_fader;", "    if (mode == m_uni) return m_daw;"),   # v0.40: the rule moved to UNIVERSAL
+ ("uni.c", "    if (mode == m_uni) return has_daw ? m_daw : m_fader;", "    if (mode == m_uni) return m_fader;"),   # the DAW page unreachable
+ ("uni.c", "    return last == m_uni || (last == m_daw && has_daw) ? last : m_fader;", "    return last == m_uni || last == m_daw ? last : m_fader;"),   # a gone DAW page reopened
  ("screens.c", "draw_text_n(0, y, name[r], SCR_FADER_NAME, 1);", "draw_text(0, y, name[r], 1);"),
  ("screens.c", "            else if (name) { o = put_str(b, \"row \"); put_int(o, f[r].num); draw_text(0, y, b, 1); }\n", ""),
  ("screens.c", "void scr_faders(const scr_fader_t f[4]) { scr_fader_rows(f, 0); }", "void scr_faders(const scr_fader_t f[4]) { static const char *const e[4] = {\"\", \"\", \"\", \"\"}; scr_fader_rows(f, e); }"),

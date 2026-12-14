@@ -130,7 +130,7 @@ M = [  # (file, old, new)
  ('fire_hw.c', '        if (r > vdd_stat.hi) vdd_stat.hi = r;', '        if (r < vdd_stat.hi) vdd_stat.hi = r;'),
  ('fire_hw.c', '    ADC1->SMPR1 = 7u << 21;', '    ADC1->SMPR1 = 0;'),
  ('main.c', '            if (h.arg == 1) { loop_max_us = 0; fire_vdd_reset(); }', '            if (h.arg == 1) { loop_max_us = 0; }'),
- ('main.c', '#define HOST_VERSION 9', '#define HOST_VERSION 8'),
+ ('main.c', '#define HOST_VERSION 10', '#define HOST_VERSION 9'),
  ('fire_hw.c', '        if (dual) out2[i] = (uint8_t)~ledpat_byte(&led_fine[i * 8], lit);', '        if (dual) out2[i] = (uint8_t)~ledpat_byte(&led_level[i * 8], lit);'),
  ('fire_hw.c', '        if (dual) out2[i] = (uint8_t)~ledpat_byte(&led_fine[i * 8], lit);', '        out2[i] = (uint8_t)~ledpat_byte(&led_fine[i * 8], lit);'),
  ('fire_hw.c', '    if (dual) {                                     /* (one frame only', '    {                                               /* (one frame only'),
@@ -157,22 +157,22 @@ M = [  # (file, old, new)
  ('fire_hw.h', 'led_level[idx] = led_fine[idx] = ledpat_fine(level);', 'led_level[idx] = led_fine[idx] = (uint8_t)level;'),
  ('main.c', '        if (dirty && !hostm && !flm) paint();', '        if (dirty && !flm) paint();'),
  ('main.c', '        if (hostm || flm) { if (hostm_flush && oled_flush()) hostm_flush = false; }', '        if (0) { }'),
- ('main.c', '    if ((hostm || flm) && (hm_byte(b) & HM_OLED_DONE)) hostm_flush = true;', '    if ((hm_byte(b) & HM_OLED_DONE)) hostm_flush = true;'),
- ('main.c', '        if (hm_exit(e, fire_held(IN_SHIFT))) { hostm_leave("ORC off"); return; }', '        (void)0;'),
- ('main.c', '    if (d) hostm_send(0x23, 4, hm_rel(d));', '    if (d) hostm_send(0x23, 0, hm_rel(d));'),
- ('main.c', '    if (hm_quiet(ms_ticks, hostm_seen)) { hostm_leave("ORC gone"); return; }', '    (void)0;'),
- ('main.c', '        if (hostm) hostm_seen = ms_ticks;\n', '\n'),
- ('main.c', '        if (h.arg == 0 && hostm) { hostm_leave("ORC off"); break; }', '        (void)0;'),
+ ('main.c', '    if (flm && (hm_byte(b) & HM_OLED_DONE)) hostm_flush = true;', '    if ((hm_byte(b) & HM_OLED_DONE)) hostm_flush = true;'),
+ ('main.c', '            if (hm_exit(e, fire_held(IN_SHIFT))) { hostm_leave("host off"); return; }', '            (void)0;'),
+ ('main.c', '    if (d) out(0xB0, HM_FL_SELECT_CC, hm_rel(d));', '    if (d) out(0xB0, HM_FL_KNOB_CC, hm_rel(d));'),
+ ('main.c', '    if (!flm && hostm_kept && hm_quiet(ms_ticks, hostm_seen)) { hostm_leave("host gone"); return; }', '    (void)0;'),
+ ('main.c', 'if (hostm) { hostm_seen = ms_ticks; hostm_kept = true; }', 'if (hostm) { hostm_kept = true; }'),
+ ('main.c', '        if (h.arg == 0 && hostm) { hostm_leave("host off"); break; }', '        (void)0;'),
  ('main.c', '    hostm = true; hostm_seen = ms_ticks;', '    hostm = true;'),
  ('main.c', '    for (int i = 0; i < IN_COUNT; i++) if (fire_held(i)) hostm_eat[i >> 3] |= (uint8_t)(1u << (i & 7));\n', '\n'),
- ('main.c', '            if (!(e & 0x80)) continue;              /* its release', '            /* its release'),
+ ('main.c', '                if (!(e & 0x80)) continue;          /* its release', '                /* its release'),
  ('main.c', '    led_dual = 0;                                   /* v0.34b: one LED slot again (the sequencer lights both alike) */\n    leds_clear();\n', '    led_dual = 0;\n'),
  ('main.c', '        led_set(LED_USER1, kb == 2 ? 5 : 0); led_set(LED_USER2, kb == 3 ? 5 : 0);', '        led_set(LED_USER1, kb == 2 ? 5 : 1); led_set(LED_USER2, kb == 3 ? 5 : 1);'),
  ('main.c', '        led_set(LED_CHANNEL, knob_page == 0 ? 5 : 0);', '        led_set(LED_CHANNEL, knob_page == 0 ? 5 : 1);'),
  ('main.c', 'mode == MODE_CHORD ? (((ms_ticks / 300) & 1) ? 7 : 2) : 1);', 'mode == MODE_CHORD ? (((ms_ticks / 300) & 1) ? 7 : 2) : 0);'),
  ('main.c', '    dirty = true;                                   /* paint() + render() draw the sequencer again */', '    /* paint() + render() draw the sequencer again */'),
- ('main.c', '    {"ORC mode",    0, MK_ACT,    0, 0, 0, menu_host_now},', '    {"ORC mode",    0, MK_ACT,    0, 0, 0, menu_surface_now},'),
- ('main.c', '            if (to == MODE_FADER) mode_before_faders = mode;', '            mode_before_faders = mode;'),
+ ('main.c', '    {"Host mode",   0, MK_ACT,    0, 0, 0, menu_host_now},', '    {"Host mode",   0, MK_ACT,    0, 0, 0, menu_surface_now},'),
+ ('main.c', '            if (!fader_mode() && mode != MODE_UNI) mode_before_faders = mode;', '            mode_before_faders = mode;'),
  ('main.c', '#define UNI_LAYER_BTN IN_SHIFT', '#define UNI_LAYER_BTN IN_ALT'),
  ('main.c', 'live[pad].cc = rel == UREL_CC; live[pad].off = p.off; live[pad].on = true;', 'live[pad].cc = rel == UREL_CC; live[pad].off = 0; live[pad].on = true;'),
  ('main.c', '                uni_copy_src = pad;                 /* (and it plays below, so you hear what it does) */\n            }', '                uni_copy_src = pad;\n                dirty = true; continue;\n            }'),
@@ -239,7 +239,7 @@ M = [  # (file, old, new)
  ('main.c', '            if (!daw.n) {', '            if (0) {'),
  ('main.c', 'static void daw_dirty(int row) { if (mode == MODE_DAW && row >= daw_top && row < daw_top + VIEW_ROWS) dirty = true; }', 'static void daw_dirty(int row) { (void)row; dirty = true; }'),
  ('main.c', 'MODE_FADER, MODE_UNI, MODE_DAW, daw.n > 0);', 'MODE_FADER, MODE_UNI, MODE_DAW, 1);'),
- ('main.c', 'uni_note_next(mode, MODE_NOTE, MODE_CHORD)', 'uni_note_next(mode, MODE_NOTE, MODE_UNI)'),
+ ('main.c', 'uni_note_next(mode, note_last, MODE_NOTE, MODE_CHORD)', 'uni_note_next(mode, note_last, MODE_NOTE, MODE_UNI)'),
  ('main.c', 'mode == MODE_FADER ? 7 : mode == MODE_UNI || mode == MODE_DAW ?', 'mode == MODE_FADER ? 7 : mode == MODE_DAW ?'),
  ('main.c', 'if (mode != MODE_FADER && mode != MODE_UNI && mode != MODE_DAW) mode_before_faders = mode;', 'if (mode != MODE_FADER && mode != MODE_DAW) mode_before_faders = mode;'),
  ('main.c', 'static void menu_dawm_now(void);\n', 'static void menu_dawm_now(void);\nstatic void menu_daw_now(void) {}\n'),
@@ -268,7 +268,7 @@ M = [  # (file, old, new)
  ('main.c', '        if (pkt[0] >> 4) { daw_in_packet(pkt); continue; }\n', '\n'),
  ('main.c', '        tud_midi_packet_write(pkt);\n        return;\n    }\n    for (int i = 0; i < n; i += 3) {', '        tud_midi_stream_write(DAW_CABLE, m, (uint32_t)n);\n        return;\n    }\n    for (int i = 0; i < n; i += 3) {'),
  ('main.c', '(end ? 4 + k : 4)', '(end ? 5 + k : 4)'),
- ('usb_descriptors.c', '#define MIDI_CABLES 2', '#define MIDI_CABLES 1'),
+ ('usb_descriptors.c', 'TUD_MIDI_JACKID_OUT_EMB(2), TUD_MIDI_JACKID_OUT_EMB(3),', 'TUD_MIDI_JACKID_OUT_EMB(2),'),
  ('main.c', '    case HC_LIGHTS:\n        break;\n', '    case HC_LIGHTS:\n        dirty = true; break;\n'),
  ('main.c', 'live[q].on && !live[q].cc && live[q].chan', 'live[q].on && live[q].chan'),
  ('main.c', ' || live[q].n2 == ns[i] + 1', ''),
@@ -294,8 +294,8 @@ M = [  # (file, old, new)
  ('main.c', '        status_brief_tick();                        /* v0.37d', '        /* v0.37d'),
  ('main.c', '    if (brief_msg && str_eq(status_line, brief_msg)) { status_line[0] = 0;', '    if (brief_msg) { status_line[0] = 0;'),
  ('main.c', '(int32_t)(ms_ticks - brief_until) < 0) return;', '(int32_t)(ms_ticks - brief_until) < 9999) return;'),
- ('main.c', 'if (hostm) hostm_events(); else if (dawm) dawm_events(); else if (paintm)', 'if (hostm) hostm_events(); else if (paintm)'),
- ('main.c', 'if (hostm) hostm_events(); else if (dawm) dawm_events(); else if (paintm) paintm_events(); else handle_events(now);', 'if (hostm) hostm_events(); else if (dawm) dawm_events(); else handle_events(now);'),
+ ('main.c', 'if (flm || hostm) akai_events(); else if (dawm) dawm_events(); else if (paintm)', 'if (flm || hostm) akai_events(); else if (paintm)'),
+ ('main.c', 'if (flm || hostm) akai_events(); else if (dawm) dawm_events(); else if (paintm) paintm_events(); else handle_events(now);', 'if (flm || hostm) akai_events(); else if (dawm) dawm_events(); else handle_events(now);'),
  ('main.c', '    if (paintm) { pm_paint(); return; }             /* v0.37', '    if (paintm) { pm_paint(); }             /* v0.37'),
  ('main.c', '    if (paintm) { pm_screen(); return; }', '    if (paintm) { pm_screen(); }'),
  ('main.c', '        if (hm_exit(e, fire_held(IN_SHIFT))) { paintm_leave(); return; }', ''),
@@ -344,17 +344,19 @@ M = [  # (file, old, new)
  ('main.c', '        bool other = fire_held(IN_BROWSER);', '        bool other = fire_held(IN_SHIFT);'),
  ('main.c', '        usb_ident = (uint8_t)(start_as_boot ^ (other ? 1u : 0u));', '        usb_ident = start_as_boot;'),
  ('main.c', '    load_state();\n    bank_view_apply();', '    bank_view_apply();'),
- ('main.c', '        if (flm) flm_events(); else if (hostm)', '        if (hostm)'),
+ ('main.c', '        if (flm || hostm) akai_events();', '        if (hostm) akai_events();'),
  ('main.c', '        if (dirty && !hostm && !flm) paint();', '        if (dirty && !hostm) paint();'),
- ('main.c', '            if (cin == 0xB) hm_cc(pkt[2], pkt[3]);', '            if (0) hm_cc(pkt[2], pkt[3]);'),
- ('main.c', '            else if (cin >= 0x4 && cin <= 0x7) for', '            else for'),
+ ('main.c', 'uint8_t cin = pkt[0] & 0xF;\n            if (cin == 0xB) hm_cc(pkt[2], pkt[3]);', 'uint8_t cin = pkt[0] & 0xF;\n            if (0) hm_cc(pkt[2], pkt[3]);'),   # FL Studio mode's lights
+ ('main.c', 'if (!hostm) continue;\n            if (cin == 0xB) hm_cc(pkt[2], pkt[3]);', 'if (!hostm) continue;\n            if (0) hm_cc(pkt[2], pkt[3]);'),   # host mode's lights
+ ('main.c', 'else if (cin >= 0x4 && cin <= 0x7) for (uint8_t i = 0; i < n; i++) midi_in_byte', 'else for (uint8_t i = 0; i < n; i++) midi_in_byte'),   # FL Studio mode
+ ('main.c', 'else if (cin >= 0x4 && cin <= 0x7) for (uint8_t i = 0; i < n; i++) if (hm_byte', 'else for (uint8_t i = 0; i < n; i++) if (hm_byte'),   # host mode
  ('main.c', '    if (flm && !flm_host_ok((uint8_t)h.cmd)) return;', '    (void)flm_host_ok;'),
  ('main.c', '    return cmd == HC_HELLO || cmd == HC_CRASH', '    return cmd == HC_HOSTM || cmd == HC_HELLO || cmd == HC_CRASH'),
  ('main.c', '    else { menu_edit = !menu_edit; if (!menu_edit) menu_edit_done(m); }', '    else menu_edit = !menu_edit;'),
  ('main.c', '    ident_restart = G.start_as != usb_ident;', '    ident_restart = G.start_as != start_as_boot;'),
  ('main.c', '    if (G.start_as != start_as_boot) { save_force = true; edited_global(); start_as_boot = G.start_as; }', '    if (0) { }'),
  ('main.c', '        if (ident_restart && !unsaved() && !global_dirty) NVIC_SystemReset();', '        if (ident_restart) NVIC_SystemReset();'),
- ('main.c', '    if (d) flm_send3(0xB0, HM_FL_SELECT_CC, hm_rel(d));', '    if (d) flm_send3(0xB0, HM_FL_KNOB_CC, hm_rel(d));'),
+ ('main.c', '        if (d) out(0xB0, (uint8_t)(HM_FL_KNOB_CC + k), hm_rel(d));', '        if (d) out(0xB0, (uint8_t)(HM_FL_KNOB_CC), hm_rel(d));'),
  ('usb_descriptors.c', '    .idVendor           = 0x09E8,', '    .idVendor           = 0x1209,'),
  ('usb_descriptors.c', 'return usb_ident == USB_FL ? desc_configuration_fl : desc_configuration;', 'return desc_configuration;'),
  ('main.c', 'static uint32_t solo_v;', 'static bool mpcrem; static uint32_t solo_v;'),
@@ -440,13 +442,13 @@ M = [  # (file, old, new)
  ('main.c', 'return key_grid_note(0, 4, kb_base()', 'return key_grid_note(0, 3, kb_base()'),
  ('main.c', 'for (int k = 0; k < (n > 1 ? G.ch_inv % 4 : 0); k++) {', 'for (int k = 0; k < 0; k++) {'),
  ('main.c', '+ 12 * ch_oct() + (G.root_hi ? 12 : 0);', '+ 12 * ch_oct();'),
- ('main.c', 'R = Gn = k > 7 ? 7 : k;', 'R = k > 7 ? 7 : k;'),
+ ('main.c', 'Gn = B = k > 7 ? 7 : k;', 'Gn = k > 7 ? 7 : k;'),
  ('main.c', 'Gn = IG[G.ch_inv % 4][0]; R = B = IG[G.ch_inv % 4][1];', 'Gn = 7; R = B = 0;'),
  ('main.c', 'else { R = 1; B = 2; }', 'else { Gn = 1; B = 1; }'),
  ('main.c', 'pad == 2 * 16 + (slot_held - CH_DIATONIC)) {', 'pad == 3 * 16 + (slot_held - CH_DIATONIC)) {'),
  ('main.c', '                    memset(G.cslot[c], 0, 3); G.cslot4[c] = 0;', '                    G.cslot4[c] = 0;'),
  ('main.c', 'G.cslot4[c] = 0; edited_global();', 'edited_global();'),
- ('main.c', '            set_mode(picker_on() ? MODE_NOTE : uni_note_next(mode, MODE_NOTE, MODE_CHORD));\n            break;', '            break;'),
+ ('main.c', '            set_mode(picker_on() ? MODE_NOTE : uni_note_next(mode, note_last, MODE_NOTE, MODE_CHORD));\n            break;', '            break;'),
  ('main.c', 'led_set(LED_NOTE_Y, mode == MODE_NOTE ? 7 : mode == MODE_CHORD ? (((ms_ticks / 300) & 1) ? 7 : 2) : 1);', 'led_set(LED_NOTE_Y, mode == MODE_NOTE ? 7 : 1);'),
  # v0.43 4-note chords
  ('main.c', '        solo_to(solo_snap);\n', ''),   # back would not bring the solo back
@@ -525,6 +527,21 @@ M = [  # (file, old, new)
  ('main.c', '            uni_ed = 2; uni_ed_idx = UNI_SEL_SLOT;', '            (void)0;'),   # ALT + SELECT edits nothing
  ('main.c', 'if (uni_knob_get(G.uni_page, UNI_SEL_SLOT, &kn)) midi_sendn(', 'if (0) midi_sendn('),   # SELECT sends nothing
  ('main.c', 'G.uni_page = (uint8_t)np; touched_global(); pop_kind = 3; pop_ms = ms_ticks; }', 'G.uni_page = (uint8_t)np; touched_global(); }'),   # no page popup
+ # v0.49b NOTE SELECT back + each light written once + each mode button reopens its last view
+ ('main.c', '            if (!hostm) continue;\n', ''),   # port 3 heard while host mode is off
+ ('main.c', 'if (pkt[0] >> 4 == 2) {', 'if (pkt[0] >> 4 == 3) {'),   # port 3 goes to the DAW side
+ ('main.c', '    uint8_t pkt[4] = {(uint8_t)(2u << 4 | a >> 4), a, b, c};', '    uint8_t pkt[4] = {(uint8_t)(0u << 4 | a >> 4), a, b, c};'),   # host mode talks on port 1
+ ('main.c', 'hostm = true; hostm_seen = ms_ticks; hostm_kept = false;', 'hostm = true; hostm_seen = ms_ticks; hostm_kept = true;'),   # menu entry timed out
+ ('main.c', 'if (hostm) { hostm_seen = ms_ticks; hostm_kept = true; }', 'if (hostm) { hostm_seen = ms_ticks; }'),   # keep-alive never arms the timeout
+ ('usb_descriptors.c', '#define MIDI_CABLES 3', '#define MIDI_CABLES 2'),   # two ports again
+ ('main.c', '{ dawm_view ^= 1; dirty = true; }', '{ dawm_view = 0; dirty = true; }'),   # PERFORM only = faders again
+ ('main.c', 'if (!dawm && (m == MODE_FADER || m == MODE_UNI || m == MODE_DAW)) perf_last = m;', 'if (m == MODE_FADER || m == MODE_UNI || m == MODE_DAW) perf_last = m;'),   # DAW MODE becomes PERFORM's memory
+ ('main.c', '    if (m == MODE_NOTE || m == MODE_CHORD) note_last = m;\n', ''),   # NOTE forgets CHORD
+ ('main.c', '{ song_edit = false; trkvol = false; } else trkvol = trkvol_last;', '{ song_edit = false; trkvol = false; }'),   # STEP forgets the track faders
+ ('main.c', '    if (mode == MODE_STEP) trkvol_last = trkvol;    /* v0.49b', '    /* v0.49b'),   # never remembered
+ ('main.c', 'G.m_chan[t - DTRACKS] = (uint8_t)(c < 1 ? 1 : c > 16 ? 16 : c);\n            edited_global();\n        } else if (mode == MODE_UNI && fire_held', 'G.kb_track = 0;\n            edited_global();\n        } else if (mode == MODE_UNI && fire_held'),   # ALT + SELECT no longer the channel
+ ('main.c', '    led_set(LED_ROW_G[0], lv16_on ? 7 : 1);         /* the top row button = 16 levels: lit while on */\n', '    led_set(LED_ROW_G[0], lv16_on ? 7 : 1);         /* the top row button = 16 levels: lit while on */\n    led_set(LED_GRID_L, 0);\n'),   # paint_drums writes GRID again
+ ('main.c', '        led_set(LED_GRID_L, 2); led_set(LED_GRID_R, 2); led_set(LED_PAT_UP, 2); led_set(LED_PAT_DN, 2);\n    } else {\n        led_set(LED_PLAY_G, run ? 7 : 0);', '        led_set(LED_GRID_L, 2); led_set(LED_GRID_R, 2); led_set(LED_PAT_UP, 2); led_set(LED_PAT_DN, 2);\n    }\n    {\n        led_set(LED_PLAY_G, run ? 7 : 0);'),   # the general lights after DAW's again
 ]
 red = 0
 for fn, a, b in M:

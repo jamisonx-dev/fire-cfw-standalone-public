@@ -26,10 +26,11 @@ M = [
  ("uni.c", "    case UT_PRESS: m[0] = (uint8_t)(0xB0 | ch); m[1] = p.num; m[2] = p.on; *n = 3; return UREL_NONE;", "    case UT_PRESS: m[0] = (uint8_t)(0xB0 | ch); m[1] = p.num; m[2] = p.on; *n = 3; return UREL_CC;"),
  ("uni.c", "    if (v == *val) return 0;", ""),
  ("uni.c", "uint32_t b = v <= 64 ? (uint32_t)v * 128u : 8192u + (uint32_t)(v - 64) * 8191u / 63u;", "uint32_t b = (uint32_t)v * 128u;"),
- ("uni.c", "    if (mode == m_fader) return m_uni;", "    if (mode == m_fader) return before;"),   # v0.40: FADERS -> UNIVERSAL
- ("uni.c", "    if (mode == m_daw) return before;", "    if (mode == m_daw) return m_fader;"),
- ("uni.c", "    return mode == m_note ? m_second : m_note;", "    return m_second;"),
- ("uni.c", "    return mode == m_note ? m_second : m_note;", "    return mode == m_note ? m_second : mode;"),
+ ("uni.c", "    if (mode == m_fader) return m_uni;", "    if (mode == m_fader) return last;"),   # v0.40: FADERS -> UNIVERSAL
+ ("uni.c", "    if (mode == m_daw) return m_fader;", "    if (mode == m_daw) return last;"),   # v0.49b: the DAW page -> FADERS (a ring)
+ ("uni.c", "    return last == m_uni || (last == m_daw && has_daw) ? last : m_fader;", "    return m_fader;"),   # v0.49b: PERFORM forgets its view
+ ("uni.c", "    return last == m_second ? m_second : m_note;", "    return m_note;"),   # v0.49b: NOTE forgets CHORD
+ ("uni.c", "    if (mode == m_second) return m_note;\n", ""),   # CHORD -> NOTE lost
  ("uni.c", "else if (knob == 1 && layer == UL_BASE) p->col", "else if (knob == 1) p->col"),
  # latched notes: the off is what was SENT
  ("uni.c", "        m[0] = (uint8_t)(0x80 | L[i].ch); m[1] = L[i].note; m[2] = 0;\n        L[i].key1 = 0;", "        m[0] = (uint8_t)(0x80 | (p.ch & 15)); m[1] = p.num; m[2] = 0;\n        L[i].key1 = 0;"),
