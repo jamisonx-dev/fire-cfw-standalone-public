@@ -395,6 +395,10 @@ M = [  # (file, old, new)
  ('main.c', '{ jump_tracks(); step_used = true; }\n            break;', '{ jump_tracks(); }\n            break;'),
  ('main.c', 'view_top = view_top < DTRACKS + XTRACKS ? DTRACKS + XTRACKS : 0;', 'view_top = view_top ? 0 : DTRACKS;'),
  ('main.c', 'if (step_down && !step_used && mode == MODE_STEP', 'if (step_down && mode == MODE_STEP'),
+ # v0.49c (public issue 7): STEP in the song editor
+ ('main.c', '            if (mode == MODE_STEP && song_edit) { song_edit = false; trkvol = false; step_used = true; dirty = true; break; }', '            '),
+ ('main.c', 'if (mode == MODE_STEP && song_edit) { song_edit = false; trkvol = false; step_used = true;', 'if (mode == MODE_STEP && song_edit) { trkvol = false; step_used = true;'),
+ ('main.c', 'if (mode == MODE_STEP && song_edit) { song_edit = false; trkvol = false; step_used = true; dirty = true; break; }', 'if (mode == MODE_STEP && song_edit) { song_edit = false; trkvol = false; dirty = true; break; }'),
  ('main.c', 'G.bank_view[G.knob_bank & 3] = (uint8_t)(1 + view_top); touched_global(); }', 'touched_global(); }'),
  ('main.c', 'if (kctx() == KC_STEP && !fader_mode()) bank_view_apply(); }', '}'),
  ('main.c', '    bank_view_apply();                          /* v0.47 the track view', '    /* v0.47 the track view'),

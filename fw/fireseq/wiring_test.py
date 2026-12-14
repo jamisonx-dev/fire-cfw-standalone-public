@@ -5,7 +5,7 @@ import os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = open(os.path.join(HERE, "main.c"), encoding="utf-8").read().replace("\r\n", "\n")
-EXPECTED = 304
+EXPECTED = 305
 p = f = 0
 
 
@@ -204,6 +204,10 @@ check("if (view_top != bank_view(G.knob_bank)) { G.bank_view[G.knob_bank & 3] = 
       and "static void bank_view_apply(void) { view_top = bank_view(G.knob_bank); dirty = true; }" in SRC,
       "v0.47 STEP's 4 knob banks are track bookmarks: KNOB MODE goes to the bank's tracks (T1 / T5 / M1 / M5 to start), scrolling moves the bank's bookmark (saved), boot shows the current bank's")
 # ── v0.23: per-track volume (the STEP faders) ──
+_stp = code(_ev)[code(_ev).find("case IN_STEP:"):]
+check(0 <= _stp.find("if (mode == MODE_STEP && song_edit) { song_edit = false; trkvol = false; step_used = true; dirty = true; break; }")
+      < _stp.find("step_used = !(mode == MODE_STEP && !song_edit && !picker_on());"),
+      "STEP in the song editor (which is STEP mode too) leaves it for the steps, and the release does not flip the faders (v0.49c, public issue 7: STEP was dead there)")
 check("int svel = ctl_step_vel(LEVEL_VEL[lv], v.vel);" in SRC and "ctl_trk_vel(svel, trk_level(t))" in SRC and "ch, *lock_cc_p(t), tvel, &held_notes[t]" in SRC
       and "ratq[q].vel = tvel;" in SRC and "ratq[q].vel = LEVEL_VEL[lv]" not in SRC,
       "track volume: the track's level scales the velocity of its steps AND of its ratchets")

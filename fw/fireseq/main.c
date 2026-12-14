@@ -83,7 +83,7 @@
 __attribute__((used)) static const char BUILD_TAG[] = "ORCBUILD=" BUILD_ID_STR;
 /* The release name BROWSER > About shows (v0.35, 2026-11-12: a tester's photo of that page says which build they run).
    Bump it with every release; the build id above changes by itself. */
-#define FW_VERSION "v0.49b"
+#define FW_VERSION "v0.49c"
 #include <math.h>
 #include <stddef.h>
 
@@ -3778,6 +3778,7 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
             if (fire_held(IN_SHIFT)) { accent_on = !accent_on; status_brief(accent_on ? "accent on" : "accent off"); break; }   /* v0.45: SHIFT + STEP = accent mode */
             if (fire_held(IN_ALT)) { tap_tempo(); break; }   /* v0.24: ALT + STEP = tap tempo (a plain STEP is unchanged) */
             step_down = true;                       /* v0.47: held + SELECT = 4 tracks a click / push = jump; the flip waits for the release */
+            if (mode == MODE_STEP && song_edit) { song_edit = false; trkvol = false; step_used = true; dirty = true; break; }   /* v0.49c (public issue 7): the song editor is STEP mode too, so STEP did nothing there: now = the steps, again = the track faders */
             step_used = !(mode == MODE_STEP && !song_edit && !picker_on());
             if (step_used) set_mode(MODE_STEP);     /* from elsewhere: the steps at once (holding it still jumps) */
             break;

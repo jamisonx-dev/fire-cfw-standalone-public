@@ -134,7 +134,7 @@ running Fire to switch to update mode by itself; on a Mac you do the button comb
 **Upgrading from an earlier version:** run Install again. It sees your saved patterns and asks: **K** keeps them (the
 new firmware loads them), **F** erases them, **C** stops. Either way they are in the backup it just made.
 
-The installer itself is unchanged since v0.39 (v0.39m, v0.47, v0.49, v0.49a and v0.49b swap the firmware file inside it; since v0.47 the zip
+The installer itself is unchanged since v0.39 (v0.39m, v0.47, v0.49, v0.49a, v0.49b and v0.49c swap the firmware file inside it; since v0.47 the zip
 also holds `USER GUIDE.md`). How it was tested for
 v0.39 (2026-11-13, on the author's Fire, from that release's files):
 - **Windows 10:** install keeping patterns (found the Fire by itself, as "FLAME" and as v0.29b's "ORC FW seq"); restore
@@ -148,6 +148,13 @@ v0.39 (2026-11-13, on the author's Fire, from that release's files):
   identical (the two settings bytes v0.39 adds start at their defaults).
 
 The scripts are in [`installer/`](installer/) if you want to read them first (plain text).
+
+## What's new in v0.49c (2026-12-14, since v0.49b)
+
+- **STEP works in the song editor** ([issue 7](https://github.com/jamisonx-dev/fire-cfw-standalone-public/issues/7)):
+  the song editor (PATTERN/SONG twice) counts as STEP mode, so pressing STEP there did nothing. Now STEP
+  takes you to the steps, and STEP again opens the track levels, as from any other view.
+- Nothing else changed. Patterns and settings carry over as they are.
 
 ## What's new in v0.49b (2026-12-12, since v0.49a)
 
@@ -273,9 +280,20 @@ the last crash. Then say what you were doing. Any language is fine.
 | [`fw/DEVELOPER.md`](fw/DEVELOPER.md) | Building, flashing, recovery, code layout, storage format, tests |
 | [`fw/VELOCITY_NOTES.md`](fw/VELOCITY_NOTES.md) | The unsolved pad-velocity investigation: what was tried, best next leads |
 
+## Status (2026-12-14)
+
+- **This release: v0.49c** (`ORCBUILD=5bf7afde`), built from this repo's source. The image is identical to the one
+  running on the author's Fire except for its build id, and every test suite passes on this repo's files.
+- **Checked on the author's Fire:** in the song editor, STEP goes to the steps and STEP again to the track levels (read
+  back off the running Fire). Patterns and settings read back identical across the v0.49b -> v0.49c update.
+- **Soak:** 1 hour with the sequencer playing and the controls pressed by a script (every mode), with the song-editor
+  STEP check and a host-mode round in each of 17 cycles: no crash, no misread, the Fire never dropped off USB,
+  longest main-loop pass 3.8 ms. Every step read back identical after it.
+- **Not tested for this release:** the installer on macOS; FL Studio (or other Fire software) on the third port.
+
 ## Status (2026-12-13)
 
-- **This release: v0.49b** (`ORCBUILD=56f82469`), built from this repo's source. The image is identical to the one
+- **That release: v0.49b** (`ORCBUILD=56f82469`), built from this repo's source. The image is identical to the one
   running on the author's Fire except for its build id, and every test suite passes on this repo's files.
 - **Checked on the author's Fire:** after the update the computer sees all three ports; host mode on and off, with
   presses arriving on port 3 as Akai's notes / CCs and none on port 1; the host's pad colours landing in the Fire's
