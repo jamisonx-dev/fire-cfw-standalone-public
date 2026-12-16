@@ -4,6 +4,22 @@ const char *const COND_NAME[C_COUNT] = {"--", "1:2", "2:2", "1:3", "2:3", "3:3",
 static const uint8_t COND_A[C_COUNT] = {0, 1, 2, 1, 2, 3, 1, 2, 3, 4};
 static const uint8_t COND_B[C_COUNT] = {0, 2, 2, 3, 3, 3, 4, 4, 4, 4};
 
+bool step_nudge(step_t *v, int delta)
+{
+    int old = step_offset(v);
+    int next = old + delta;
+    /* A loose recording beyond the knob range can move back gradually. */
+    int upper = old > SHIFT_LIMIT ? old : SHIFT_LIMIT;
+    if (next > upper) next = upper;
+    if (next < -SHIFT_LIMIT) next = -SHIFT_LIMIT;
+    if (old == next) return false;
+    v->cond &= ~STEP_TIMING;
+    if (next < 0) v->cond |= STEP_EARLY;
+    if (next > 0 && next <= SHIFT_LIMIT) v->cond |= STEP_LATE;
+    v->off = (uint8_t)(next < 0 ? -next : next);
+    return true;
+}
+
 bool cond_ok(int c, uint32_t iter, bool fill)
 {
     switch (c) {

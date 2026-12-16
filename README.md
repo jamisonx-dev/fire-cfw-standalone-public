@@ -2,6 +2,13 @@
 
 -*even better than what I wanted this thing to be in the first place* - 
 
+**Unreleased STEP controls** ([user guide](fw/fireseq/USER_GUIDE.md#step-editing-quick-reference) · [test results](fw/fireseq/STEP_EDIT_TESTS.md))
+
+Hold a step and turn knob 4 for timing. Gate, TIE and SLIDE move to page 2.
+Hold a row button and turn knob 4 to move the whole track in this pattern.
+Use SHIFT with the row button for note/CC selection. Push SELECT on the step grid
+to audition edits. BROWSER > Note Map assigns drum notes from a chosen root.
+
 **The Akai Fire is now a standalone sequencer/controller/control surface, and includes:**
 
 - internal clock with clock out and external sync
@@ -18,7 +25,7 @@
 
 - any sequencer track can be of any length from 1 to 128 steps, adjustable on the fly by pressing ALT+the desired last step for that row. tracks can stretch up to 8 pages in length if needed (use GRID + & - to move through pages)
 
-- accents, probability, ratchets, step conditions: hold a step, then turn the knobs to adjust the likelihood that it will sound, ratcheting, and gate length. press the grey MODE while holding a pad and the the knobs become options related to the step's midi cc output, chords for melodic tracks, etc. accents can be adjusted by pressing SHIFT+step to cycle between strong, soft, and normal, or simply hold the pads down and adjust velocity via the select encoder. 
+- accents, probability, ratchets, step conditions: hold a step, then turn the knobs to adjust the likelihood that it will sound, ratcheting, and timing (knob 4, ±64/128 of a step, hold the pad then SHIFT for increments of 8). press the grey MODE while holding a pad for conditions, midi cc output, chords for melodic tracks, and gate length (knob 4, including TIE and SLIDE). accents can be adjusted by pressing SHIFT+step to cycle between strong, soft, and normal, or simply hold the pads down and adjust velocity via the select encoder.
 
 - 4 independent view windows in the step sequencer via the grey MODE button, each with its own set of 4 mappable knobs
 

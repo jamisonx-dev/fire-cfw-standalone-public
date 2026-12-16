@@ -49,14 +49,14 @@ M = [  # (file, old, new)
  ('main.c', '    if (ext_clock) return;                          /* an external clock owns the tempo */', '    /* (external clock ignored) */'),
  ('main.c', 'int b = ctl_tap(&tap_state, ms_ticks);', 'int b = 120;'),
  ('main.c', 'm->kind == MK_INFO || m->kind == MK_ROOM || m->kind == MK_ABOUT) return;', 'm->kind == MK_INFO || m->kind == MK_ABOUT) return;'),
- ('main.c', 'for (int k = 0; k < MINFO_ALL; k++) if (MINFO[k].grp == menu_grp) n++;', ''),
- ('main.c', 'info_it.name = MINFO[k].name; info_it.grp', 'info_it.grp'),
+ ('main.c', 'for (const char *p = help_page(menu_grp); *p; p += strlen(p) + 1) n++;', ''),
+ ('main.c', 'info_it.name = p; info_it.grp', 'info_it.grp'),
  ('main.c', 'int b = kb_base() + (idx == IN_GRID_R ? 12 : -12);', 'int b = kb_base() + (idx == IN_GRID_R ? 1 : -1) * (fire_held(IN_SHIFT) ? 1 : 12);'),
  ('main.c', '                    status_brief(slot_msg); continue;', '                    cat(status_line, slot_msg); dirty = true; continue;'),
  ('main.c', 'm->kind == MK_INFO || m->kind == MK_ROOM || m->kind == MK_ABOUT) return;', 'm->kind == MK_INFO || m->kind == MK_ROOM) return;'),
  ('main.c', 'crash_about_value(m->n, &crash_boot, t4_note.magic', 'crash_about_value(m->n, 0, t4_note.magic'),
- ('main.c', '    {"About",       0, MK_SUB,    0, 17, 0, 0},', '    {"About",       0, MK_SUB,    0, 16, 0, 0},'),
- ('main.c', '    {"PC",       17, MK_ABOUT, 0, ABOUT_PC, 0, 0},      {"LR",       17, MK_ABOUT, 0, ABOUT_LR, 0, 0},\n    {"Crashes",  17, MK_ABOUT, 0, ABOUT_TOTAL, 0, 0},   {"Uptime",   17, MK_ABOUT, 0, ABOUT_UPTIME, 0, 0},', '    {"Crashes",  17, MK_ABOUT, 0, ABOUT_TOTAL, 0, 0},   {"Uptime",   17, MK_ABOUT, 0, ABOUT_UPTIME, 0, 0},\n    {"PC",       17, MK_ABOUT, 0, ABOUT_PC, 0, 0},      {"LR",       17, MK_ABOUT, 0, ABOUT_LR, 0, 0},'),
+ ('main.c', '    {"About",       0, MK_SUB,    17, 0, {0}},', '    {"About",       0, MK_SUB,    16, 0, {0}},'),
+ ('main.c', '    {"PC",       17, MK_ABOUT, ABOUT_PC, 0, {0}},      {"LR",       17, MK_ABOUT, ABOUT_LR, 0, {0}},\n    {"Crashes",  17, MK_ABOUT, ABOUT_TOTAL, 0, {0}},   {"Uptime",   17, MK_ABOUT, ABOUT_UPTIME, 0, {0}},', '    {"Crashes",  17, MK_ABOUT, ABOUT_TOTAL, 0, {0}},   {"Uptime",   17, MK_ABOUT, ABOUT_UPTIME, 0, {0}},\n    {"PC",       17, MK_ABOUT, ABOUT_PC, 0, {0}},      {"LR",       17, MK_ABOUT, ABOUT_LR, 0, {0}},'),
  ('main.c', 'uint32_t room = steps_room();', 'uint32_t room = ST_POOL;'),
  ('main.c', 'room / ST_MEL_SIZE', 'room / ST_DRUM_SIZE'),
  ('main.c', 'ratq[q].vel = tvel;', 'ratq[q].vel = LEVEL_VEL[lv];'),
@@ -82,7 +82,7 @@ M = [  # (file, old, new)
  ('main.c', '    undo_begin(P, true);', '    undo_begin(P, false);'),
  ('main.c', '            undo_begin(CURPAT, false);', '            /* undo_begin(CURPAT, false); */'),
  ('main.c', '        undo_begin(to, false);', '        /* undo_begin(to, false); */'),
- ('main.c', 'if (undo_open && held_pad < 0 && !(undo_rec && rec_arm && (playing || ext_playing))) undo_open = false;', 'if (undo_open && held_pad < 0 && !(rec_arm && (playing || ext_playing))) undo_open = false;'),
+ ('main.c', 'if (undo_open && held_pad < 0 && held_row < 0 && !(undo_rec && rec_arm && (playing || ext_playing))) undo_open = false;', 'if (undo_open && held_pad < 0 && held_row < 0 && !(rec_arm && (playing || ext_playing))) undo_open = false;'),
  ('main.c', 'if (fire_held(IN_SHIFT)) { undo_do(); break; }', 'if (fire_held(IN_SHIFT) && 0) { undo_do(); break; }'),
  ('main.c', '    cancel_save_of(KIND_PAT(p));                    /* a save of p reads', '    /* a save of p reads'),
  ('main.c', 'if (undo_gok) { undo_cur ^= 1; undo_pat = p; }', 'if (1) { undo_cur ^= 1; undo_pat = p; }'),
@@ -171,7 +171,7 @@ M = [  # (file, old, new)
  ('main.c', '        led_set(LED_CHANNEL, knob_page == 0 ? 5 : 0);', '        led_set(LED_CHANNEL, knob_page == 0 ? 5 : 1);'),
  ('main.c', 'mode == MODE_CHORD ? (((ms_ticks / 300) & 1) ? 7 : 2) : 1);', 'mode == MODE_CHORD ? (((ms_ticks / 300) & 1) ? 7 : 2) : 0);'),
  ('main.c', '    dirty = true;                                   /* paint() + render() draw the sequencer again */', '    /* paint() + render() draw the sequencer again */'),
- ('main.c', '    {"Host mode",   0, MK_ACT,    0, 0, 0, menu_host_now},', '    {"Host mode",   0, MK_ACT,    0, 0, 0, menu_surface_now},'),
+ ('main.c', '    {"Host mode",   0, MK_ACT,    0, 0, .act = menu_host_now},', '    {"Host mode",   0, MK_ACT,    0, 0, .act = menu_surface_now},'),
  ('main.c', '            if (!fader_mode() && mode != MODE_UNI) mode_before_faders = mode;', '            mode_before_faders = mode;'),
  ('main.c', '#define UNI_LAYER_BTN IN_SHIFT', '#define UNI_LAYER_BTN IN_ALT'),
  ('main.c', 'live[pad].cc = rel == UREL_CC; live[pad].off = p.off; live[pad].on = true;', 'live[pad].cc = rel == UREL_CC; live[pad].off = 0; live[pad].on = true;'),
@@ -255,7 +255,8 @@ M = [  # (file, old, new)
  ('main.c', '            if (got) ctl_hold_turned(&hold);', '            if (0) ctl_hold_turned(&hold);'),
  ('main.c', '            step_vel_turn(d * (fire_held(IN_ALT) ? 10 : 1));', '            step_vel_turn(d);'),
  ('main.c', '        } else if (mode == MODE_STEP && hold.n && held_row < 0 && !picker_on()) {', '        } else if (0) {'),
- ('main.c', '        sv.vel = (uint8_t)ctl_vel_turn(ctl_step_vel(LEVEL_VEL[sv.b & 3], sv.vel), d);', '        sv.vel = (uint8_t)ctl_vel_turn(sv.vel, d);'),
+ ('main.c', 'if (i == hold.n - 1 && old != sv.vel)', 'if (old != sv.vel)'),
+ ('main.c', '        sv.vel = (uint8_t)ctl_vel_turn(old, d);', '        sv.vel = (uint8_t)ctl_vel_turn(sv.vel, d);'),
  ('main.c', '    ctl_hold_turned(&hold);                         /* letting go must not erase them */', ''),
  ('main.c', ' || fire_knob_pending(3) || fire_encoder_pending()))', ' || fire_knob_pending(3)))'),
  ('main.c', ' : LV_ACCENT)); sv.vel = 0;', ' : LV_ACCENT));'),
@@ -392,7 +393,7 @@ M = [  # (file, old, new)
  # v0.47
  ('main.c', 'else if (step_mod()) { scroll_tracks(d * VIEW_ROWS); step_used = true; }', 'else if (step_mod()) { scroll_tracks(d); step_used = true; }'),
  ('main.c', 'else if (step_mod()) { scroll_tracks(d * VIEW_ROWS); step_used = true; }', 'else if (step_mod()) { scroll_tracks(d * VIEW_ROWS); }'),
- ('main.c', '{ jump_tracks(); step_used = true; }\n            break;', '{ jump_tracks(); }\n            break;'),
+ ('main.c', '{ jump_tracks(); step_used = true; }', '{ jump_tracks(); }'),
  ('main.c', 'view_top = view_top < DTRACKS + XTRACKS ? DTRACKS + XTRACKS : 0;', 'view_top = view_top ? 0 : DTRACKS;'),
  ('main.c', 'if (step_down && !step_used && mode == MODE_STEP', 'if (step_down && mode == MODE_STEP'),
  # v0.49c (public issue 7): STEP in the song editor
@@ -453,7 +454,7 @@ M = [  # (file, old, new)
  ('main.c', '                    memset(G.cslot[c], 0, 3); G.cslot4[c] = 0;', '                    G.cslot4[c] = 0;'),
  ('main.c', 'G.cslot4[c] = 0; edited_global();', 'edited_global();'),
  ('main.c', '            set_mode(picker_on() ? MODE_NOTE : uni_note_next(mode, note_last, MODE_NOTE, MODE_CHORD));\n            break;', '            break;'),
- ('main.c', 'led_set(LED_NOTE_Y, mode == MODE_NOTE ? 7 : mode == MODE_CHORD ? (((ms_ticks / 300) & 1) ? 7 : 2) : 1);', 'led_set(LED_NOTE_Y, mode == MODE_NOTE ? 7 : 1);'),
+ ('main.c', 'led_set(LED_NOTE_Y, mode == MODE_NOTE ? 7 : mode == MODE_CHORD ? (((ms_ticks / 300) & 1) ? 7 : 2) : mode == MODE_STEP && audition_on ? 4 : 1);', 'led_set(LED_NOTE_Y, mode == MODE_NOTE ? 7 : 1);'),
  # v0.43 4-note chords
  ('main.c', '        solo_to(solo_snap);\n', ''),   # back would not bring the solo back
  ('main.c', '    for (int t = 0; t < TRACKS; t++) mute_set(t, on);\n    solo_to(0);', '    for (int t = 0; t < TRACKS; t++) mute_set(t, on);'),
@@ -501,12 +502,12 @@ M = [  # (file, old, new)
  ('main.c', 'if (v.held && nr == 1 && !roll_c1[t]) gate', 'if (0) gate'),   # held times never play
  ('main.c', 'uint32_t dly = v.off && !hold_of(v.cond) ? units_us(v.off, cur_step_us()) : 0;', 'uint32_t dly = 0;'),   # always on the grid
  ('main.c', 'uint32_t dly = v.off && !hold_of(v.cond) ?', 'uint32_t dly = v.off ?'),   # a TIE gets an end
- ('main.c', '            if (!dly) add_off(notes[i], ch, now + gate, (uint8_t)(t + 1));', '            add_off(notes[i], ch, now + gate, (uint8_t)(t + 1));'),   # ends before it starts
+ ('main.c', '        if (!dly) add_off(notes[i], ch, now + gate, (uint8_t)(t + 1));', '        add_off(notes[i], ch, now + gate, (uint8_t)(t + 1));'),   # ends before it starts
  ('main.c', 'ratq[q].at_us = now + dly + (uint32_t)k * sub;', 'ratq[q].at_us = now + (uint32_t)k * sub;'),
  ('main.c', 'if (muted(t)) { if (held_notes[t].n) play_release(&held_notes[t], &OUT); continue; }', 'if (muted(t)) { continue; }'),   # a mute leaves a TIE hanging
  ('main.c', 'G.rec_loose ? loose_step(r, tr, S, W, now, &off) :', 'G.rec_loose ? r :'),   # quantize off does nothing
- ('main.c', '            v.off = off; v.held = 0; v.cond &= 0x3F;', '            v.off = off; v.cond &= 0x3F;'),   # an old held time survives a re-record
- ('main.c', '            v.off = off; v.held = 0; v.cond &= 0x3F;', '            v.off = off; v.held = 0;'),   # a recorded note keeps an old TIE
+ ('main.c', '            v.off = off; v.held = 0; v.cond &= 0x0F;', '            v.off = off; v.cond &= 0x0F;'),   # an old held time survives a re-record
+ ('main.c', '            v.off = off; v.held = 0; v.cond &= 0x0F;', '            v.off = off; v.held = 0;'),   # a recorded note keeps an old TIE
  ('main.c', 'v.vel = vel; v.off = off;', 'v.vel = vel;'),   # drums always on the grid
  ('main.c', '        if (ok && key) rec_pend_add(key, t, P, s, note, now);\n', ''),
  ('main.c', '    if (iv && iv != v.ch2 && iv != v.ch3 && iv != v.ch4) return;', '    (void)iv;'),   # writes over a re-recorded step
@@ -521,7 +522,7 @@ M = [  # (file, old, new)
  ('main.c', '((uint16_t)(0x800u | (uint16_t)(c) << 7 | (n)))', '((uint16_t)(0x100u | (uint16_t)(c) << 7 | (n)))'),   # channels 1 / 3 collide
  ('main.c', '    for (int i = 0; i < NRECP; i++) if (recp[i].key) rec_finish(i, us_now());', '    (void)recp;'),
  ('main.c', '            sv.held = 0;                            /* v0.49', '            /* v0.49'),   # the gate knob does nothing on a recorded note
- ('main.c', '{"Quantize",    0, MK_ENUM,   &G.rec_loose, 2, NM_QUANT, 0},', '{"Quantize",    2, MK_ENUM,   &G.rec_loose, 2, NM_QUANT, 0},'),   # back on Playing
+ ('main.c', '{"Quantize",    0, MK_ENUM,   2, &G.rec_loose, .names = NM_QUANT},', '{"Quantize",    2, MK_ENUM,   2, &G.rec_loose, .names = NM_QUANT},'),   # back on Playing
  # v0.49 UNIVERSAL (issue 5)
  ('main.c', 'if (row >= 0 && mode == MODE_UNI) { uni_button(row, down); continue; }', 'if (row >= 0 && mode == MODE_UNI) continue;'),   # buttons dead again
  ('main.c', '        if (row >= 0 && !down && ubr[row].on) uni_btn_off(row);', ''),   # a held button never ends

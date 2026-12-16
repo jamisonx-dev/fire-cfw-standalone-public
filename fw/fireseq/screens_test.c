@@ -65,15 +65,15 @@ int main(void)
     draw_clear(); scr_header(&h4); scr_faders(f2);
     save(5);
 
-    /* 6, 7: a held melodic step; a held drum step (TIE) */
+    /* 6, 7: a held melodic step; a late drum step */
     draw_clear();
     scr_head_t h6 = {"PAT 3", 120, 50, 0, false, false, "M1 step 5", "pg1"};
-    scr_step_t st = {3, 50, true, "C#2 (37)", 0, 75};
+    scr_step_t st = {3, 50, true, "C#2 (37)", -32};
     scr_header(&h6); scr_step_bars(&st);
     save(6);
     draw_clear();
     scr_head_t h7 = {"PAT 3", 120, 50, 0, true, false, "T2 step 9", "pg1"};
-    scr_step_t st2 = {1, 100, false, "", 1, 0};
+    scr_step_t st2 = {1, 100, false, "", 12};
     scr_header(&h7); scr_step_bars(&st2);
     save(7);
 

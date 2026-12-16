@@ -144,9 +144,11 @@ void scr_step_bars(const scr_step_t *s)
     put_int(b, s->chance); draw_text(106, y, b, 1);
     if (s->mel) { y = row_y(2); draw_text(0, y, "1C note", 1); draw_text(66, y, s->note, 1); }
     y = row_y(3);
-    if (s->hold == 1) { draw_text(0, y, "1D gate", 1); draw_text(66, y, "tie", 1); }
-    else if (s->hold == 2) { draw_text(0, y, "1D gate", 1); draw_text(66, y, "slide", 1); }
-    else { draw_text(0, y, "1D gate%", 1); bar(64, 104, y, s->gate, 100); put_int(b, s->gate); draw_text(106, y, b, 1); }
+    draw_text(0, y, "1D timing", 1);
+    char *value = b;
+    if (s->offset > 0) *value++ = '+';
+    put_str(put_int(value, s->offset), "/128");
+    draw_text(66, y, b, 1);
 }
 
 void scr_popup(const char *title, int value, const char *unit, int v, int lo, int hi, bool star)
