@@ -118,6 +118,19 @@ Timers: TIM2 = 1 MHz free-running step clock, TIM4 = 2 kHz chain refresh, SysTic
 - **All of a step's MIDI messages go to USB in one write.** One write per note made the first go
   out alone and the rest a USB frame later (2-6 ms spread, measured).
 
+### Manual timing on the STEP grid
+
+The current record layout still uses 5 bytes per drum hit and 11 per melodic hit.
+The low four bits of `cond` select the condition and bits 6–7 retain TIE/SLIDE.
+Bits 4 and 5 flag a manual late or early hit. The start byte holds the magnitude.
+An untagged start keeps its original loose-recording meaning. Older builds cannot
+interpret the direction flags, so keep a backup before switching firmware.
+
+The scheduler queues one late and one upcoming early event per track. Each event
+carries the whole step. The regular note and ratchet queues handle playback once it
+fires. The next boundary suppresses a hit that already played early. See the
+[validation notes](fireseq/STEP_EDIT_TESTS.md) for host and hardware coverage.
+
 ### Steps in RAM (`steps.c`, v0.10)
 
 Only lit steps take memory. Each (pattern, track) has a 128-bit map of which steps are lit, and its

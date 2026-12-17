@@ -7,7 +7,7 @@
 #include "screens.h"
 
 static int fails, checks;
-#define EXPECTED 23                              /* the number of checks a full run makes: a drift fails the run */
+#define EXPECTED 25                              /* the number of checks a full run makes: a drift fails the run */
 #define CHECK(c, msg) do { checks++; if (!(c)) { printf("FAIL: %s\n", msg); fails++; } } while (0)
 
 static void save(int n)
@@ -25,6 +25,22 @@ static int lit(int x0, int y0, int x1, int y1)
     return n;
 }
 
+static void check_edit_line(const scr_head_t *h, const char *line)
+{
+    uint8_t actual[sizeof fb];
+    draw_clear();
+    scr_header(h, true);
+    memcpy(actual, fb, sizeof fb);
+    draw_clear();
+    scr_head_t plain = *h;
+    plain.ctx = plain.status = "";
+    plain.clk = 0;
+    plain.swing = 50;
+    scr_header(&plain, false);
+    draw_text(10, 10, line, 1);
+    CHECK(strlen(line) <= 19 && !memcmp(actual, fb, sizeof fb), line);
+}
+
 int main(void)
 {
     static const char *const NAME[4] = {"T1", "T2", "T3", "M1"};
@@ -36,7 +52,7 @@ int main(void)
     /* 1: playing, mid-bar, a status message */
     draw_clear();
     scr_head_t h = {"PAT 3>4", 120, 50, 0, true, true, "P1/4", "rec>T4"};
-    scr_header(&h); scr_tracks(NAME, lv, muted, (int8_t[4]){6, 6, 6, 6});
+    scr_header(&h, false); scr_tracks(NAME, lv, muted, (int8_t[4]){6, 6, 6, 6});
     save(1);
     CHECK(lit(0, 0, 127, 19) > 0 && lit(0, 20, 127, 63) > 0, "header and body both drawn");
 
@@ -45,37 +61,41 @@ int main(void)
     for (int c = 8; c < 16; c++) lv2[3][c] = 255;               /* M1 is 8 steps long */
     draw_clear();
     scr_head_t h2 = {"PAT 12", 96, 58, 2, false, false, "P2/8", "song off"};
-    scr_header(&h2); scr_tracks(NAME16, lv2, (uint8_t[4]){0, 0, 0, 0}, (int8_t[4]){-1, -1, -1, -1});
+    scr_header(&h2, false); scr_tracks(NAME16, lv2, (uint8_t[4]){0, 0, 0, 0}, (int8_t[4]){-1, -1, -1, -1});
     save(2);
     CHECK(lit(0, 0, 127, 63) > 0, "second main view drawn");
 
     /* 3: song mode (long left text pushes the tempo right), clock out */
     draw_clear();
     scr_head_t h3 = {"S3/12 P5 2/4>S4", 128, 50, 1, true, false, "P1/2", "copy>P7"};
-    scr_header(&h3); scr_tracks(NAME, lv, muted, (int8_t[4]){15, 3, 15, 7});   /* polymeter: each track's own position */
+    scr_header(&h3, false); scr_tracks(NAME, lv, muted, (int8_t[4]){15, 3, 15, 7});   /* polymeter: each track's own position */
     save(3);
 
     /* 4: faders */
     scr_fader_t f[4] = {{1, 1, 7, 100}, {1, 2, 74, 64}, {1, 3, 1, 12}, {1, 4, 11, 127}};
     draw_clear();
     scr_head_t h4 = {"PAT 3", 120, 50, 0, false, false, "FADERS", "F1-4/16"};
-    scr_header(&h4); scr_faders(f);
+    scr_header(&h4, false); scr_faders(f);
     save(4);
     scr_fader_t f2[4] = {{1, 14, 7, 100}, {1, 15, 7, 64}, {1, 16, 7, 12}, {0, 0, 0, 0}};
-    draw_clear(); scr_header(&h4); scr_faders(f2);
+    draw_clear(); scr_header(&h4, false); scr_faders(f2);
     save(5);
 
-    /* 6, 7: a held melodic step; a held drum step (TIE) */
+    /* 6, 7: a held melodic step; a late drum step */
     draw_clear();
-    scr_head_t h6 = {"PAT 3", 120, 50, 0, false, false, "M1 step 5", "pg1"};
-    scr_step_t st = {3, 50, true, "C#2 (37)", 0, 75};
-    scr_header(&h6); scr_step_bars(&st);
+    scr_head_t h6 = {"PAT 3", 120, 58, 2, false, false, "T24 #128", "v127 pg1"};
+    scr_step_t st = {3, 50, true, "C#2 (37)", -32};
+    scr_header(&h6, true); scr_step_bars(&st);
     save(6);
     draw_clear();
-    scr_head_t h7 = {"PAT 3", 120, 50, 0, true, false, "T2 step 9", "pg1"};
-    scr_step_t st2 = {1, 100, false, "", 1, 0};
-    scr_header(&h7); scr_step_bars(&st2);
+    scr_head_t h7 = {"PAT 3", 120, 58, 1, true, false, "16 sel", "v100-127 pg2"};
+    scr_step_t st2 = {1, 100, false, "", 12};
+    scr_header(&h7, true); scr_step_bars(&st2);
     save(7);
+
+    /* Compare every pixel of the edit line, including the final page digit. */
+    check_edit_line(&h6, "T24 #128 v127 pg1");
+    check_edit_line(&h7, "16 sel v100-127 pg2");
 
     /* 8, 9: popups */
     draw_clear(); scr_popup("TEMPO", 120, "bpm", 120, 40, 300, true); save(8);
@@ -141,7 +161,7 @@ int main(void)
         const char *dn[4] = {"WWWWWWWWWWWW", "", "Bass", "MASTER"};   /* a 12-character name (only 8 may show), an empty one */
         draw_clear();
         scr_head_t hd = {"PAT 3", 120, 50, 1, true, false, "DAW", "F6-9/9"};
-        scr_header(&hd); scr_fader_rows(df, dn);
+        scr_header(&hd, false); scr_fader_rows(df, dn);
         save(17);
         CHECK(lit(0, 22, 47, 29) > 0 && lit(48, 20, 59, 63) == 0, "DAW names: at most 8 characters (48 px), nothing between them and the bar");
         uint8_t got[sizeof fb];
@@ -164,7 +184,7 @@ int main(void)
     /* a header never writes below its rule, a status too long for the room is cut */
     draw_clear();
     scr_head_t hl = {"PAT 3>4", 120, 58, 2, true, true, "P1/4", "a very long status line indeed"};
-    scr_header(&hl);
+    scr_header(&hl, false);
     CHECK(lit(0, 20, 127, 63) == 0, "header stays above y=20");
     CHECK(lit(0, 10, 127, 18) > 0, "header line two drawn");
     printf("screens_test: %s (%d checks%s)\n", fails ? "FAILED" : "all passed", checks, checks == EXPECTED ? "" : " -- EXPECTED differs!");

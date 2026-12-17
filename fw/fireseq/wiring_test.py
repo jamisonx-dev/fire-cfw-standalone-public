@@ -5,7 +5,7 @@ import os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = open(os.path.join(HERE, "main.c"), encoding="utf-8").read().replace("\r\n", "\n")
-EXPECTED = 305
+EXPECTED = 311
 p = f = 0
 
 
@@ -106,10 +106,12 @@ check(re.search(r"case HC_COLORS:\s*case HC_SURFACE:\s*break;", code(body("host_
       "v0.36 0A / 0B (an older ORC arming the pad surface) are accepted and ignored")
 # ── v0.20: the menu's structure, knob banks, beat marks ──
 _mb = re.search(r"static const mitem_t MENU\[\] = \{(.*?)\n\};", SRC, re.S).group(1)
-_items = re.findall(r'\{"([^"]*)",\s*(\d+),\s*(MK_\w+),\s*[^,]+,\s*(\d+|[A-Z_]+),', _mb)
-# v0.40e: the shortcut lines live in MINFO ({"text", page}); they are MK_INFO items of their page
-_mi = re.search(r"static const minfo_t MINFO\[\] = \{(.*?)\n\};", SRC, re.S).group(1)
-_items += [(_nm, _pg, "MK_INFO", "0") for _nm, _pg in re.findall(r'\{"([^"]*)",\s*(\d+)\}', _mi)]
+_items = re.findall(r'\{"([^"]*)",\s*(\d+),\s*(MK_\w+),\s*(\d+|[A-Z_]+),', _mb)
+_help = re.search(r"static const char \*const help_pages\[\] = \{(.*?)\n\};", SRC, re.S).group(1)
+_pages = re.split(r"/\* page (\d+) \*/", _help)[1:]
+_rows = [(name, page) for page, block in zip(_pages[::2], _pages[1::2])
+         for name in re.findall(r'"([^"]*)\\0"', block)]
+_items += [(n, pg, "MK_INFO", "0") for n, pg in _rows]
 _npages = int(re.search(r"#define MENU_PAGES (\d+)", SRC).group(1))
 _pmax = int(re.search(r"#define MENU_PAGE_MAX (\d+)", SRC).group(1))
 _titles = re.findall(r'"([^"]*)"', re.search(r"MENU_TITLE\[MENU_PAGES\] = \{(.*?)\};", SRC, re.S).group(1))
@@ -120,17 +122,30 @@ for _nm, _pg, _kd, _n in _items:
     _count[int(_pg)] = _count.get(int(_pg), 0) + 1
 check(len(_titles) == _npages and len(_parents) == _npages and all(len(t) <= 10 for t in _titles),
       "every menu page has a title (<= 10 chars) and a parent")
-check(sorted(_subs) == [x for x in range(1, _npages) if x != 1]   # page 1 (Pi VU) retired in v0.36
+check(sorted(_subs) == list(range(1, _npages))
       and all(_parents[pg] == par for pg, par in _subs.items()),
       "every page is opened by exactly one item, and BROWSER goes back to the page that holds it")
+check(("Note Map", "0", "MK_SUB", "1") in _items
+      and [nm for nm, pg, _, _ in _items if pg == "1"] == ["Root Note", "Map Chromatic", "Map Major"],
+      "Note Map opens from BROWSER with the root first and both mapping actions")
 check(all(c <= _pmax for c in _count.values()) and all(len(_nm) <= 19 for _nm, _pg, _kd, _n in _items if _kd == "MK_INFO"),
       "no page holds more than MENU_PAGE_MAX items; every shortcut line fits beside the scroll bar (<= 19)")
 # (menu_count / menu_it carry a comment before their brace, which body() can't find: read that stretch of source)
 _menu_fns = code(SRC[SRC.index("static int menu_count(void)"):SRC.index("static void menu_value(")])
-check(len(re.findall(r'\{"[^"]*",\s*\d+\}', _mi)) == 95 and "MK_INFO" not in _mb
-      and "for (int k = 0; k < MINFO_ALL; k++) if (MINFO[k].grp == menu_grp) n++;" in _menu_fns
-      and "if (MINFO[k].grp == menu_grp && i-- == 0) { info_it.name = MINFO[k].name; info_it.grp = MINFO[k].grp; return &info_it; }" in _menu_fns,
-      "v0.40e: all 95 shortcut lines (v0.48: CHORD's 4 -> 3) are in MINFO, counted and handed out on their page")
+check(len(_rows) == 99 and "MK_INFO" not in _mb and list(map(int, _pages[::2])) == list(range(6, 16))
+      and all(block.rstrip().endswith(',') for block in _pages[1::2])
+      and "for (const char *p = help_page(menu_grp); *p; p += strlen(p) + 1) n++;" in _menu_fns
+      and "if (i-- == 0) { info_it.name = p; info_it.grp = menu_grp; return &info_it; }" in _menu_fns,
+      "all 99 shortcut lines are counted and read from the correct page")
+check("if (row_clear_ok() && fire_encoder_pending()) held_row_turned = true;" in _he
+      and "if (!is_cc(held_row_t)) trk_level_set(held_row_t, trk_level(held_row_t) + d);" in _he,
+      "row + SELECT scales the track without a mute on release, except CC tracks")
+check("if (row_knob4 == ROW_IDLE) row_knob4 = fire_held(IN_SHIFT) ? ROW_TYPE : ROW_SHIFT;" in _he
+      and "row_knob4 = ROW_IDLE; row_delta = 0;" in _he
+      and 0 <= _he.find("if (row_knob4 == ROW_SHIFT)") < _he.find("row_nudge(CURPAT, t, v);")
+      < _he.find("if (!fire_held(IN_SHIFT) || is_mel(t) || (v > 0) == is_cc(t))") < _he.find("G.cc_trk[t >> 3] ^=")
+      and "undo_begin(p, false);" in code(body("row_nudge")) and "edited_pattern(p);" in code(body("row_nudge")),
+      "row knob 4 shifts steps with undo, only SHIFT at the first turn allows note/CC changes")
 _grid = code(body("handle_events"))
 check("G.key_root = (uint8_t)((key_root()" not in _grid and "int b = kb_base() + (idx == IN_GRID_R ? 12 : -12);" in _grid,
       "v0.44 NOTE: GRID = an octave; SHIFT + GRID no longer moves the key (the key is CHORD mode's piano)")
@@ -215,7 +230,7 @@ check("if (step_down && !step_used && mode == MODE_STEP && !song_edit && !picker
       and "step_used = !(mode == MODE_STEP && !song_edit && !picker_on());" in _ev and "if (step_used) set_mode(MODE_STEP);" in _ev,
       "STEP tapped again (on the steps, no editor / surface / picker) flips the track volume faders on release (v0.47); from any other mode it goes to the steps at once")
 check("else if (step_mod()) { scroll_tracks(d * VIEW_ROWS); step_used = true; }" in _ev
-      and re.search(r"case IN_SELECT:\s*if \(pick_on\) \{[^}]*\}\s*else if \(step_mod\(\) && !fader_mode\(\)\) \{ jump_tracks\(\); step_used = true; \}\s*break;", code(_ev)) is not None
+      and re.search(r"case IN_SELECT:\s*if \(pick_on\) \{[^}]*\}\s*else if \(step_mod\(\) && !fader_mode\(\)\) \{ jump_tracks\(\); step_used = true; \}\s*else if \(mode == MODE_STEP", code(_ev)) is not None
       and "static bool step_mod(void) { return step_down && fire_held(IN_STEP); }" in SRC
       and "view_top = view_top < DTRACKS + XTRACKS ? DTRACKS + XTRACKS : 0;" in code(body("jump_tracks"))
       and _ev.find("else if (step_mod())") < _ev.find("int b = BPM + d * (fire_held(IN_ALT) ? 10 : 1);"),
@@ -243,12 +258,12 @@ check("if (fire_held(IN_ALT)) { tap_tempo(); break; }" in _stp
 # ── v0.26: the Memory page (how many steps fit) ──
 _mv = code(body("menu_value"))
 check("case MK_ROOM:" in _mv and "steps_room()" in _mv and "room / ST_DRUM_SIZE" in _mv and "room / ST_MEL_SIZE" in _mv
-      and "m->kind == MK_INFO || m->kind == MK_ROOM" in SRC and SRC.count("MK_ROOM, 0,") == 3
-      and '{"Memory",      0, MK_SUB,    0, 16, 0, 0}' in SRC,
+      and "m->kind == MK_INFO || m->kind == MK_ROOM" in SRC and sum(k == "MK_ROOM" for _, _, k, _ in _items) == 3
+      and '{"Memory",      0, MK_SUB,    16, 0, {0}}' in SRC,
       "Memory page: the top menu opens it, its 3 rows read steps_room() (drum 3 bytes, melodic 6), and SELECT on them changes nothing")
 # ── v0.35: BROWSER > About (version + the crash on record, for a tester's photo) ──
 _about = [(_nm, _n) for _nm, _pg, _kd, _n in _items if _kd == "MK_ABOUT"]
-check('{"About",       0, MK_SUB,    0, 17, 0, 0}' in SRC and all(_pg == "17" for _nm, _pg, _kd, _n in _items if _kd == "MK_ABOUT")
+check('{"About",       0, MK_SUB,    17, 0, {0}}' in SRC and all(_pg == "17" for _nm, _pg, _kd, _n in _items if _kd == "MK_ABOUT")
       and sorted(_n for _nm, _n in _about) == sorted(["ABOUT_VERSION", "ABOUT_BUILD", "ABOUT_CAUSE", "ABOUT_STAGE", "ABOUT_TOTAL",
                                                       "ABOUT_UPTIME", "ABOUT_PC", "ABOUT_LR", "ABOUT_MISREADS"])
       and _titles[17] == "About" and _parents[17] == 0,
@@ -276,7 +291,7 @@ check(re.search(r"if \(pad >= 0 && !down && live\[pad\]\.on\) \{[^}]*if \(pad_ho
       and "ms_ticks - up_ms[pad] >= pad_hold_ms()" in _pu and "live_release(pad);" in _pu and "if (!live[pad].on) return;" in _lr,
       "hold-off: a live pad's release waits PAD_HOLD_MS (off = at once), then live_release ends exactly that note")
 check("static const uint8_t PAD_HOLD_MS[6] = {0, 10, 20, 30, 40, 60};" in SRC and "#define PAD_HOLD_DEFAULT 2" in SRC
-      and '{"Pad release", 2, MK_ENUM,   &G.pad_hold, 6, NM_PADHOLD, 0}' in SRC
+      and '{"Pad release", 2, MK_ENUM,   6, &G.pad_hold, .names = NM_PADHOLD}' in SRC
       and "if (!G.pad_hold_v28) { G.pad_hold = PAD_HOLD_DEFAULT; G.pad_hold_v28 = 1; }" in loop,
       "hold-off: BROWSER > Playing > Pad release, 20 ms by default (also for a save from before it)")
 # ── v0.40: DRUM pressed again = MUTE mode (was the MPC remote, v0.28-v0.39) ──
@@ -295,7 +310,7 @@ check("if (live[q].on && !live[q].cc && live[q].chan == live[pad].chan" in _lr
       and "for (int i = 0; i < 4; i++) {" in _lr,
       "review fix: a held CC pad never blocks a note-off of the same number; v0.40 a chord pad ends all 3 notes, each only if no other held pad still sounds it")
 # ── v0.29: 32 tracks, CC tracks, undo, the roller ──
-_ps = code(body("play_step"))
+_ps = code(body("play_step")) + code(body("play_track"))
 _vt = [m.start() for m in re.finditer(r"view_top \+ ", code(SRC))]
 check(len(_vt) >= 9 and all(code(SRC)[i - 7:i] == "vtrack(" for i in _vt),
       "32 tracks: every display row -> track goes through vtrack (T1-T16, T17-T24, M1-M8)")
@@ -326,7 +341,7 @@ check(0 <= _ud.find("undo_take(p, spare)") < _ud.find("cancel_save_of(KIND_PAT(p
       "undo: keeps the redo, cancels a save of that pattern, THEN restores it, then saves it; a REC take running ends")
 check("if (undo_gok) { undo_cur ^= 1; undo_pat = p; }" in code(body("undo_edited")) and "if (undo_open && undo_gpat == p) { if (rec) undo_rec = true; return; }" in code(body("undo_begin")),
       "undo: only a snapshot that fitted becomes the undo point; one gesture = one snapshot")
-check("uint32_t gp = roll_g(t, g);" in _ps and "steps_read(CURPAT, t, track_pos(t, gp), &v)" in _ps and "gp / (uint32_t)tlen(CURPAT, t)" in _ps
+check("uint32_t gp = roll_g(t, g);" in _ps and "steps_read(CURPAT, t, track_pos(t, gp), &v)" in _ps and "gp / (uint32_t)tlen(pattern, t)" in _ps
       and "int nr = ctl_roll_hits(roll_c1[t] - 1);" in _ps and "if (!nr) nr = step_ratchet(v.b);" in _ps,
       "roller: each track plays its roll position (steps + conditions) and a 1/32-1/64 roll forces its hits; the real step counter is untouched")
 check("track_pos(t, roll_g(t, last))" in code(body("paint")) and "track_pos(t, roll_g(t, last))" in code(body("render")),
@@ -370,7 +385,7 @@ check("lv = vel < 80 ? LV_SOFT : vel < 114 ? LV_NORMAL : LV_ACCENT;" in _dp,
       "16 levels: a recorded hit lands at the nearest step level")
 check("mode == MODE_DRUM && (fire_held(IN_ALT) || pick_on) && k < 2" in _ev and "grid_layout[g] = v" not in _ev,
       "group edit: knob 1 channel, knob 2 pad 1's note, nothing else (no map knob)")
-check("if (undo_open && held_pad < 0 && !(undo_rec && rec_arm && (playing || ext_playing))) undo_open = false;" in _ev
+check("if (undo_open && held_pad < 0 && held_row < 0 && !(undo_rec && rec_arm && (playing || ext_playing))) undo_open = false;" in _ev
       and "undo_begin(P, true);" in code(body("record_step")),
       "review fix: only a REC take that recorded something stays one edit; plain edits while REC is armed are separate")
 check("if (pad >= 0 && down && (roll_ready() || (roll_pads && roll_shown()))) { roll_press(pad); continue; }" in _ev,
@@ -431,13 +446,23 @@ check("int to = uni_perform_next(mode, perf_last, MODE_FADER, MODE_UNI, MODE_DAW
       and "} else trkvol = trkvol_last;" in _sm,
       "v0.49b each mode button reopens the view it was left on (PERFORM: FADERS / UNIVERSAL / the DAW page, then a ring; NOTE: NOTE / CHORD; STEP: steps / track faders); DAW MODE does not count as the DAW page")
 _nt = _ev2[_ev2.find("case IN_NOTE:"):_ev2.find("case IN_DRUM:")]
+_sel = _ev2[_ev2.index("case IN_SELECT:"):_ev2.index("case IN_ALT:", _ev2.index("case IN_SELECT:"))]
+check("audition_on" not in _nt and "else if (mode == MODE_STEP && !song_edit && !trkvol && !picker_on()) {" in _sel
+      and 0 <= _sel.find("jump_tracks();") < _sel.find("audition_on = !audition_on;") < _sel.find("break;")
+      and "if (!was_lit) audition(" in _ev2 and "audition(t, n," in _ev2
+      and "audition(t, sv.note," in code(body("step_knob")),
+      "STEP: SELECT push toggles audition without switching mode, preview new steps and pitch edits")
+check("if (!audition_on || is_cc(t)) return;" in code(body("audition"))
+      and "i < PREVIEW" in code(body("add_off")) and "i < NOFFS" in code(body("seq_note_on"))
+      and "offs[PREVIEW].live = true;" in code(body("audition")),
+      "audition owns a separate off slot, cancelled by a matching sequencer hit")
 check("set_mode(picker_on() ? MODE_NOTE : uni_note_next(mode, note_last, MODE_NOTE, MODE_CHORD));" in _nt and _ev2.count("uni_note_next") == 1
       and "note_down_ms" not in code(SRC) and "KEYSET_MS" not in code(SRC)
       and "if (mode == m_fader) return m_uni;" in code(body("uni_perform_next", open(os.path.join(HERE, "uni.c")).read())),
       "v0.44 NOTE acts on the press again: the keyboard / CHORD (and back); no hold (the key page is gone); UNIVERSAL is PERFORM's second")
 check("keyset" not in code(SRC) and "paint_keyset" not in code(SRC) and "nl_scale(" not in code(SRC) and "nl_ov(" not in code(SRC),
       "v0.44 the key page (hold NOTE) and NOTE's layout choices are gone (the owner: CHORD mode's piano controls the key)")
-check("led_set(LED_NOTE_Y, mode == MODE_NOTE ? 7 : mode == MODE_CHORD ? (((ms_ticks / 300) & 1) ? 7 : 2) : 1);" in _C
+check("led_set(LED_NOTE_Y, mode == MODE_NOTE ? 7 : mode == MODE_CHORD ? (((ms_ticks / 300) & 1) ? 7 : 2) : mode == MODE_STEP && audition_on ? 4 : 1);" in _C
       and "led_set(LED_DRUM_Y, mode == MODE_DRUM ? 7 : 1);" in _C
       and "led_set(LED_PERFORM_Y, mode == MODE_FADER ? 7 : mode == MODE_UNI || mode == MODE_DAW ? (((ms_ticks / 300) & 1) ? 7 : 2) : 1);" in _C,
       "v0.40 every mode button's second view blinks its light: NOTE in CHORD, PERFORM in UNIVERSAL / the DAW page (v0.45: DRUM has no second view)")
@@ -688,7 +713,13 @@ check(re.search(r"else if \(mode == MODE_STEP && hold\.n && held_row < 0 && !pic
       and _sv.find("else if (fire_held(IN_SHIFT)) {             /* SHIFT + SELECT: tempo") < _sv.find("step_vel_turn(d * (fire_held(IN_ALT)"),
       "v0.40 SELECT with steps held = their velocity (ALT: x10); SHIFT + SELECT stays tempo")
 _vt2 = code(body("step_vel_turn"))
-check("for (int i = 0; i < hold.n; i++) {" in _vt2 and "sv.vel = (uint8_t)ctl_vel_turn(ctl_step_vel(LEVEL_VEL[sv.b & 3], sv.vel), d);" in _vt2
+check("if (i == hold.n - 1 && old != sv.vel)" in _vt2
+      and "audition(hold.e[i].t, sv.note, sv.vel);" in _vt2
+      and "audition(t, sv.note, LEVEL_VEL[sv.b & 3]);" in _sv
+      and "ctl_trk_vel(vel, trk_level(t))" in code(body("audition")),
+      "velocity preview uses the newest changed held step or SHIFT level and scales by track volume")
+check("for (int i = 0; i < hold.n; i++) {" in _vt2 and "int old = ctl_step_vel(LEVEL_VEL[sv.b & 3], sv.vel);" in _vt2
+      and "sv.vel = (uint8_t)ctl_vel_turn(old, d);" in _vt2
       and "ctl_hold_turned(&hold);" in _vt2 and "edited_pattern(CURPAT);" in _vt2,
       "v0.40 the velocity turn moves every held step from where it was (a level-only step starts at its level), then counts as an edit")
 check("if (hold.n && held_row < 0 && (fire_knob_pending(0) || fire_knob_pending(1) || fire_knob_pending(2) || fire_knob_pending(3) || fire_encoder_pending()))" in _sv
@@ -747,7 +778,7 @@ check("hostm = false;" in _lv and "leds_clear();" in _lv and "dirty = true;" in 
 check("for (int i = 0; i < IN_COUNT; i++) if (fire_held(i)) hostm_eat[i >> 3] |= (uint8_t)(1u << (i & 7));" in _en
       and 0 < _he2.find("hostm_eat[ei >> 3] &= (uint8_t)~(1u << (ei & 7));") < _he2.find("if (!(e & 0x80)) continue;") < _he2.find("if (hm_fl_input(e, m))"),
       "v0.33 an input already down when ORC mode begins (SELECT on the menu row) never sends the ORC a release it saw no press for")
-check('{"Host mode",   0, MK_ACT,    0, 0, 0, menu_host_now}' in SRC and "hostm_enter();" in code(body("menu_host_now"))
+check('{"Host mode",   0, MK_ACT,    0, 0, .act = menu_host_now}' in SRC and "hostm_enter();" in code(body("menu_host_now"))
 ,
       "v0.33 BROWSER > ORC mode is the host-mode toggle; PI VU cannot take the pads while it is on")
 # ---- v0.33b stability (the 2026-11-11 crashes = TIM4's entry instruction fetched with one bit wrong) ----
@@ -818,7 +849,7 @@ check("led_set(LED_CHANNEL, kb == 0 ? 5 : 0); led_set(LED_MIXER, kb == 1 ? 5 : 0
       and "led_set(LED_CHANNEL, knob_page == 0 ? 5 : 0); led_set(LED_MIXER, knob_page == 1 ? 5 : 0);" in _pt
       and "led_set(LED_CHANNEL, uni_ed_kpage == 0 ? 5 : 0); led_set(LED_MIXER, uni_ed_kpage == 1 ? 5 : 0);" in _pt
       and not re.search(r"led_set\(LED_(CHANNEL|MIXER|USER1|USER2), [^;]*: 1\)", _pt)
-      and "led_set(LED_NOTE_Y, mode == MODE_NOTE ? 7 : mode == MODE_CHORD ? (((ms_ticks / 300) & 1) ? 7 : 2) : 1);" in _pt and "btn_set" not in code(SRC),
+      and "led_set(LED_NOTE_Y, mode == MODE_NOTE ? 7 : mode == MODE_CHORD ? (((ms_ticks / 300) & 1) ? 7 : 2) : mode == MODE_STEP && audition_on ? 4 : 1);" in _pt and "btn_set" not in code(SRC),
       "v0.34c of the four lights beside KNOB MODE only the selected one is lit (the rest OFF, not dim); the mode buttons keep their dim idle light")
 # ---- v0.36 DAW mode (daw.c = the MCU / HUI translator, tested by daw_test.c) ----
 _dp = code(body("daw_in_packet"))
@@ -868,7 +899,7 @@ check('status_brief("DAW off");' in _dl and 'cat(status_line, "DAW off")' not in
       and "if (brief_msg && str_eq(status_line, brief_msg)) { status_line[0] = 0; dirty = true; }" in _bt
       and "(int32_t)(ms_ticks - brief_until) < 0) return;" in _bt,
       "v0.37d 'DAW off' / 'paint off' clear themselves after BRIEF_MS, and only if no other message replaced them")
-check('{"MCU/HUI/DAW", 0, MK_ACT,    0, 0, 0, menu_dawm_now},' in SRC and '{"DAW protocol",0, MK_ENUM,   &G.daw_proto, 3, NM_DAWP, 0},' in SRC
+check('{"MCU/HUI/DAW", 0, MK_ACT,    0, 0, .act = menu_dawm_now},' in SRC and '{"DAW protocol",0, MK_ENUM,   3, &G.daw_proto, .names = NM_DAWP},' in SRC
       and "daw.c" in open(os.path.join(HERE, "Makefile")).read(),
       "v0.36 BROWSER > MCU/HUI/DAW / DAW protocol (auto, MCU, HUI; saved); daw.c is in the build")
 
@@ -930,7 +961,7 @@ _pp = code(body("pm_paint"))
 check("hm_duty(rgb[j], &m, &f);" in _pp and "led_level[i] = m; led_fine[i] = f;" in _pp
       and "paint_pad_rgb(paint_cv, pad, paint_cur, pal, rgb);" in _pp,
       "v0.37 the canvas goes through ORC mode's colour curve (both LED slots)")
-check('{"Paint",       0, MK_ACT,    0, 0, 0, menu_paint_now},' in SRC and "paint.c" in open(os.path.join(HERE, "Makefile")).read(),
+check('{"Paint",       0, MK_ACT,    0, 0, .act = menu_paint_now},' in SRC and "paint.c" in open(os.path.join(HERE, "Makefile")).read(),
       "v0.37 BROWSER > Paint; paint.c is in the build")
 # ---- v0.39 the last crash kept in FLASH (kind 61): it survives unplugging ----
 _mb = code(body("main"))
@@ -973,7 +1004,7 @@ check("static global_t G_saved;" not in SRC and "if (global_dirty && g_sum(&G) =
       "v0.39s skipping an identical settings save compares a checksum (FNV-1a) set at all three places the copy was")
 check("_Static_assert(sizeof offs[0] == 8 && sizeof ratq[0] == 12" in SRC and "static struct { uint32_t at_us; uint8_t note, chan; bool live; uint8_t tk1; } offs[NOFFS];" in SRC
       and "static struct { uint32_t at_us, gate_us; uint8_t note, chan, vel, tk1; } ratq[NRATQ];" in SRC
-      and "add_off(notes[i], ch, now + gate, (uint8_t)(t + 1));" in code(body("play_step")) and "ratq[q].tk1 = (uint8_t)(t + 1);" in code(body("play_step"))
+      and "add_off(notes[i], ch, now + gate, (uint8_t)(t + 1));" in code(body("play_track")) and "ratq[q].tk1 = (uint8_t)(t + 1);" in code(body("play_track"))
       and "add_off(ratq[i].note, ratq[i].chan, now + ratq[i].gate_us, ratq[i].tk1);" in code(SRC) and ".live" not in "".join(re.findall(r"ratq\[\w+\]\.\w+", code(SRC))),
       "v0.39s the note-off and ratchet queues stay packed (32-bit times first); v0.41 each entry knows its track (tk1, in the spare byte)")
 check("strcmp(" not in code(SRC) and "while (*a && *a == *b) { a++; b++; } return *a == *b;" in code(body("str_eq")),
@@ -1005,7 +1036,7 @@ check(_hc.find("if (flm && !flm_host_ok((uint8_t)h.cmd)) return;") < _hc.find("s
       and all(c in _ok for c in ("HC_HELLO", "HC_CRASH", "HC_STATUS", "HC_PEEK", "HC_INPUT"))
       and not any(c in _ok for c in ("HC_HOSTM", "HC_QUEUE", "HC_UBEGIN", "HC_DAWN", "HC_BARS", "HC_GAMMA")),
       "v0.39f our SysEx in FL Studio mode: read-only / test commands only, nothing that takes the Fire from FL")
-check('{"Start as",    0, MK_ENUM,   &G.start_as, 2, NM_STARTAS, 0},' in SRC
+check('{"Start as",    0, MK_ENUM,   2, &G.start_as, .names = NM_STARTAS},' in SRC
       and 'static const char *const NM_STARTAS[2] = {"FLAME", "FL Studio"};' in SRC
       and "if (menu_edit) { menu_edit = false; menu_edit_done(menu_it(menu_sel)); }" in code(SRC)   # menu_back / menu_push: a comment before
       and "else { menu_edit = !menu_edit; if (!menu_edit) menu_edit_done(m); }" in code(SRC)       # their brace hides them from body()
@@ -1104,8 +1135,8 @@ check('const char *L[4] = {"1 clear (+ back)", "2 mute all (+ back)", cl, tl};' 
       and "for (int k = 0; k < chain_n && o - cl < 16; k++)" in _mu,
       "v0.43 MUTE screen: row 1 (clear), row 2 (mute all), the chain (or how to make one), row 4's timing; ALT held = the choke group's help")
 # ---- v0.41 MUTE mode: choke groups, chains, the launcher, mute all ----
-_ps41 = code(body("play_step")); _ch41 = code(body("choke"))
-check(0 <= _ps41.find("if (!nn) { held_since[t] = g; continue; }") < _ps41.find("choke(t);") < _ps41.find("add_off(notes[i], ch, now + gate")
+_ps41 = code(body("play_step")) + code(body("play_track")); _ch41 = code(body("choke"))
+check(0 <= _ps41.find("if (!nn) { held_since[t] = g; return; }") < _ps41.find("choke(t);") < _ps41.find("add_off(notes[i], ch, now + gate")
       and "if (u == t || mgrp_get(G.mgrp, trk_disp(u)) != gi) continue;" in _ch41 and "int gi = mgrp_get(G.mgrp, trk_disp(t));" in _ch41
       and "if (offs[i].live && offs[i].tk1 == u + 1) { batch_add((uint8_t)(0x80 | offs[i].chan), offs[i].note, 0); offs[i].live = false; }" in _ch41
       and "if (held_notes[u].n) play_release(&held_notes[u], &OUT);" in _ch41 and "if (ratq[i].tk1 == u + 1) ratq[i].tk1 = 0;" in _ch41
@@ -1132,7 +1163,7 @@ check("int f = kb_fn(c, b, k), i = f == KB_SWING ? 0 : f == KB_TEMPO ? 1 : f == 
       "v0.42 a knob's list: swing, tempo, pad velocity, CC 1-127 (BROWSER > Knobs and mapping share kb_fn_step)")
 check("#define LIVE_VEL pad_velocity()" in SRC and "return G.pad_vel >= 1 && G.pad_vel <= 127 ? G.pad_vel : 100;" in SRC
       and "G.pad_vel = (uint8_t)(x < 1 ? 1 : x > 127 ? 127 : x);" in _ev42 and "case MK_PADVEL: { int x = pad_velocity() + d * big;" in code(SRC)
-      and '{"Pad velocity", 2, MK_PADVEL, 0, 0, 0, 0},' in SRC,
+      and '{"Pad velocity", 2, MK_PADVEL, 0, 0, {0}},' in SRC,
       "v0.42 the live pads' velocity: BROWSER > Playing and a knob function set the same saved byte (0 = 100); SHIFT stays the accent")
 check("led_set(LED_PATSONG_G, G.song_on ? 7 : 0);" in code(body("paint"))
       and "led_set(LED_PATSONG_Y, song_edit ? (((ms_ticks / 300) & 1) ? 7 : 2) : mode == MODE_MUTE ? 7 : 0);" in code(body("paint")),
@@ -1191,13 +1222,14 @@ check('static const struct { const char *name; int8_t a, b, c; } CHORDS[] = {' i
       and "CHORDS[i].a == a && CHORDS[i].b == b && CHORDS[i].c == c" in SRC and "sv.ch2 = CHORDS[ci].a; sv.ch3 = CHORDS[ci].b; sv.ch4 = CHORDS[ci].c;" in code(SRC)
       and code(SRC).count("chord_index(sv.ch2, sv.ch3, sv.ch4)") == 2,
       "v0.43 the step chord knob's sevenths are 4 notes (root, 3rd, 5th, 7th); the screen names / shows all 4")
-check("uint8_t ch = (uint8_t)(tchan(t) - 1), notes[4];" in code(body("play_step")) and "nt[4];" in _ev4 and "static uint8_t slot_cap[4];" in SRC
+check("uint8_t ch = (uint8_t)(tchan(t) - 1), notes[4];" in code(body("play_track")) and "nt[4];" in _ev4 and "static uint8_t slot_cap[4];" in SRC
       and "int8_t ch4;" in open(os.path.join(HERE, "steps.h"), encoding="utf-8").read() and "#define ST_MEL_SIZE 11u" in open(os.path.join(HERE, "steps.h"), encoding="utf-8").read()
       and "uint8_t s4[4] = {G.cslot[i][0], G.cslot[i][1], G.cslot[i][2], G.cslot4[i]};" in code(body("chord_pad_notes")),
       "v0.43 every note buffer holds 4 (the sequencer, CHORD pads, slot capture); melodic entries are 11 bytes (v0.49: + start, held); a slot's 4th note is read back")
 # ---- v0.49: REC records what was played (a tester: "record a MIDI note so that it registers the entire time I hold it";
 #      the owner 2026-12-07: recorded notes "as played", a GLOBAL quantize switch, drums too, no length knob) ----
 _ps49, _rs49, _rf49, _rp49, _rh49 = (code(body(n)) for n in ("play_step", "record_step", "rec_finish", "rec_pend_add", "rec_held"))
+_ps49 += code(body("play_track"))
 _sh49 = open(os.path.join(HERE, "steps.h"), encoding="utf-8").read()
 check("#define ST_DRUM_SIZE 5u" in _sh49 and "uint8_t off;" in _sh49 and "uint16_t held;" in _sh49
       and "e[M_OFF] = v->off; e[M_HELD] = (uint8_t)v->held; e[M_HELD + 1] = (uint8_t)(v->held >> 8);" in code(open(os.path.join(HERE, "steps.c"), encoding="utf-8").read())
@@ -1214,10 +1246,10 @@ check("uint32_t dly = v.off && !hold_of(v.cond) ? units_us(v.off, cur_step_us())
 check("long_on" not in code(SRC) and "if (muted(t)) { if (held_notes[t].n) play_release(&held_notes[t], &OUT); continue; }" in _ps49,
       "v0.49b muting a track does not cut a long note: it plays to its end like any note (the owner 2026-12-07)")
 check("uint32_t g = !S ? r : G.rec_loose ? loose_step(r, tr, S, W, now, &off) : nearest_sounding_step(r, tr, S, W, now);" in _rs49
-      and "v.off = off; v.held = 0; v.cond &= 0x3F;" in _rs49 and "v.vel = vel; v.off = off;" in _rs49
+      and "v.off = off; v.held = 0; v.cond &= 0x0F;" in _rs49 and "v.vel = vel; v.off = off;" in _rs49
       and "if (ok && key) rec_pend_add(key, t, P, s, note, now);" in _rs49 and _rs49.find("v.held = 0;") < _rs49.find("rec_pend_add("),
       "v0.49 REC: quantize on = the nearest step, off = the step it came after + how far (melodic and drums); a new note has no held time yet and no TIE / SLIDE")
-check('    {"Quantize",    0, MK_ENUM,   &G.rec_loose, 2, NM_QUANT, 0},' in SRC and SRC.index('{"Quantize",') < SRC.index('{"Autosave",') and 'NM_QUANT[2] = {"on", "off"};' in SRC
+check('    {"Quantize",    0, MK_ENUM,   2, &G.rec_loose, .names = NM_QUANT},' in SRC and SRC.index('{"Quantize",') < SRC.index('{"Autosave",') and 'NM_QUANT[2] = {"on", "off"};' in SRC
       and "uint8_t rec_loose;" in SRC and "reserved4" not in code(SRC),
       "v0.49 BROWSER > Quantize, the first row of the top page (one switch, saved; an older save = on)")
 check("uint32_t u = held_units(now - recp[i].on_us, cur_step_us(), (uint32_t)tlen(P, t) * 128u);" in _rf49
@@ -1240,9 +1272,10 @@ check("record_step(t, note, lv, vel, now, REC_KEY_MIDI(ch0, note));" in code(bod
 check("for (int i = 0; i < NRECP; i++) if (recp[i].key) rec_finish(i, us_now());" in code(body("stop")),
       "v0.49 a note still held at STOP ends there")
 _sk49 = code(body("step_knob"))
-check("if (knob_page == 1 && k == 3) return 0;" in _sk49 and "sv.len" not in code(SRC) and "2D length" not in SRC
+check("if (knob_page == 0 && k == 3 && fire_held(IN_SHIFT)) v *= 8;" in _ev
+      and 0 <= _sk49.find("if (knob_page == 0)") < _sk49.find("step_nudge(&sv, v)") < _sk49.find("cond_of(sv.cond)") < _sk49.find("sv.held = 0;") and "sv.len" not in code(SRC) and "2D length" not in SRC
       and "sv.held = 0;" in _sk49 and _sk49.find("sv.held = 0;") > _sk49.find("pos += v;"),
-      "v0.49 no length knob; turning the gate on a recorded note puts it back on its gate")
+      "1D nudges timing, 2D turns the gate; turning the gate on a recorded note puts it back on its gate")
 # ---- v0.49 UNIVERSAL (GitHub issue 5): SELECT as a knob of the page, the page number big on GRID ----
 check("} else if (mode == MODE_UNI && fire_held(UNI_EDIT_BTN)) {" in code(SRC) and "uni_ed = 2; uni_ed_idx = UNI_SEL_SLOT;" in code(SRC)
       and "if (uni_knob_get(G.uni_page, UNI_SEL_SLOT, &kn)) midi_sendn(m, uni_knob_turn(kn, &uni_kv[G.uni_page][UNI_SEL_SLOT], d, m));" in code(SRC),
