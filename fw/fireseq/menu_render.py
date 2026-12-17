@@ -75,7 +75,7 @@ u = ['#include <stdio.h>', '#include <string.h>', '#include "draw.h"', '#include
      'static int bad;',
      'static void save(const char *n) { char p[512]; snprintf(p, sizeof p, "%s/uni_%s.raw", OUT, n); FILE *f = fopen(p, "wb");'
      ' for (int y = 0; y < FB_H; y++) for (int x = 0; x < FB_W; x++) fputc((fb[(y >> 3) * FB_W + x] >> (y & 7) & 1) ? 255 : 0, f); fclose(f); }',
-     'static void hd(const char *ctx, const char *st) { scr_head_t h = {"PAT 3", 120, 50, 0, 1, 1, ctx, st}; draw_clear(); scr_header(&h); }',
+     'static void hd(const char *ctx, const char *st) { scr_head_t h = {"PAT 3", 120, 50, 0, 1, 1, ctx, st}; draw_clear(); scr_header(&h, false); }',
      'static void lines4(char L[4][20]) { const char *lp[4] = {L[0], L[1], L[2], L[3]}; for (int i = 0; i < 4; i++) if (strlen(L[i]) > 19) { printf("too long: %s\\n", L[i]); bad = 1; } scr_lines(lp); }',
      'int main(void) {',
      '  { char lab[4][20]; const char *lp[4]; int val[4] = {100, 64, 0, 127}, used[4] = {1, 1, 0, 1};',

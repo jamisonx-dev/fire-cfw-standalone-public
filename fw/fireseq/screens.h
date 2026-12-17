@@ -20,7 +20,7 @@ typedef struct {
     const char *ctx;        /* line 2, after the play icon */
     const char *status;     /* line 2, after ctx; cut to whatever room the right-hand tags leave */
 } scr_head_t;
-void scr_header(const scr_head_t *h);
+void scr_header(const scr_head_t *h, bool step_held);
 
 /* The step view: 4 tracks x the 16 steps of the current page.
  * lv[r][c]: 0 off, 1 soft, 2 normal, 3 accent, 255 = past the track's end (nothing drawn).

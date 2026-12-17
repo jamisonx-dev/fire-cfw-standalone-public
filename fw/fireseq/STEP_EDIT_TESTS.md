@@ -1,7 +1,7 @@
 # STEP editing validation
 
 Compared upstream v0.49c (`3a1983b`) with the firmware sources for build
-`ebbdc94c`. See the [control reference](USER_GUIDE.md#step-editing-quick-reference).
+`9c8bc48d`. See the [control reference](USER_GUIDE.md#step-editing-quick-reference).
 
 ## Build and installation
 
@@ -9,11 +9,20 @@ Compared upstream v0.49c (`3a1983b`) with the firmware sources for build
 |---|---|
 | Target | Akai Fire, STM32F401, Arm GNU Toolchain 14.2.Rel1, TinyUSB 0.20.0 |
 | App image | 98,304 bytes, including the 16-byte EndOfFlashToken |
-| Flash | Data load ends at 0x0801FEDC (exclusive). Token starts at 0x0801FFF0. 276 bytes free. |
-| GNU size | 97,856 bytes text, 172 data, 50,040 bss |
-| Upgrade | Installed over build 9c207c87 using the keep-patterns option. Two full reads matched before writing. |
+| Flash | Data load ends at 0x0801FEE4 (exclusive). Token starts at 0x0801FFF0. 268 bytes free. |
+| GNU size | 97,864 bytes text, 172 data, 50,040 bss |
+| Upgrade | Installed with the keep-patterns option. Two full reads matched before writing. |
 | Readback | The app matched the new binary. The bootloader/settings and saved pattern regions matched the backup. |
-| MPC | The tester confirmed normal operation over USB on MPC 3.11 after moving the Fire from the Mac. |
+| OLED | The tester confirmed the velocity value was visible on the Fire after installing 9c8bc48d. |
+| MPC | The tester confirmed normal operation over USB on MPC 3.11 with the previous build ebbdc94c. |
+
+### Held step display
+
+Clock and swing labels could leave no space for velocity. Hold a lit step
+and turn SELECT to see its velocity. Release it to restore the labels.
+Two framebuffer checks compare the entire header with the expected pixels
+for `T24 #128 v127 pg1` (external clock) and `16 sel v100-127 pg2` (clock
+out), both at 58% swing. This change used 8 additional flash bytes.
 
 The build used a temporary macOS Makefile adaptation. The host used BSD md5 and
 stat, included TinyUSB 0.20.0's separate device/usbd_control.c, and omitted the
@@ -38,7 +47,7 @@ suites were not run.
 | Playback | 56 pass | 62 pass |
 | Wiring | 305 pass | 311 pass |
 | Menu rendering | All rows fit | 153 items on 18 pages, all fit |
-| Screens | 23 pass | 23 pass |
+| Screens | 23 pass | 25 pass |
 | Controls / crash / remote | 195 / 54 / 47 pass | Same |
 | LED patterns / host mode / DAW | 11 / 38 / 74 pass | Same |
 | Paint / keys / host VU | 21 / 38 / 135 pass | Same |
@@ -82,7 +91,7 @@ inputs. These checks were separate from the standard test runner.
 
 ## Hardware coverage and repeatable checks
 
-On the preceding build 9c207c87, the Mac received channel 1 Note On/Off pairs
+On the earlier build 9c207c87, the Mac received channel 1 Note On/Off pairs
 at pitches 39 and 38, velocity 100, after a row + knob 2 turn and return.
 A silent drum row sent CC 37 instead of a note. The final build moves CC
 selection behind SHIFT. Existing CC assignments are preserved.

@@ -2452,7 +2452,7 @@ static void __attribute__((noinline)) render(void)
     else if (mode == MODE_MUTE) cat(ctx, solo_v ? "MUTE solo" : "MUTE");
     else if (mode == MODE_DRUM) cat(ctx, "DRUM");
     else if (song_edit) cat(ctx, "Song");
-    else if (step_held) {                           /* "T1 step 5" + "v100 pg1"; several held: "3 steps" + "v60-127 pg1" */
+    else if (step_held) {                           /* "T1 #5" + "v100 pg1"; several held: "3 sel" + "v60-127 pg1" */
         int lo = 127, hi = 1;
         for (int i = 0; i < hold.n; i++) {
             step_t hv;
@@ -2461,8 +2461,8 @@ static void __attribute__((noinline)) render(void)
             if (vv < lo) lo = vv;
             if (vv > hi) hi = vv;
         }
-        if (hold.n > 1) { o = cat_int(ctx, hold.n); cat(o, " steps"); }
-        else { o = cat(ctx, track_name(held_t)); o = cat(o, " step "); cat_int(o, held_s + 1); }
+        if (hold.n > 1) { o = cat_int(ctx, hold.n); cat(o, " sel"); }
+        else { o = cat(ctx, track_name(held_t)); o = cat(o, " #"); cat_int(o, held_s + 1); }
         o = cat(stat, "v"); o = cat_int(o, lo);
         if (hi > lo) { o = cat(o, "-"); o = cat_int(o, hi); }
         cat(o, knob_page ? " pg2" : " pg1");
@@ -2475,7 +2475,7 @@ static void __attribute__((noinline)) render(void)
     else { o = cat(ctx, "P"); o = cat_int(o, page + 1); o = cat(o, "/"); cat_int(o, PAGES); }
     {
         scr_head_t hd = {left, (int)BPM, G.swing, ext_clock ? 2 : G.clock_out ? 1 : 0, playing || ext_playing, unsaved(), ctx, stat};
-        scr_header(&hd);
+        scr_header(&hd, step_held);
     }
     if (picker_on()) {                              /* the pattern picker */
         int p = song_active() ? picker_sel : CURPAT;

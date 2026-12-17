@@ -196,12 +196,13 @@ switches the free-knob bank instead, see Knobs below.) Steps with any extra sett
 
 - **Hold a lit step and turn SELECT** = that step's own velocity, 1-127, one per click; **ALT + SELECT** = ten per
   click. A step that only had a level starts from it (soft 60, normal 100, accent 127). The screen's second line shows
-  it (`v87 pg1`); the pad gets brighter / dimmer with it, and the step's size on the screen follows it.
+  the track, step number, velocity and knob page (`T1 #5 v87 pg1`). Pad brightness and the size of the step on
+  screen follow its velocity.
   SHIFT + SELECT is still the tempo.
 - **SHIFT + a lit step** still cycles soft / normal / accent, and drops a SELECT velocity (the three levels are presets).
 - **Hold several step pads** (any of the four rows) and every knob and SELECT edits **all of them at once, each by the
   same amount**: a hi-hat line keeps its shape as it gets louder (each step stops at 1 / 127 on its own); knob 3 moves
-  every held melodic step's note together (drum steps ignore it). The screen says `3 steps` and the velocity range
+  every held melodic step's note together (drum steps ignore it). The screen says `3 sel` and the velocity range
   (`v60-110`). Up to 16 pads.
 - **Letting go:** a held step that was edited stays; one pressed and let go untouched is a tap and turns off, as
   always, so pressing several lit steps together and letting go still clears them all.
@@ -734,8 +735,9 @@ exists. Rolling back to a firmware older than v0.31 keeps the pages until its fi
 - **Line 1:** pattern (and the queued one, e.g. `PAT 3>4`), then the tempo. A `*` in
   the corner means there are unsaved changes.
 - **Line 2:** a PLAY / STOP icon, what you're looking at (`P1/8` = step page 1 of 8, the 128-step maximum; it is the step page, not a pattern number, `FADERS`,
-  `NOTE`, `DRUM`, `T2 step 5`), the last action (a new length, a knob's CC; cut to fit), `sw58` only
-  when swing isn't 50, and `out` / `ext` when the clock isn't internal.
+  `NOTE`, `DRUM`, `T2 #5`), the last action (a new length, a knob's CC; cut to fit), `sw58` only
+  when swing isn't 50, and `out` / `ext` when the clock isn't internal. While you hold a step, velocity and knob
+  page take the place of the swing and clock labels. Release the pad to see those labels again.
 - **The step view:** the 4 visible tracks, one row each: a dot per step (small = off, bigger dot on
   every 4th, a small box = soft, a box = normal, a tall box = accent; nothing past the track's end).
   A muted track's steps are outlines and it shows `M`. A pair of lines marks the step each track just
