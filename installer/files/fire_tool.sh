@@ -58,7 +58,7 @@ command -v dfu-util >/dev/null 2>&1 || {
 }
 SUDO=
 if [ "$(uname)" != Darwin ] && [ "$(id -u)" != 0 ]; then SUDO=sudo; fi
-dfu() { $SUDO dfu-util "$@" 2>&1; }
+dfu() { $SUDO dfu-util -d 0483:df11 "$@" 2>&1; }
 dfu_present() { dfu -l | grep -qi '\[0483:df11\]'; }
 wait_for_dfu() {   # wait_for_dfu <seconds>
     i=0; while [ "$i" -lt "$1" ]; do dfu_present && return 0; sleep 1; i=$((i + 1)); done; return 1

@@ -188,6 +188,18 @@ int main(void)
         CHECK(back, "what is held plays back as long, within 1/128 of a step");
     }
 
+    {
+        step_t hit = {.b = 2, .cond = (H_TIE << 6) | C_R13, .held = 512, .ch2 = 4};
+        CHECK(step_nudge(&hit, -80) && step_offset(&hit) == -64 && !step_nudge(&hit, -1), "early limit");
+        CHECK(hold_of(hit.cond) == H_TIE && cond_of(hit.cond) == C_R13 && hit.held == 512 && hit.ch2 == 4,
+              "timing preserves the gate, condition and chord");
+        CHECK(step_nudge(&hit, 72) && step_offset(&hit) == 8 && (hit.cond & STEP_TIMING) == STEP_LATE, "cross zero");
+        CHECK(step_nudge(&hit, 80) && step_offset(&hit) == 64 && !step_nudge(&hit, 1), "late limit");
+        CHECK(step_nudge(&hit, -64) && hit.off == 0 && hit.cond == ((H_TIE << 6) | C_R13), "back on grid");
+        hit.off = 200;
+        CHECK(!step_nudge(&hit, 1) && step_nudge(&hit, -1) && step_offset(&hit) == 199 && !(hit.cond & STEP_TIMING),
+              "loose recordings beyond the limit move back gradually");
+    }
     printf("%d checks, %s\n", checks, fails ? "FAILED" : "ALL PASSED");
     return fails != 0;
 }

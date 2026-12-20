@@ -17,7 +17,7 @@ the Linux names.)
 only do something with the ORC, the owner's Raspberry Pi rig: **the DAW page** (PERFORM three times) and the
 host commands the Pi sends. Without the ORC they stay out of the way.
 
-Version described: **v0.49c** (2026-12-14, GitHub issue 7: **STEP works in the song editor** again: it leaves the song editor for the steps, and STEP again opens the track faders; before, STEP did nothing there). Before that **v0.49b** (2026-12-12: **host mode** (was ORC mode) on a **third USB port** that speaks Akai's own protocol, the sequencer playing underneath; **PERFORM, NOTE and STEP reopen the view you left** (PERFORM now goes round FADERS -> UNIVERSAL -> the DAW page and is left with another mode button); in DAW mode **PERFORM flips** the fader / button views; NOTE mode's **SELECT = the melodic track** again, **ALT + SELECT = its channel**; CHORD's octave pads are cyan; the GRID < > lights no longer flicker when you hit DRUM pads, nor NOTE / DRUM while you scroll DAW faders). Before that **v0.49a** (2026-12-11, GitHub issue 6: a mute button or a lit step HELD 0.4 s or longer is a look, so letting it go no longer mutes the track or erases the step). Before that **v0.49** (2026-12-07: **REC records what you play**: a note sounds as long as you held it,
+This guide includes unreleased STEP edits built on **v0.49c** (2026-12-14, GitHub issue 7: **STEP works in the song editor** again: it leaves the song editor for the steps, and STEP again opens the track faders; before, STEP did nothing there). Before that **v0.49b** (2026-12-12: **host mode** (was ORC mode) on a **third USB port** that speaks Akai's own protocol, the sequencer playing underneath; **PERFORM, NOTE and STEP reopen the view you left** (PERFORM now goes round FADERS -> UNIVERSAL -> the DAW page and is left with another mode button); in DAW mode **PERFORM flips** the fader / button views; NOTE mode's **SELECT = the melodic track** again, **ALT + SELECT = its channel**; CHORD's octave pads are cyan; the GRID < > lights no longer flicker when you hit DRUM pads, nor NOTE / DRUM while you scroll DAW faders). Before that **v0.49a** (2026-12-11, GitHub issue 6: a mute button or a lit step HELD 0.4 s or longer is a look, so letting it go no longer mutes the track or erases the step). Before that **v0.49** (2026-12-07: **REC records what you play**: a note sounds as long as you held it,
 and with **BROWSER > Quantize off** (the first row) it also starts where you played it (drums too); see "Recording
 what you play". UNIVERSAL (GitHub issue 5): **relative knobs**, **SELECT** and the **mute buttons** can be set up,
 and a page change shows the page big) on **v0.48** (2026-12-03: CHORD = **4 one-row keyboards** again; **ALT + tap** a keyboard or a chord pad picks it and it **stays picked** after ALT is let go (pads dimmed): **SELECT = its channel**, **GRID = its octave**, **push SELECT = done**; CHORD's mute buttons do nothing; **SHIFT + DRUM = tap tempo** (DRUM again does nothing for now); DRUM's ALT + tap a group works the same way (SELECT or knob 1 = its channel, knob 2 = pad 1's note, push SELECT = done); the launcher's chain reminder says PAT/SONG) on **v0.47** (2026-12-02: **hold STEP + SELECT**: turn = 4 tracks a click, push = jump T1 <-> M1; **STEP's knob banks = track bookmarks** (T1 / T5 / M1 / M5 to start); the STEP faders now flip when STEP is let go) on **v0.46** (2026-12-01: **8 songs** (the song editor's bottom pads 9-16); CHORD's mute buttons pick what SELECT / GRID change: 1 everything, 2 the chords, 3 keyboard 1, 4 keyboard 2; the two keyboards default to their own tracks (the chords, keyboard 1 and keyboard 2 = three places); the CHORD screen's channel no longer runs off the edge; the row buttons are called **mute buttons**, the Fire's own name) on **v0.45** (2026-12-01: **PATTERN/SONG = the launcher page + songs** (song mode back; tap tempo / info / mapping off it); **DRUM again / SHIFT + DRUM = tap tempo**; **8 drum groups** (GRID pages); **accent mode** = SHIFT + STEP; NOTE / CHORD: **SELECT = the channel**; CHORD: **2 two-row keyboards**; the triad row follows the scale) on **v0.44** (2026-12-01: **CHORD mode rebuilt**: a piano for the key (SHIFT = scales), octave and inversion pads, 8 slots, the triads; 4 scale keyboards on the right. The hold-NOTE key page and NOTE's layout choices are gone: NOTE = the bass layout from the key's root) on **v0.43** (2026-12-01: **4-note chords**: a melodic step, a recorded chord and a chord slot hold up to 4 notes; the step chord knob's sevenths keep their 5th) + MUTE mode's mute buttons without SHIFT (1 = clear, 2 = mute all, each again = back) and the playing pattern white; on **v0.42** (2026-12-01: **PATTERN/SONG = tap tempo** (its light = the beat), hold it on a pad / knob = what it sends + edit a knob's mapping, SHIFT + it = latched; **pad velocity** (BROWSER > Playing, or a knob); **song mode removed** (MUTE mode's chains instead)) on **v0.41** (2026-12-01: **MUTE mode redesigned**: tracks left with solo / hold / choke groups, a pattern launcher right with chains; undo / redo messages go by themselves) on **v0.40f** (2026-12-01: **hold a mute button + ALT = clear that track** in this pattern, ALT blinks while you hold it; see "Tracks") on **v0.40e** (2026-12-01: NOTE's pads start on the key's root in chromatic too, scale mode's default = rows an octave apart (Sequential), SHIFT + GRID = the root a semitone; "slot N cleared" goes by itself; 6.5 KB of flash freed for the next chord work, nothing else changes) on **v0.40d** (2026-11-30: the key page's layout = the Launchpad X's Note settings, chromatic / scale + an overlap each; a clearer MUTE screen) on **v0.40** (2026-11-30: new second views: **NOTE twice = CHORD mode**, **DRUM twice = MUTE mode**, **PERFORM twice = UNIVERSAL** (three times = the DAW page); **hold NOTE = the key and scale** (Launchpad X style), **SOLO** (SHIFT + a mute button), each step's own **velocity** (hold a step + SELECT); the MPC remote is gone, see "MUTE mode") on **v0.39g** (the FL Studio / FLAME start-up choice fixed) on **v0.39f** (2026-11-30: **FL Studio mode**, the Fire as FL Studio's own Fire, see below) on **v0.39s** (2026-11-30: about 14 KB of the Fire's RAM freed, nothing you play changes; the step memory grew from 20 to 24 KB) on **v0.39m** (2026-11-30: REC records notes from outside, see "MIDI" below) on **v0.39** (2026-11: **FLAME** with two USB ports (v0.36), **DAW mode** = Mackie Control / HUI on its
@@ -43,14 +43,43 @@ v0.12 is a round of fixes from a code review (see the end of this guide).
 
 ## CC tracks (v0.29)
 
-Any drum track (T1-T24) can send a **CC instead of a note**: hold its mute button and turn **knob 4** clockwise
-(back = a note track again). The screen's top line says `1D CC` / `1D note`. On a CC track:
+Any drum track (T1-T24) can send a **CC instead of a note**: hold its mute button and **SHIFT**, then turn **knob 4** clockwise
+(back = a note track again). The track display shows `CC` or `note`. On a CC track:
 
 - **knob 2** (row held) picks the CC number (1-127), on the track's channel (knob 1);
 - each lit step sends that CC once, with the value of the step's **knob 2 on page 2** (hold the step, KNOB MODE
   for page 2; no lock CC needed), or, if it has none, its level's velocity (soft 60, normal 100, accent 127);
 - ratchets, gate, TIE / SLIDE and the track volume do nothing (a CC has no length); chance and conditions work;
 - recorded DRUM-mode hits never go onto a CC track.
+
+## STEP editing quick reference
+
+These controls apply on the step grid. A row button is the MUTE button at the left of the row.
+Hold the button through the first turn, then release it when you finish editing.
+
+| Gesture | Result | Scope |
+|---|---|---|
+| Push SELECT | Toggle audition. The NOTE light brightens when enabled. | Off at power-up |
+| Hold lit step + SELECT | Change velocity. Hold ALT for increments of 10. | Held steps |
+| Hold lit step + knob 4 | Page 1 moves timing by 1/128 of a step. Hold the pad first, then SHIFT for increments of 8. | One offset per step, shared by all notes in a chord |
+| Hold lit step + KNOB MODE, then knob 4 | Switch to page 2 for gate, TIE and SLIDE. | Held steps |
+| Hold row + SELECT | Adjust the track volume, preserving step velocities. | All patterns, note tracks only |
+| Hold row + knob 4 | Move the row earlier or later, keeping the gaps between hits. | Existing hits in the current pattern |
+| Hold row + SHIFT + knob 4 | Turn left for notes, right for CC. Hold SHIFT before turning. | Drum track type across patterns |
+| BROWSER > Note Map | Set Root Note, then select Map Chromatic or Map Major. | Drum track note assignments across patterns |
+
+**Why did the row stop at +19?** The display shows how far you moved the row during
+this hold. If one step starts at +45, moving by +19 puts it at +64. The entire row
+stops there so the spacing stays intact. The edit includes all 128 positions, even
+those past the current track length. Release the row and hold individual steps to
+inspect their offsets. New hits start on the grid. There is no saved track offset.
+
+**No sound after editing?** Check the track label. A CC track sends controller messages
+and skips audition. Release the row, hold it again with SHIFT and turn knob 4 left to
+restore notes. Check the channel with knob 1 and the pitch with knob 2. For a sound
+module with consecutive pads starting at MIDI 36, set Root Note to 36 and choose
+Map Chromatic. This overwrites note assignments across patterns. SHIFT + REC only
+undoes pattern edits. It cannot restore a previous note map or track volume.
 
 ## Undo (v0.29)
 
@@ -60,7 +89,7 @@ Any drum track (T1-T24) can send a **CC instead of a note**: hold its mute butto
 - one step pad from press to release, including every knob turn while it was held;
 - one SHIFT + pad (velocity) or ALT + pad (length) tap;
 - one ALT + PATTERN copy (undo gives back the pattern it copied INTO);
-- one track cleared with a mute button + ALT (v0.40f);
+- one track cleared with a mute button + ALT (v0.40f), or moved with a row button + knob 4;
 - a whole **REC take**: from the first recorded hit until REC goes off or playing stops.
 
 Holding a step just to look at it doesn't count as an edit. Undo covers only steps and lengths, not settings
@@ -98,7 +127,18 @@ On a melodic track **every step has its own note**; T1-T16 stay drum tracks (one
 | Hold an M mute button + knob 1 | the track's MIDI channel (defaults M1 = 1 ... M8 = 8) |
 | Hold an M mute button + knob 2 | the note new steps get |
 
-**Gate (any track):** hold a lit step + **knob 4** = 25 / 50 / 75 / 95 % of the step (50 = default).
+**Audition (push SELECT on the step grid).** Press once to turn on MIDI previews and again
+to turn them off. The NOTE light brightens when audition is on. It starts off at power-up.
+Tap an empty step, turn knob 2 while holding a track button, or turn page 1 knob 3 while
+holding a melodic step to hear the pitch on the track's MIDI channel.
+Hold a lit step and turn SELECT to hear velocity changes (ALT for steps of 10), or
+hold SHIFT and tap a lit step to hear its new velocity level. Previews use the same
+track volume scaling as playback. For multiple held
+steps you hear the last one selected. Each preview lasts up to 120 ms. This works stopped
+or playing, including with external clock. Deleting a step and editing CC tracks stay silent.
+A pitch already sounding from the sequencer on that channel is skipped.
+
+**Gate (any track):** hold a lit step + **page 2, knob 4** = 25 / 50 / 75 / 95 % of the step (50 = default).
 A long gate never cuts the next hit of the same note: the old note is ended first. On a swung step,
 the gate and ratchets fit into the (shorter) time until the next step.
 
@@ -110,8 +150,18 @@ switches the free-knob bank instead, see Knobs below.) Steps with any extra sett
 
 | | Knob 1 | Knob 2 | Knob 3 | Knob 4 |
 |---|---|---|---|---|
-| **Page 1** | ratchet 1-4x | chance 100/75/50/25 % | note (melodic) | gate 25/50/75/95 %, then **TIE**, **SLIDE** |
-| **Page 2** | **condition** | **lock value** | **chord** (melodic) | - |
+| **Page 1** | ratchet 1-4x | chance 100/75/50/25 % | note (melodic) | **timing** (early / late) |
+| **Page 2** | **condition** | **lock value** | **chord** (melodic) | gate 25/50/75/95 %, then **TIE**, **SLIDE** |
+
+- **Timing** moves the whole step, including chord notes, locks and ratchets. Hold a lit step and turn
+  knob 4 on page 1 left to play earlier or right to play later. One unit is 1/128 of a step, about 1 ms
+  at 120 BPM. The display shows the signed offset from the swung grid. Zero puts it on the grid.
+  The range is -64 to +64 (half a step in either direction). For jumps of 8 units, hold the step
+  first, then hold SHIFT while turning knob 4. Pressing SHIFT first cycles the step's accent.
+  A loose recording beyond +64 can be turned back gradually.
+  Hold several steps to shift each by the same amount. The display follows the last pad pressed.
+  Early hits use the preceding step to predict the next beat. At transport start and while waiting
+  for the first external clock measurement, early hits play on the grid.
 
 - **Conditions** count the track's own loops since PLAY from the start: **A:B** plays on the A-th of
   every B loops (1:2, 2:2, 1:3 ... 4:4); **1st** / **not 1st**; **FILL** / **not FILL** (hold **PERFORM**
@@ -146,12 +196,13 @@ switches the free-knob bank instead, see Knobs below.) Steps with any extra sett
 
 - **Hold a lit step and turn SELECT** = that step's own velocity, 1-127, one per click; **ALT + SELECT** = ten per
   click. A step that only had a level starts from it (soft 60, normal 100, accent 127). The screen's second line shows
-  it (`v87 pg1`); the pad gets brighter / dimmer with it, and the step's size on the screen follows it.
+  the track, step number, velocity and knob page (`T1 #5 v87 pg1`). Pad brightness and the size of the step on
+  screen follow its velocity.
   SHIFT + SELECT is still the tempo.
 - **SHIFT + a lit step** still cycles soft / normal / accent, and drops a SELECT velocity (the three levels are presets).
 - **Hold several step pads** (any of the four rows) and every knob and SELECT edits **all of them at once, each by the
   same amount**: a hi-hat line keeps its shape as it gets louder (each step stops at 1 / 127 on its own); knob 3 moves
-  every held melodic step's note together (drum steps ignore it). The screen says `3 steps` and the velocity range
+  every held melodic step's note together (drum steps ignore it). The screen says `3 sel` and the velocity range
   (`v60-110`). Up to 16 pads.
 - **Letting go:** a held step that was edited stays; one pressed and let go untouched is a tap and turns off, as
   always, so pressing several lit steps together and letting go still clears them all.
@@ -238,9 +289,11 @@ the end; it ends at the first empty slot. PLAY after STOP starts the song from s
 | Tap a mute button | mute / unmute that track (red side LED = muted). Several rows can be pressed together: each one mutes (2026-10-19; before, only the last one pressed did). Held 0.4 s or longer it does not mute (v0.49a: hold it just to look at the track's channel / note) |
 | Hold a mute button + **ALT** (v0.40f) | **clear that track** in this pattern: every step goes (its length, channel and note stay). ALT blinks while a mute button is held to show it does something; letting the row go afterwards does not mute. Only in STEP mode with the steps showing. One undo (SHIFT + REC) brings them back. Other patterns are untouched |
 | SHIFT + tap a mute button (v0.40) | **solo** that track: only soloed tracks play. More SHIFT + taps add / remove tracks; when none is left soloed, your mutes are exactly as they were (solo never changes them and is never saved). On the launcher page, SHIFT + a soloed track ends the whole solo |
+| Hold a mute button + turn **SELECT** | On the step grid, adjust the track volume (0–127) across all patterns, like the STEP faders. This scales playback velocity without rewriting individual steps. Does not affect CC tracks. |
+| Hold a mute button + turn **knob 4** | On the step grid, move all hits on that track in the current pattern, including other pages and steps beyond its current length. One click is 1/128 of a step. Turn left for earlier, right for later. The display shows the total change (sh) since you pressed the row button. When a step reaches the timing limit the whole row stops together. Release the row button before using knob 4 for note/CC selection again. SHIFT + REC undoes one gesture if the pattern fits the undo buffer. |
 | Hold a mute button + knob 1 | that track's MIDI channel (1-16, default 10) |
 | Hold a mute button + knob 2 | that track's note (shown as a note name and number, e.g. C2 (36); 60 = C4); on a CC track its CC number |
-| Hold a mute button + knob 4 (v0.29) | drum tracks: a note track or a **CC track** (above) |
+| Hold a mute button + **SHIFT** + turn **knob 4** | On the step grid, turn left for notes or right for CC (drum tracks only). Hold SHIFT before the first turn. Release the row button to finish. |
 
 ### The free knobs: 4 banks (v0.20)
 
@@ -682,15 +735,16 @@ exists. Rolling back to a firmware older than v0.31 keeps the pages until its fi
 - **Line 1:** pattern (and the queued one, e.g. `PAT 3>4`), then the tempo. A `*` in
   the corner means there are unsaved changes.
 - **Line 2:** a PLAY / STOP icon, what you're looking at (`P1/8` = step page 1 of 8, the 128-step maximum; it is the step page, not a pattern number, `FADERS`,
-  `NOTE`, `DRUM`, `T2 step 5`), the last action (a new length, a knob's CC; cut to fit), `sw58` only
-  when swing isn't 50, and `out` / `ext` when the clock isn't internal.
+  `NOTE`, `DRUM`, `T2 #5`), the last action (a new length, a knob's CC; cut to fit), `sw58` only
+  when swing isn't 50, and `out` / `ext` when the clock isn't internal. While you hold a step, velocity and knob
+  page take the place of the swing and clock labels. Release the pad to see those labels again.
 - **The step view:** the 4 visible tracks, one row each: a dot per step (small = off, bigger dot on
   every 4th, a small box = soft, a box = normal, a tall box = accent; nothing past the track's end).
   A muted track's steps are outlines and it shows `M`. A pair of lines marks the step each track just
   played, **per track**, so tracks of different lengths each show their own place.
 - **Faders:** a bar and the value per fader (`F1 CC7 [=====   ] 100`).
-- **Holding a step**, page 1: ratchet as four boxes, chance and gate as bars, the note for melodic
-  steps, TIE / SLIDE as words. Page 2 and holding a mute button are still text.
+- **Holding a step**, page 1: ratchet as four boxes, chance as a bar, the melodic note and signed timing.
+  Page 2 shows the gate percentage, TIE or SLIDE. Page 2 and holding a mute button are still text.
 - **Tempo and swing** pop up as a big number for a second after you change them (SHIFT + SELECT for
   tempo, knob 1 for swing), with a bar, then the normal screen returns.
 
@@ -755,7 +809,7 @@ Press **BROWSER** (it lights). **SELECT** turns to move, **pushing SELECT** open
 (turn) and confirms; BROWSER backs out. PLAY / STOP still work.
 
 The top page, in order: **Quantize** (v0.49), **Autosave**, **Save now**, **Host mode**, **MCU/HUI/DAW**, **Paint**, **DAW protocol**,
-**Start as**, **Playing >**, **Knobs >**, **Display >**, **Memory >**, **Shortcuts >**, **About >**. Pushing SELECT on an item with
+**Start as**, **Playing >**, **Note Map >**, **Knobs >**, **Display >**, **Memory >**, **Shortcuts >**, **About >**. Pushing SELECT on an item with
 `>` opens its page; BROWSER goes back up one page (landing on the row you came from), and closes the menu from the
 top page.
 
@@ -769,6 +823,9 @@ top page.
 | **DAW protocol** | v0.36: auto / MCU / HUI, for DAW mode. Saved. |
 | **Start as** | v0.39f: **FLAME** or **FL Studio** (see "FL Studio mode"). Changing it restarts the Fire. Saved. |
 | **Playing >** | **Tempo** (SHIFT = steps of 10), **Swing**, **Clock out** on / off: the same values SHIFT + SELECT, knob 1 and SHIFT + PLAY change. **Pad velocity** (v0.42): the velocity live pads play at (100 out of the box). **Pad release** (v0.28; off / 10 / 20 / 30 / 40 / 60 ms, default 20): how long a pad you play live (NOTE, CHORD, DRUM, UNIVERSAL) must stay up before its release counts. A pad that flickers as you land on it or roll off it no longer plays a second hit; back down sooner = the same hit. The press itself is never delayed. Raise it if hits still double, lower it for very fast repeats on one pad. |
+| **Note Map > Root Note** | Push SELECT, turn to choose the starting note and octave (MIDI 1–127), then push again. Each time BROWSER opens, this starts at T1's note, or C2 if T1 sends CC. Choosing a root only stages it for the next map. |
+| **Note Map > Map Chromatic** | Push SELECT to assign T1–T24 in semitones from Root Note (e.g. C2, C#2, D2…). |
+| **Note Map > Map Major** | Push SELECT to assign T1–T24 up the major scale (e.g. D2, E2, F#2…). Both maps change track notes across all patterns immediately. MIDI channels and melodic tracks keep their settings. CC tracks keep their numbers and occupy their position in the scale. If any note exceeds 127, the whole change is cancelled and the screen shows “Root too high”. |
 | **Knobs >** | **Section** (step / note / drum; the MPC section went with the MPC remote in v0.40; it opens on the one the pads are in), **Bank** (that section's current one; same as KNOB MODE), **Knob** 1-4 to set up, then what it **Sends** (swing, tempo, CC 1-127; SHIFT = steps of 10), its **Channel**, its **Mode** (relative / absolute). |
 | **Display >** | **Beat marks** on / off, their **Colour** (blue, white, red, green, yellow, purple, cyan) and **Spacing**: every beat (4 steps), every bar (16), or beat+bar (the bar mark brighter). They use the pads' lowest brightness. |
 | **About >** (v0.35) | Read-only, for bug reports (take a photo of it): **Version** (the release, e.g. v0.35b), **Build** (the build id, the same as `ORCBUILD` in the image), then the crash on record: **Crash** (none, HardFault, watchdog, TIM4 slip ...), **In** (what the Fire was doing: screen, buttons, saving ...), **PC** / **LR** (the two addresses that, with the build, say where in the code; v0.35b: these six fill the first screen, so one photo is a whole report), **Crashes** (how many since the record was last cleared), **Uptime** (how long it had run when it crashed), and **Misreads** (the TIM4 one-bit misread counter, live). The record is the one read at power-on; host `06 01` clears it. |

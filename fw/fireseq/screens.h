@@ -20,7 +20,7 @@ typedef struct {
     const char *ctx;        /* line 2, after the play icon */
     const char *status;     /* line 2, after ctx; cut to whatever room the right-hand tags leave */
 } scr_head_t;
-void scr_header(const scr_head_t *h);
+void scr_header(const scr_head_t *h, bool step_held);
 
 /* The step view: 4 tracks x the 16 steps of the current page.
  * lv[r][c]: 0 off, 1 soft, 2 normal, 3 accent, 255 = past the track's end (nothing drawn).
@@ -45,12 +45,11 @@ void scr_lines(const char *const line[4]);
 /* Per-track volume (the STEP faders): 4 rows, a name, a bar of the 0-127 level, a percentage; muted rows show M. */
 void scr_levels(const char *const name[4], const uint8_t val[4], const uint8_t muted[4]);
 
-/* A held step's first knob page: K1 ratchet 1-4, K2 chance %, K3 note (melodic), K4 gate % or TIE / SLIDE. */
+/* A held step's first knob page: K1 ratchet 1-4, K2 chance %, K3 note (melodic), K4 signed start in 1/128 step. */
 typedef struct {
     int ratchet, chance;            /* 1-4; 25 / 50 / 75 / 100 */
     bool mel; const char *note;     /* melodic track: "C#2 (37)" */
-    int hold;                       /* 0 = gate, 1 = TIE, 2 = SLIDE */
-    int gate;                       /* % when hold == 0 */
+    int offset;
 } scr_step_t;
 void scr_step_bars(const scr_step_t *s);
 

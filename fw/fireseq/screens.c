@@ -17,7 +17,7 @@ static void play_icon(int x, int y) { for (int i = 0; i < 4; i++) draw_vline(x +
 static void stop_icon(int x, int y) { draw_fill(x, y + 1, x + 4, y + 5, 1); }
 static int row_y(int r) { return SCR_BODY_Y + r * SCR_ROW_H; }
 
-void scr_header(const scr_head_t *h)
+void scr_header(const scr_head_t *h, bool step_held)
 {
     char b[24];
     int lw = (int)strlen(h->left) * 6;
@@ -30,8 +30,9 @@ void scr_header(const scr_head_t *h)
     int x = 10;
     if (h->ctx && *h->ctx) { draw_text(x, 10, h->ctx, 1); x += (int)strlen(h->ctx) * 6 + 6; }
     int right = 128;                                            /* right-hand tags, right to left */
-    if (h->clk) { right -= 24; draw_text(right, 10, h->clk == 1 ? "out" : "ext", 1); right -= 6; }
-    if (h->swing != 50) { right -= 24; b[0] = 's'; b[1] = 'w'; put_int(b + 2, h->swing); draw_text(right, 10, b, 1); right -= 6; }
+    /* Held steps use all 19 cells after the icon, e.g. "16 sel v100-127 pg2". */
+    if (!step_held && h->clk) { right -= 24; draw_text(right, 10, h->clk == 1 ? "out" : "ext", 1); right -= 6; }
+    if (!step_held && h->swing != 50) { right -= 24; b[0] = 's'; b[1] = 'w'; put_int(b + 2, h->swing); draw_text(right, 10, b, 1); right -= 6; }
     int room = (right - x) / 6;
     if (h->status && *h->status && room > 0) draw_text_n(x, 10, h->status, room, 1);
     draw_hline(0, 127, 19);
@@ -144,9 +145,11 @@ void scr_step_bars(const scr_step_t *s)
     put_int(b, s->chance); draw_text(106, y, b, 1);
     if (s->mel) { y = row_y(2); draw_text(0, y, "1C note", 1); draw_text(66, y, s->note, 1); }
     y = row_y(3);
-    if (s->hold == 1) { draw_text(0, y, "1D gate", 1); draw_text(66, y, "tie", 1); }
-    else if (s->hold == 2) { draw_text(0, y, "1D gate", 1); draw_text(66, y, "slide", 1); }
-    else { draw_text(0, y, "1D gate%", 1); bar(64, 104, y, s->gate, 100); put_int(b, s->gate); draw_text(106, y, b, 1); }
+    draw_text(0, y, "1D timing", 1);
+    char *value = b;
+    if (s->offset > 0) *value++ = '+';
+    put_str(put_int(value, s->offset), "/128");
+    draw_text(66, y, b, 1);
 }
 
 void scr_popup(const char *title, int value, const char *unit, int v, int lo, int hi, bool star)

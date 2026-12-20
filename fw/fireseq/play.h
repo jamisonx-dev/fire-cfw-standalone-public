@@ -1,7 +1,7 @@
 /* What one step of one track sends: the decision logic of playback, kept free of hardware so the
  * host test (play_test.c) can run it. main.c does the timing (gates, ratchets, swing).
  *
- * Step condition byte (step_t.cond): bits 0-5 condition, bits 6-7 hold mode.
+ * Step condition byte (step_t.cond): bits 0-3 condition, 4-5 manual timing, bits 6-7 hold mode.
  * Conditions count the TRACK's own loops (steps played / its length) since PLAY from the start.
  */
 #ifndef PLAY_H
@@ -13,8 +13,13 @@
 enum { C_NONE, C_R12, C_R22, C_R13, C_R23, C_R33, C_R14, C_R24, C_R34, C_R44, C_FIRST, C_NFIRST, C_FILL, C_NFILL, C_COUNT };
 extern const char *const COND_NAME[C_COUNT];
 enum { H_NONE, H_TIE, H_SLIDE };
-static inline int cond_of(uint8_t c) { int k = c & 0x3F; return k < C_COUNT ? k : C_NONE; }
+static inline int cond_of(uint8_t c) { int k = c & 0x0F; return k < C_COUNT ? k : C_NONE; }
 static inline int hold_of(uint8_t c) { int h = c >> 6; return h <= H_SLIDE ? h : H_NONE; }
+
+/* Reuse the recorded start byte. Untagged starts retain the full 0..255 REC range. */
+enum { STEP_EARLY = 0x20, STEP_LATE = 0x10, STEP_TIMING = 0x30, SHIFT_LIMIT = 64 };
+static inline int step_offset(const step_t *v) { return v->cond & STEP_EARLY ? -v->off : v->off; }
+bool step_nudge(step_t *v, int delta);
 
 bool cond_ok(int cond, uint32_t iter, bool fill); /* iter = how many times the track has looped */
 

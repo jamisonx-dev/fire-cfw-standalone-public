@@ -21,7 +21,7 @@
  * Velocity 0 = the level's (soft 60 / normal 100 / accent 127), else the step's own 1-127. An older record's entries
  * load with it 0 (= exactly as they played before); an older firmware loading a newer record keeps the first bytes.
  * Step byte bits 0-1 level (0 = off: setting it removes the step), 2-3 chance, 4-5 ratchet, 6-7 gate.
- * Condition 0 = none (codes: see main.c). Lock 0 = none, else CC value + 1.
+ * Condition bits 0-3, timing flags 4-5 (see play.h), hold mode 6-7. Lock 0 = none, else CC value + 1.
  * Chord: signed semitones from the step's note, 0 = no extra note.
  *
  * Tracks (v0.29): 0-15 = T1-T16 (drum), 16-23 = M1-M8 (melodic), 24-31 = T17-T24 (drum entries again).
@@ -63,7 +63,7 @@ typedef struct {
     int8_t ch2, ch3;                                /* melodic chord: semitones from the note, 0 = none */
     uint8_t vel;                                    /* v0.40: 0 = the level's velocity, else 1-127 */
     int8_t ch4;                                     /* v0.43: the chord's 4th note, semitones from the note, 0 = none */
-    uint8_t off;                                    /* v0.49: start, 1/128 step after the step (0 = on it) */
+    uint8_t off;                                    /* v0.49: start magnitude in 1/128 step (STEP_EARLY reverses the sign) */
     uint16_t held;                                  /* v0.49 melodic: how long it sounds, 1/128 step (0 = the gate) */
 } step_t;
 
