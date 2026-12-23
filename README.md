@@ -77,7 +77,9 @@
 (press DRUM twice) 
 - provides an initially blank slate that allows easy mapping of each of the fire's 64 pads and 4 MUTE buttons to whatever midi signal, whatever value, toggle/momentary, up to 8 pages deep with 4 banks of mappable knobs + the select encoder on each and every page 
 - choose between absolute and two kinds of relative for each encoder's behavior 
-- there's enough mappable space here to be whatever you need it to be at a given time across however many things you need it to be for, and it saves automatically just like everything else. Now has a web editor to make it easier to map 🎉
+- there's enough mappable space here to be whatever you need it to be at a given time across however many things you need it to be for, and it saves automatically just like everything else. 
+- now has a web editor to make it easier to map 🎉
+https://jamisonx-dev.github.io/fire-cfw-standalone-public/page-editor/
 
 *paint mode*
 (BROWSER menu->PAINT mode)
