@@ -2,6 +2,7 @@
 #include <string.h>
 #include "stm32f4xx.h"
 #include "fire_hw.h"
+#include "ctl.h"
 #include "crash.h"
 
 #define CHAIN 29
@@ -267,7 +268,7 @@ void fire_knobs_poll(void)
     }
     const float step = 6.2831853f / 64.0f;          /* 64 detents per turn */
     for (int k = 0; k < 4; k++) {
-        float a = atan2f((float)v[2 * k] - 2048.0f, (float)v[2 * k + 1] - 2048.0f);
+        float a = ctl_atan2((float)v[2 * k] - 2048.0f, (float)v[2 * k + 1] - 2048.0f);
         if (!knob_init) { knob_angle[k] = a; continue; }
         float d = a - knob_angle[k];
         if (d > 3.14159265f) d -= 6.2831853f;

@@ -11,20 +11,18 @@
  *   hold pad + knob 3 the step's note (melodic tracks);  hold pad + knob 4 timing (page 2: gate / TIE / SLIDE)
  *   KNOB MODE button  step knob page 2 (MIXER lit): knob 1 condition, 2 lock value, 3 chord (melodic)
  *   hold row + knob 3 that track's lock CC;  hold PERFORM = FILL (for FILL conditions)
- *   tap PERFORM       FADERS: up to 32 CC faders, 4 rows at a time, each its own CC / channel / colour
- *   v0.40 second views: NOTE again = CHORD mode, DRUM again = MUTE mode, PERFORM again = UNIVERSAL, a 3rd time the DAW page;
+ *   tap PERFORM       PERFORM mode (v0.51): mutes, solos, the pattern launcher; push SELECT = keep the chain as a song
+ *   tap PERFORM again FADERS: up to 32 CC faders, 4 rows at a time, each its own CC / channel / colour
+ *   second views (v0.51): STEP again = track faders, NOTE = CHORD, DRUM = UNIVERSAL, PERFORM (mutes + launcher) = FADERS,
+ *                     PATTERN/SONG (song editor) = host / DAW mode when connected, else back; (v0.40-v0.50 differed)
  *                     hold NOTE = the key page (scale, root, NOTE layout); SHIFT + a row button = solo (keys.h for the rules)
- *   UNIVERSAL         (v0.31; v0.38 NOTE x2; v0.40 PERFORM x2): 8 pages of pads + knobs stored ON THE FIRE (uni.h), set up from
+ *   UNIVERSAL         (v0.31; v0.51 DRUM x2): 8 pages of pads + knobs stored ON THE FIRE (uni.h), set up from
  *                     the ORC web page (host 10-15) or here. GRID < > page; KNOB MODE = knob bank 1-4; SHIFT held = each
  *                     pad's SHIFT assignment (UNI_LAYER_BTN). Editing (UNI_EDIT_BTN = ALT held):
  *     ALT + tap pad   edit it (it plays, so you hear it); + SHIFT = its SHIFT assignment. Knobs: 1 type, 2 channel,
  *                     3 number, 4 value; KNOB MODE = page 2: 1 off value, 2 colour. Type "off" = clear it.
  *     ALT + hold A, tap B  copy pad A to pad B;   ALT + turn a knob = edit that knob (1 type, 2 ch, 3 CC, 4 start)
  *     let ALT go      done: saved like any edit (3 s later; AUTOSAVE off = on SAVE NOW)
- *   the DAW page      (v0.31d; v0.38 PERFORM x2; v0.40 PERFORM x3 again), only while the host has defined one (1A-1C): up to 9 rows (8 tracks +
- *                     master) with the host's colours + names, played EXACTLY like FADERS (tap, knobs 1-4, SELECT /
- *                     SHIFT + PATTERN scroll); moves go to the host as 1D, scrolling past the ends asks for another bank
- *                     (1E). RAM only. Row buttons do nothing there. A 3rd tap (or the host removing it) = back; no DAW page = the 2nd tap is back.
  *   GRID < >          step page (1-16, 17-32 ... 113-128)
  *   SELECT turn       scroll tracks one row        SHIFT + SELECT: tempo (SHIFT+ALT: x10)
  *   SHIFT + PATTERN   scroll tracks a page (4 rows)
@@ -32,8 +30,9 @@
  *   PATTERN up/down   pattern 1-32 (queued to the 16-step bar while playing); ALT + it = duplicate into it
  *   hold PATTERN      the pattern picker: tap one of patterns 1-32 (top two rows); knob 1 = its colour
  *   PLAY / STOP       start-stop / stop + rewind;  SHIFT + PLAY = MIDI clock out on/off;  ALT + STEP (tapped) = tap tempo
- *   PATTERN/SONG      tap = tap tempo (its light = the beat); hold + a pad / knob = what it sends (+ edit the
- *                     mapping); SHIFT + it = that, latched (v0.42; song mode is gone: MUTE mode's chains instead)
+ *   PATTERN/SONG      the song editor; again = host / DAW mode if connected, else back; in PERFORM mode hold + patterns =
+ *                     a chain; SHIFT + it = song mode on / off (v0.51)
+ *   hold REC + PLAY   stopped: a one-bar count-in (4 white squares), then record from step 1; hold STOP + PLAY = then just play (v0.51);  SHIFT + DRUM = tap tempo
  *   Row buttons       tap = mute that track; hold + knob 1 = its channel, hold + knob 2 = its note
  *   Knob 1            swing 50-75 %      Knobs 2-4: relative CC 17-19 on channel 1 (65 = +1, 63 = -1)
  *   STEP / NOTE / DRUM  what the pads do: edit steps / play a keyboard / play the 16 tracks (the sequencer keeps running)
@@ -83,7 +82,7 @@
 __attribute__((used)) static const char BUILD_TAG[] = "ORCBUILD=" BUILD_ID_STR;
 /* The release name BROWSER > About shows (v0.35, 2026-11-12: a tester's photo of that page says which build they run).
    Bump it with every release; the build id above changes by itself. */
-#define FW_VERSION "v0.50"
+#define FW_VERSION "v0.51"
 #include <math.h>
 #include <stddef.h>
 
@@ -297,10 +296,6 @@ static inline uint32_t us_now(void) { return TIM2->CNT; }
 
 static const uint8_t DEF_NOTE[DTRACKS] = {36, 38, 42, 46, 39, 37, 41, 45, 48, 49, 51, 56, 54, 70, 75, 63};
 static const uint8_t XDEF_NOTE[XTRACKS] = {60, 61, 62, 64, 65, 66, 67, 68};   /* T17-T24 (none of T1-T16's) */
-/* track colours, R,G,B brightness 0-7 (repeats every 8 tracks) */
-static const uint8_t TRACK_RGB[8][3] = {
-    {7, 0, 0}, {6, 4, 0}, {0, 7, 0}, {0, 3, 7}, {6, 0, 6}, {0, 6, 6}, {6, 6, 0}, {4, 4, 7},
-};
 enum { LV_OFF, LV_SOFT, LV_NORMAL, LV_ACCENT };
 static const uint8_t LEVEL_VEL[4] = {0, 60, 100, 127};
 static const uint8_t LEVEL_BRIGHT[4] = {0, 2, 4, 7};
@@ -397,12 +392,14 @@ typedef struct {
     uint8_t songx_pat[7][16];                       /* songs 2-8's slots (as song_pat) */
     uint8_t songx_rep[7][16];                       /* and bars (as song_rep) */
     uint8_t bank_view[4];                           /* v0.47 each STEP knob bank's first track on screen + 1 (0 = T1 / T5 / M1 / M5) */
+    uint8_t trk_col[TRACKS];                        /* v0.51 each track's colour 0-15 + 1, 0 = default (TRK_COL_DEF) */
+    uint8_t ui_col[20];                             /* v0.51 the parts' colours + 1, 0 = as designed: UC_* (keyboard, CHORD), then the 8 drum groups */
 } global_t;
 
 _Static_assert(TRACKS == ST_TRACKS && DTRACKS == ST_MEL_FIRST && DTRACKS + MTRACKS == ST_MEL_END && TRACKS_V28 == ST_TRACKS_V2
                && PATTERNS == ST_PATTERNS && MAXSTEPS == ST_MAXSTEPS, "steps.h sizes");
 _Static_assert(ST_REC_HDR + ST_POOL <= S2_MAX_RECORD, "a pattern must fit one save record");
-_Static_assert(sizeof(global_t) == 868,"global_t changed size: only APPEND fields (older saves zero-fill)");
+_Static_assert(sizeof(global_t) == 920,"global_t changed size: only APPEND fields (older saves zero-fill)");
 static global_t G;
 /* v0.39s: a checksum of what the newest global record holds (skip identical saves); was a 568-byte copy of it. FNV-1a
    over every byte (padding included, as memcmp compared): a change it misses is a 1 in 4 billion chance, and costs
@@ -430,7 +427,8 @@ _Static_assert(KIND_PAINT(0) == KIND_UNI(UNI_PAGES) && KIND_PAINT(PAINT_SLOTS) <
 /* v0.37 PAINT mode (paint.h). The canvas lives in RAM until power-off; the four saved paintings are mirrored in RAM too,
    so the save area's clean-up (compact.c) can write them back without borrowing scratch (its scratch is full of pages). */
 static bool paintm;                                 /* PAINT mode is on */
-static uint8_t paint_cur = 1;                       /* the picked colour (red) */
+static bool pm_view;                                /* v0.51: it shows a mode's own pads and colours those (else the free drawing) */
+static uint8_t paint_cur;                           /* the picked colour (0 = red) */
 static uint8_t paint_cv[PAINT_LEN];                 /* the canvas */
 static uint8_t paint_saved[PAINT_SLOTS][PAINT_LEN]; /* the saved paintings, as in flash */
 static uint8_t paint_has;                           /* bit s: slot s holds a painting */
@@ -658,7 +656,7 @@ static char menu_toast[22];
 static uint32_t menu_toast_ms;
 
 /* live play */
-enum { MODE_STEP, MODE_NOTE, MODE_DRUM, MODE_FADER, MODE_UNI, MODE_DAW, MODE_CHORD, MODE_MUTE };   /* MODE_DAW = v0.31d the host's DAW page; v0.40 CHORD = NOTE x2, MUTE = DRUM x2 */
+enum { MODE_STEP, MODE_NOTE, MODE_DRUM, MODE_FADER, MODE_UNI, MODE_DAW, MODE_CHORD, MODE_MUTE };   /* MODE_DAW = DAW mode's faders; CHORD = NOTE x2; MUTE = PERFORM mode (its name on the Fire since v0.51), UNI = DRUM x2 */
 static int mode = MODE_STEP;
 #define LIVE_VEL pad_velocity()                 /* v0.42: was a fixed 100 */
 #define LIVE_ACCENT 127
@@ -677,17 +675,19 @@ static int grid_sel;                                /* DRUM mode: grid being edi
 static uint8_t m_cur[MTRACKS] = {60, 60, 60, 60, 60, 60, 60, 60};   /* the note a newly lit melodic step gets */
 static uint32_t flash_ms[TRACKS];                   /* DRUM mode: when the sequencer last played each track */
 static bool rec_arm;
+static int count_n;                                 /* v0.51 REC + PLAY: the count-in's beat 1-4, 0 = none */
+static bool count_lit;                              /* its square is lit (the first half of the beat) */
+static uint32_t count_us;                           /* when the next beat starts */
 static int32_t rec_skip[TRACKS];                    /* gstep + 1 whose note this track skips (just recorded early) */
 static uint32_t ext_step_at, ext_even_at, ext_step_len;   /* external clock: last step's time, last even step's, step length (us) */
 #define MAXFADERS 32
 static int fad_top;                                 /* first visible fader */
-static int mode_before_faders = MODE_STEP;          /* where leaving DAW mode / a vanished DAW page goes back to */
-static int perf_last = MODE_FADER, note_last = MODE_NOTE;   /* v0.49b: the view PERFORM / NOTE reopen (RAM) */
+static int back_mode = MODE_STEP;                   /* v0.51: where leaving the song editor / DAW mode / host mode goes back to (back_here) */
+static int perf_last = MODE_MUTE, note_last = MODE_NOTE, drum_last = MODE_DRUM;   /* v0.49b: the view PERFORM / NOTE (v0.51 DRUM) reopen (RAM) */
 static bool trkvol_last;                            /* v0.49b: STEP reopens the track faders if they were up */
-/* v0.31d: the DAW page = a second FADER SET the host defines (1A / 1B / 1C), RAM only, never saved. The fader code (pads,
-   knobs 1-4, scrolling, the screen) works on the set on screen: fset() = the saved FADERS (G.fad_*) or the DAW page. Only
-   what a level change sends (FADERS: its CC + the lazy save; the DAW page: 1D to the host), the colours / names and the
-   row-button gestures (FADERS only) differ. */
+/* DAW mode's rows = a second FADER SET, RAM only, never saved. The fader code (pads, knobs 1-4, scrolling, the screen) works
+   on the set on screen: fset() = the saved FADERS (G.fad_*) or these. Only what a level change sends, the colours / names and
+   the row-button gestures (FADERS only) differ. (v0.31d-v0.50 the Pi could define such a page too, 1A-1E: gone in v0.51.) */
 static ctl_daw_t daw;
 /* v0.36 DAW MODE: the Fire as a Mackie Control / HUI surface for a computer's DAW, on its own USB port (cable 1, "FLAME
    DAW"). BROWSER > MCU/HUI/DAW enters, SHIFT + BROWSER leaves; the sequencer keeps playing underneath on its own port.
@@ -705,8 +705,6 @@ static uint8_t dawm_held[IN_COUNT];                 /* v0.38b: the DAW button ea
 static void paint_dawm(void);
 static void draw_dawm_screen(void);
 static int daw_top;                                 /* first visible DAW row */
-static ctl_daw_t pi_page;                           /* v0.37c: the Pi's DAW page, kept aside while DAW mode uses `daw` (136 B) */
-static int pi_top;                                  /* v0.37c: its first visible row */
 typedef struct { uint8_t *val; int n; int *top; bool daw; } fset_t;
 static fset_t fset(void)
 {
@@ -720,8 +718,10 @@ static const uint8_t FAD_RGB[16][3] = {             /* fader colours, R,G,B brig
     {7, 0, 0}, {7, 2, 0}, {7, 4, 0}, {6, 6, 0}, {3, 7, 0}, {0, 7, 0}, {0, 7, 3}, {0, 6, 5},
     {0, 5, 7}, {0, 3, 7}, {0, 0, 7}, {3, 0, 7}, {5, 0, 7}, {7, 0, 6}, {7, 2, 4}, {6, 6, 6},
 };
-static const char *const FAD_COL_NAME[16] = {"red", "orange", "amber", "yellow", "lime", "green", "mint", "teal",
-    "cyan", "sky", "blue", "indigo", "purple", "magenta", "pink", "white"};
+/* v0.51 THE colour list: tracks, faders, patterns, UNIVERSAL pads and Paint all pick from it; its names = uni.c UNI_COL_NAME */
+static const uint8_t TRK_COL_DEF[8] = {0, 2, 5, 9, 13, 7, 3, 11};   /* a track nobody coloured (repeats every 8) */
+static int trk_col_idx(int t) { return G.trk_col[t] ? (G.trk_col[t] - 1) & 15 : TRK_COL_DEF[t % 8]; }
+static const uint8_t *trk_rgb(int t) { return FAD_RGB[trk_col_idx(t)]; }
 static int knob_page;
 static int pat_btn = -1;                            /* PATTERN up/down being held for the picker (its input), -1 none */
 static bool picker_used;                            /* a pattern was tapped / recoloured during this hold */
@@ -859,6 +859,15 @@ static void commit_pending(void)
 static void pool_full(void) { memcpy(status_line, "full", 5); dirty = true; }   /* the step pool is out of room */
 
 
+/* a colour at brightness k 1-7 (one routine for every view, as pad_rgb) */
+static void __attribute__((noinline)) tint(const uint8_t *g, int k, int *R, int *Gn, int *B)
+{
+    *R = (g[0] * k + 6) / 7; *Gn = (g[1] * k + 6) / 7; *B = (g[2] * k + 6) / 7;
+}
+static void __attribute__((noinline)) rows_off(void)   /* the mute buttons' lights, all dark */
+{
+    for (int r = 0; r < VIEW_ROWS; r++) { led_set(LED_ROW_G[r], 0); led_set(LED_ROWSIDE_R[r], 0); led_set(LED_ROWSIDE_G[r], 0); }
+}
 /* Pattern colours: the fader palette; an empty pattern shows uncoloured (dim grey). */
 static int pat_col_idx(int p) { return G.pat_col[p] ? (G.pat_col[p] - 1) & 15 : p % 16; }
 static bool pat_empty(int p) { return steps_pattern_size(p) == 0; }
@@ -866,15 +875,7 @@ static void pat_rgb(int p, int k, int *R, int *Gn, int *B)   /* brightness k 1-7
 {
     if (pat_empty(p)) { *R = *Gn = *B = k > 3 ? 3 : 1; return; }
     const uint8_t *rgb = FAD_RGB[pat_col_idx(p)];
-    *R = (rgb[0] * k + 6) / 7; *Gn = (rgb[1] * k + 6) / 7; *B = (rgb[2] * k + 6) / 7;
-}
-static void pat_recolour(int p, int d)
-{
-    if (p < 0 || p >= PATTERNS) return;
-    int k = pat_col_idx(p) + d;
-    G.pat_col[p] = (uint8_t)((k < 0 ? 0 : k > 15 ? 15 : k) + 1);
-    edited_global();
-    dirty = true;
+    tint(rgb, k, R, Gn, B);
 }
 static inline uint8_t pad_velocity(void) { return G.pad_vel >= 1 && G.pad_vel <= 127 ? G.pad_vel : 100; }   /* v0.42 */
 static bool picker_on(void) { return pat_btn >= 0 && fire_held(pat_btn) && ms_ticks - pat_down_ms >= 200; }
@@ -1313,6 +1314,7 @@ static void choke(int t)
    track, in bars), looping back to the first. RAM only. Any other pattern change ends the chain. */
 static uint8_t chain[16];
 static int chain_n, chain_i, chain_left;            /* entries, the one playing, bars left of it (incl. the coming one) */
+static int chain_song;                              /* v0.51: the song (1-8) this chain was saved as, 0 = not saved */
 static int pat_bars(int p)
 {
     int m = PAGE;
@@ -1467,6 +1469,7 @@ static void all_notes_off(void)
 
 static void stop(bool rewind)
 {
+    count_n = 0;
     if (playing && G.clock_out) midi_send1(0xFC);
     playing = false;
     ext_playing = false;
@@ -1491,7 +1494,53 @@ static void start(uint32_t now)
     dirty = true;
 }
 
+/* v0.51 the parts of NOTE and CHORD that take a colour (PAINT mode), as G.ui_col[] indexes; UC_GRID + g = drum group g */
+enum { UC_ROOT, UC_SCALE, UC_OTHER, UC_OCT, UC_INV, UC_PIANO, UC_SLOT, UC_MAJ, UC_MIN, UC_DIM, UC_GRID };
+static const char UC_NAME[] = "root\0scale\0other keys\0octave\0inversion\0piano\0slots\0major\0minor\0dim";
+/* part u in its chosen colour, as bright as its own design had it here (level 2 at least, so the hue shows); none chosen = untouched */
+static void __attribute__((noinline)) recol(int u, int *R, int *Gn, int *B)
+{
+    if (u < 0 || !G.ui_col[u]) return;
+    const uint8_t *g = FAD_RGB[(G.ui_col[u] - 1) & 15];
+    int k = *R > *Gn ? *R : *Gn;
+    if (*B > k) k = *B;
+    if (k < 2) k = 2;
+    tint(g, k, R, Gn, B);
+}
+
+/* one pad's three lights (one routine for every view: written out in each, they took about a kilobyte of flash) */
+static void __attribute__((noinline)) pad_rgb(int r, int c, int R, int Gn, int B)
+{
+    led_set(led_pad(r, c, 0), R); led_set(led_pad(r, c, 1), Gn); led_set(led_pad(r, c, 2), B);
+}
+
+/* v0.51 (the owner): hold REC + PLAY while stopped = one bar of count-in (4 beats), then the pattern from step 1 with REC on.
+   Each beat flashes its own 4 x 4 pads white, left to right. PLAY or STOP ends it; so does a clock from outside. */
+static void count_begin(uint32_t now)
+{
+    stop(true);
+    rec_arm = fire_held(IN_REC);                    /* (STOP + PLAY: REC off) */
+    count_n = 1; count_lit = true;
+    count_us = now + 4 * step_us();
+}
+static void count_tick(uint32_t now)
+{
+    if (!count_n) return;
+    if (ext_clock) { count_n = 0; dirty = true; }
+    else if ((int32_t)(now - count_us) >= 0) {
+        if (count_n == 4) { count_n = 0; start(count_us); return; }   /* (from the beat's own time: a late pass moves nothing) */
+        count_n++; count_lit = true; dirty = true;
+        count_us += 4 * step_us();
+    } else if (count_lit && (int32_t)(count_us - now) < (int32_t)(2 * step_us())) { count_lit = false; dirty = true; }
+}
+
 /* ---------- LEDs ---------- */
+
+static void paint_count(void)
+{
+    for (int p = 0; p < 64; p++)
+        for (int j = 0; j < 3; j++) led_set(led_pad(p / 16, p % 16, j), count_lit && p % 16 / 4 == count_n - 1 ? 7 : 0);
+}
 
 static void paint_song_editor(void)
 {
@@ -1514,11 +1563,9 @@ static void paint_song_editor(void)
                 int sg = c - 8, has = sg ? G.songx_pat[sg - 1][0] : G.song_pat[0];
                 if (sg == G.song_cur % 8) R = Gn = B = 7; else if (has) { Gn = 3; B = 3; } else B = 1;
             }
-            led_set(led_pad(r, c, 0), R);
-            led_set(led_pad(r, c, 1), Gn);
-            led_set(led_pad(r, c, 2), B);
+            pad_rgb(r, c, R, Gn, B);
         }
-    for (int r = 0; r < VIEW_ROWS; r++) { led_set(LED_ROW_G[r], 0); led_set(LED_ROWSIDE_R[r], 0); led_set(LED_ROWSIDE_G[r], 0); }
+    rows_off();
 }
 
 /* NOTE mode: rows a fourth apart, bottom row lowest. */
@@ -1550,12 +1597,10 @@ static void paint_keys(void)
             int n = kb_note(r, c), R = 0, Gn = 0, B = 0;
             if (n < 0) {}                            /* (no note here) */
             else if (notes_held[n]) Gn = 7;
-            else key_rgb(n, false, &R, &Gn, &B);    /* v0.40: the key's colours (was: C blue, white keys dim) */
-            led_set(led_pad(r, c, 0), R);
-            led_set(led_pad(r, c, 1), Gn);
-            led_set(led_pad(r, c, 2), B);
+            else { key_rgb(n, false, &R, &Gn, &B); recol(UC_OTHER - key_class(key_root(), key_sc(), n), &R, &Gn, &B); }   /* v0.40: the key's colours */
+            pad_rgb(r, c, R, Gn, B);
         }
-    for (int r = 0; r < VIEW_ROWS; r++) { led_set(LED_ROW_G[r], 0); led_set(LED_ROWSIDE_R[r], 0); led_set(LED_ROWSIDE_G[r], 0); }
+    rows_off();
 }
 
 static const int8_t PIANO_BLACK[8] = {-1, 1, 3, -1, 6, 8, 10, -1};   /* CHORD's piano: C# D# over C-D, F# G# A# over F-A */
@@ -1610,6 +1655,18 @@ static int chord_pad_notes(int p, uint8_t out[4])
     }
     return n;
 }
+/* which part a pad of CHORD's left half is, -1 = none (a chord the scale has not) */
+static int chord_part(int r, int c)
+{
+    uint8_t nt[4];
+    if (r == 0 && (c == 0 || c == 7)) return UC_OCT;
+    if (r == 0 && c == 3) return UC_INV;
+    if (r < 2) return UC_PIANO;
+    if (r == 2) return UC_SLOT;
+    if (!chord_pad_notes(c, nt)) return -1;
+    int q = key_quality(nt);
+    return q == KQ_MAJ ? UC_MAJ : q == KQ_MIN ? UC_MIN : UC_DIM;
+}
 static void paint_chord(void)
 {
     bool blink = (ms_ticks / 300) & 1, sh = fire_held(IN_SHIFT), alt = fire_held(IN_ALT) || pick_on;
@@ -1619,7 +1676,7 @@ static void paint_chord(void)
             int pad = r * 16 + c, R = 0, Gn = 0, B = 0;
             if (c >= 8) {                           /* a keyboard: its track's colour, the root brighter, a held key green */
                 if (live[pad].on) Gn = 7;           /* (ALT held: only the picked keyboard shows its roots) */
-                else { const uint8_t *g = TRACK_RGB[crow_track(r) % 8]; int k = kbd_deg(c) % len == 0 && !(alt && cpick != r + 1) ? 5 : 1; R = (g[0] * k + 6) / 7; Gn = (g[1] * k + 6) / 7; B = (g[2] * k + 6) / 7; }
+                else { const uint8_t *g = trk_rgb(crow_track(r)); int k = kbd_deg(c) % len == 0 && !(alt && cpick != r + 1) ? 5 : 1; tint(g, k, &R, &Gn, &B); }
             } else if (r < 2 && sh) {               /* SHIFT: the 16 scales (bottom row 1-8, top 9-16), the current one bright */
                 int i = r == 1 ? c : 8 + c;
                 if (i == sc) R = Gn = B = 7; else { Gn = 2; B = 2; }
@@ -1642,13 +1699,14 @@ static void paint_chord(void)
                 else { R = 1; B = 2; }
             } else {                                /* the triads: amber major, blue minor, dusty rose diminished; none = dark */
                 uint8_t nt[4];
-                if (!chord_pad_notes(c, nt)) { led_set(led_pad(r, c, 0), 0); led_set(led_pad(r, c, 1), 0); led_set(led_pad(r, c, 2), 0); continue; }
+                if (!chord_pad_notes(c, nt)) { pad_rgb(r, c, 0, 0, 0); continue; }
                 int q = key_quality(nt), k = live[pad].on ? 7 : 3;
                 if (q == KQ_MAJ) { R = k; Gn = (k + 1) / 2; } else if (q == KQ_MIN) { B = k; Gn = k / 3; } else { R = k; Gn = k / 3; B = k / 3; }
             }
-            led_set(led_pad(r, c, 0), R); led_set(led_pad(r, c, 1), Gn); led_set(led_pad(r, c, 2), B);
+            if (c < 8 && !(r < 2 && sh)) recol(chord_part(r, c), &R, &Gn, &B);   /* v0.51 (after the design: held / picked stay brighter) */
+            pad_rgb(r, c, R, Gn, B);
         }
-    for (int r = 0; r < VIEW_ROWS; r++) { led_set(LED_ROW_G[r], 0); led_set(LED_ROWSIDE_R[r], 0); led_set(LED_ROWSIDE_G[r], 0); }   /* v0.48: the mute buttons do nothing here */
+    rows_off();   /* v0.48: the mute buttons do nothing here */
 }
 
 /* ---- v0.41 MUTE mode (DRUM pressed again; the owner's design 2026-12-01). LEFT half = the 32 tracks (rows of 8 from the
@@ -1668,22 +1726,22 @@ static void paint_mute(void)
             int R = 0, Gn = 0, B = 0, i = mute_pad_index(r, c), p = mute_pat_pad(r, c);
             if (i >= 0 && alt) {                    /* ALT: the choke groups (the current one blinks) */
                 int gi = mgrp_get(G.mgrp, i);
-                if (gi) { const uint8_t *g = CG_RGB[gi - 1]; int k = gi == cg_cur ? (blink ? 7 : 3) : 2; R = (g[0] * k + 6) / 7; Gn = (g[1] * k + 6) / 7; B = (g[2] * k + 6) / 7; }
+                if (gi) { const uint8_t *g = CG_RGB[gi - 1]; int k = gi == cg_cur ? (blink ? 7 : 3) : 2; tint(g, k, &R, &Gn, &B); }
                 else if (!steps_track_empty(vtrack(i))) R = Gn = B = 1;
             } else if (i >= 0) {
                 int t = vtrack(i);
-                const uint8_t *rgb = TRACK_RGB[t % 8];
+                const uint8_t *rgb = trk_rgb(t);
                 bool pend = (pend_flip >> t & 1) || (pend_solo_set && ((pend_solo >> t & 1) != (solo_v >> t & 1)));
                 int k = steps_track_empty(t) ? 0 : muted(t) ? 1 : (solo_v >> t & 1) ? 7 : 4;
                 if (!muted(t) && flash_ms[t] && ms_ticks - flash_ms[t] < 90) { R = Gn = B = 7; }   /* it just played */
-                else { if (pend && blink) k = k > 1 ? 1 : 4; R = (rgb[0] * k + 6) / 7; Gn = (rgb[1] * k + 6) / 7; B = (rgb[2] * k + 6) / 7; }
+                else { if (pend && blink) k = k > 1 ? 1 : 4; tint(rgb, k, &R, &Gn, &B); }
                 if (mute_bit(t) && !k) R = 1;               /* an empty track that is muted: a faint red */
             } else if (p >= 0) {                    /* the launcher: bright = playing, blinking = next, chained = middle, grey = empty */
                 if (p == CURPAT) R = Gn = B = 7;    /* v0.43: the playing one WHITE (its colour at full was too close to the rest: the owner) */
                 else if (!song_active() && p == queued_pat && blink) R = Gn = B = 5;   /* next: blinks white */
                 else pat_rgb(p, in_chain(p) ? 4 : 1, &R, &Gn, &B);   /* chained = middle, the rest dim */
             }
-            led_set(led_pad(r, c, 0), R); led_set(led_pad(r, c, 1), Gn); led_set(led_pad(r, c, 2), B);
+            pad_rgb(r, c, R, Gn, B);
         }
     int tm = G.mute_timing % MT_N;
     for (int r = 0; r < VIEW_ROWS; r++) { led_set(LED_ROW_G[r], r != 2 ? 2 : 0); led_set(LED_ROWSIDE_R[r], 0); led_set(LED_ROWSIDE_G[r], 0); }
@@ -1702,18 +1760,16 @@ static void paint_drums(void)
         for (int c = 0; c < PAGE; c++) {
             int g = grid_at(c), p = grid_padnum(r, c), R, Gn, B;
             uint8_t note = grid_note(g, p), ch = grid_chan(g);
-            const uint8_t *rgb = GRID_RGB[g];
+            const uint8_t *rgb = G.ui_col[UC_GRID + g] ? FAD_RGB[(G.ui_col[UC_GRID + g] - 1) & 15] : GRID_RGB[g];
             int k = grid_lvl(g) ? 1 + p * 4 / 15 : p == 0 ? 3 : 2;   /* 16 levels: dim (soft) .. bright (hard) */
             if (editing && g != grid_sel) k = 1;     /* ALT held: the grid being edited stands out */
             for (int t = 0; t < TRACKS; t++)        /* the sequencer just played this pad's note (drum tracks, not CC ones) */
                 if (!is_mel(t) && !is_cc(t) && flash_ms[t] && ms_ticks - flash_ms[t] < 90 && tnote(t) == note && tchan(t) == ch) { k = 7; break; }
-            R = (rgb[0] * k + 6) / 7; Gn = (rgb[1] * k + 6) / 7; B = (rgb[2] * k + 6) / 7;
+            tint(rgb, k, &R, &Gn, &B);
             if (live[r * 16 + c].on) R = Gn = B = 7;
-            led_set(led_pad(r, c, 0), R);
-            led_set(led_pad(r, c, 1), Gn);
-            led_set(led_pad(r, c, 2), B);
+            pad_rgb(r, c, R, Gn, B);
         }
-    for (int r = 0; r < VIEW_ROWS; r++) { led_set(LED_ROW_G[r], 0); led_set(LED_ROWSIDE_R[r], 0); led_set(LED_ROWSIDE_G[r], 0); }
+    rows_off();
     led_set(LED_ROW_G[0], lv16_on ? 7 : 1);         /* the top row button = 16 levels: lit while on */
 }
 
@@ -1735,10 +1791,10 @@ static void paint_uni(void)
             bool on = live[pad].on || (uni_held >> pad & 1) || (p.type == UT_LATCH && uni_latch_on(uni_lat, uni_pad_key(pad, ly)))
                       || (p.type == UT_TOGGLE && (uni_tog[pg][ly] >> pad & 1));
             int k = on ? 7 : 2;
-            R = (rgb[0] * k + 6) / 7; Gn = (rgb[1] * k + 6) / 7; B = (rgb[2] * k + 6) / 7;
+            tint(rgb, k, &R, &Gn, &B);
         }
         if (uni_ed == 1 && uni_ed_idx == pad && blink) R = Gn = B = 7;
-        led_set(led_pad(r, c, 0), R); led_set(led_pad(r, c, 1), Gn); led_set(led_pad(r, c, 2), B);
+        pad_rgb(r, c, R, Gn, B);
     }
     for (int r = 0; r < VIEW_ROWS; r++) {           /* v0.49 the mute buttons: set up = dim, on = bright, being edited = blinks */
         int vp = UNI_BTN_VPAD + r, ly = want, k = 0;
@@ -1748,6 +1804,15 @@ static void paint_uni(void)
                 || (p.type == UT_TOGGLE && (ubtn_tog[pg][ly] >> r & 1)) ? 7 : 1;
         if (uni_ed == 1 && uni_ed_idx == vp) k = blink ? 7 : 0;
         led_set(LED_ROW_G[r], k); led_set(LED_ROWSIDE_R[r], 0); led_set(LED_ROWSIDE_G[r], 0);
+    }
+}
+
+static void paint_pal(int cur)                      /* PAINT mode, SHIFT held: the 16 colours as 2 x 2 blocks, the picked one blinks */
+{
+    for (int pad = 0; pad < 64; pad++) {
+        const uint8_t *g = FAD_RGB[paint_swatch(pad)];
+        int on = !(paint_swatch(pad) == cur && (ms_ticks / 300 & 1));
+        pad_rgb(pad / 16, pad % 16, on * g[0], on * g[1], on * g[2]);
     }
 }
 
@@ -1773,9 +1838,7 @@ static void paint_faders(void)
                 if (pst == 2) { R = rgb[0]; Gn = rgb[1]; B = rgb[2]; }
                 else if (pst == 1) { R = rgb[0] ? 1 : 0; Gn = rgb[1] ? 1 : 0; B = rgb[2] ? 1 : 0; }
             } else if (add && c == 0) R = Gn = B = 1;   /* "+": add a fader here */
-            led_set(led_pad(r, c, 0), R);
-            led_set(led_pad(r, c, 1), Gn);
-            led_set(led_pad(r, c, 2), B);
+            pad_rgb(r, c, R, Gn, B);
         }
         led_set(LED_ROW_G[r], !s.daw && held_row == r ? 7 : (f < s.n ? 3 : add ? 1 : 0));
         led_set(LED_ROWSIDE_R[r], 0); led_set(LED_ROWSIDE_G[r], 0);
@@ -1788,7 +1851,7 @@ static void paint_trkvol(void)
 {
     for (int r = 0; r < VIEW_ROWS; r++) {
         int t = vtrack(view_top + r);
-        const uint8_t *rgb = TRACK_RGB[t % 8];
+        const uint8_t *rgb = trk_rgb(t);
         int tl = trk_level(t);
         for (int c = 0; c < PAGE; c++) {
             int R, Gn, B, pst = ctl_fader_pad(c, tl);       /* bright up to the level's tip pad, the tip dim, dark above */
@@ -1796,9 +1859,7 @@ static void paint_trkvol(void)
             else if (pst == 1) { R = rgb[0] ? 1 : 0; Gn = rgb[1] ? 1 : 0; B = rgb[2] ? 1 : 0; }
             else { R = Gn = B = 0; }
             if (muted(t)) { R = R ? 1 : 0; Gn = Gn ? 1 : 0; B = B ? 1 : 0; }
-            led_set(led_pad(r, c, 0), R);
-            led_set(led_pad(r, c, 1), Gn);
-            led_set(led_pad(r, c, 2), B);
+            pad_rgb(r, c, R, Gn, B);
         }
         led_set(LED_ROW_G[r], held_row == r ? 7 : (muted(t) ? 0 : 3));
         led_set(LED_ROWSIDE_R[r], muted(t) ? 7 : 0);
@@ -1817,13 +1878,11 @@ static void paint_roller(void)
             if (roll_pads >> pad & 1) R = Gn = B = 7;
             else if (c < 8) { if (code < 5) { R = 5; Gn = 2; B = 0; } else { R = 0; Gn = 3; B = 5; } }
             else {
-                const uint8_t *rgb = TRACK_RGB[t % 8];
+                const uint8_t *rgb = trk_rgb(t);
                 int k = code < 5 ? 2 : 5;
-                R = (rgb[0] * k + 6) / 7; Gn = (rgb[1] * k + 6) / 7; B = (rgb[2] * k + 6) / 7;
+                tint(rgb, k, &R, &Gn, &B);
             }
-            led_set(led_pad(r, c, 0), R);
-            led_set(led_pad(r, c, 1), Gn);
-            led_set(led_pad(r, c, 2), B);
+            pad_rgb(r, c, R, Gn, B);
         }
         led_set(LED_ROW_G[r], muted(t) ? 0 : 3);
         led_set(LED_ROWSIDE_R[r], muted(t) ? 7 : 0);
@@ -1845,18 +1904,17 @@ static void paint_picker(void)
                 int k = p == cur ? 7 : (!song_active() && p == queued_pat) ? (blink ? 7 : 2) : 2;
                 pat_rgb(p, k, &R, &Gn, &B);
             }
-            led_set(led_pad(r, c, 0), R);
-            led_set(led_pad(r, c, 1), Gn);
-            led_set(led_pad(r, c, 2), B);
+            pad_rgb(r, c, R, Gn, B);
         }
-    for (int r = 0; r < VIEW_ROWS; r++) { led_set(LED_ROW_G[r], 0); led_set(LED_ROWSIDE_R[r], 0); led_set(LED_ROWSIDE_G[r], 0); }
+    rows_off();
 }
 
 static void __attribute__((noinline)) paint(void)
 {
-    if (paintm) { pm_paint(); return; }             /* v0.37 PAINT mode owns every light */
+    if (paintm && !pm_view) { pm_paint(); return; }   /* v0.37 PAINT mode's own page owns every light (v0.51: over a view, the view's do) */
     bool run = playing || ext_playing;
-    if (dawm && dawm_view) paint_dawm();             /* v0.36 DAW mode's button view */
+    if (count_n) paint_count();                      /* v0.51 the count-in is over every view */
+    else if (dawm && dawm_view) paint_dawm();             /* v0.36 DAW mode's button view */
     else if (picker_on()) paint_picker();
     else if (roll_shown()) paint_roller();
     else if (fader_mode()) paint_faders();        /* FADERS or the DAW page */
@@ -1872,7 +1930,7 @@ static void __attribute__((noinline)) paint(void)
     for (int r = 0; r < VIEW_ROWS; r++) {
         int t = vtrack(view_top + r);
         int len = tlen(CURPAT, t), head = track_pos(t, roll_g(t, last));   /* (a rolling track: its loop position) */
-        const uint8_t *rgb = TRACK_RGB[t % 8];
+        const uint8_t *rgb = trk_rgb(t);
         for (int c = 0; c < PAGE; c++) {
             int s = page * PAGE + c, R = 0, Gn = 0, B = 0;
             if (s < len) {
@@ -1884,7 +1942,7 @@ static void __attribute__((noinline)) paint(void)
                     uint8_t sb = sv.b;
                     bool special = step_prob(sb) || step_ratchet(sb) > 1 || (sb >> 6) || sv.cond || sv.lock || sv.ch2 || sv.ch3 || sv.ch4;
                     if (special && ((ms_ticks / 300) & 1)) k = k > 2 ? k - 2 : 1;   /* gentle pulse: the step has settings */
-                    R = (rgb[0] * k + 6) / 7; Gn = (rgb[1] * k + 6) / 7; B = (rgb[2] * k + 6) / 7;
+                    tint(rgb, k, &R, &Gn, &B);
                     if (muted(t)) { R = R ? 1 : 0; Gn = Gn ? 1 : 0; B = B ? 1 : 0; }
                     if (is_head) R = Gn = B = 7;
                 } else if (is_head) {
@@ -1897,9 +1955,7 @@ static void __attribute__((noinline)) paint(void)
                     R = mc[0] * ml; Gn = mc[1] * ml; B = mc[2] * ml;
                 }
             }
-            led_set(led_pad(r, c, 0), R);
-            led_set(led_pad(r, c, 1), Gn);
-            led_set(led_pad(r, c, 2), B);
+            pad_rgb(r, c, R, Gn, B);
         }
         led_set(LED_ROW_G[r], held_row == r ? 7 : (muted(t) ? 0 : 3));
         led_set(LED_ROWSIDE_R[r], muted(t) ? 7 : 0);
@@ -1907,13 +1963,14 @@ static void __attribute__((noinline)) paint(void)
     }
     }
     led_set(LED_PATSONG_G, G.song_on ? 7 : 0);       /* song mode */
-    led_set(LED_PATSONG_Y, song_edit ? (((ms_ticks / 300) & 1) ? 7 : 2) : mode == MODE_MUTE ? 7 : 0);   /* v0.45: the launcher lit, the song editor blinks */
+    led_set(LED_PATSONG_Y, dawm ? (((ms_ticks / 300) & 1) ? 7 : 2) : song_edit ? 7 : 0);   /* v0.51: the song editor lit, its 2nd (DAW mode) blinks */
     led_set(LED_SHIFT_Y, fire_held(IN_SHIFT) ? 7 : 1);
     led_set(LED_ALT_Y, fire_held(IN_ALT) ? 7 : row_clear_ok() ? (((ms_ticks / 300) & 1) ? 7 : 1) : 1);   /* v0.40f: blinks = ALT clears the held row */
     /* The four lights beside KNOB MODE (CHANNEL / MIXER / USER 1 / USER 2): only the selected one is lit. The other three
        were at level 1 until v0.34c and the owner could hardly tell which was on (2026-11-12: "the mode lights are blaring
        constantly so hard you almost can't tell which you're on ... the corner ones"; even 1 of 21 steps was "still too
        bright"). ORC mode and Akai's firmware light one of them too. */
+    if (paintm && fire_held(IN_SHIFT)) paint_pal(paint_cur);   /* v0.51 PAINT mode over a view: the palette */
     if (held_t >= 0 && held_row < 0) {             /* a step held: which page its knobs are on (CHANNEL = 1, MIXER = 2) */
         led_set(LED_CHANNEL, knob_page == 0 ? 5 : 0); led_set(LED_MIXER, knob_page == 1 ? 5 : 0);
         led_set(LED_USER1, 0); led_set(LED_USER2, 0);
@@ -1943,9 +2000,9 @@ static void __attribute__((noinline)) paint(void)
         led_set(LED_STEP_Y, accent_on ? (((ms_ticks / 150) & 1) ? 7 : 0)   /* v0.45: accent mode = a fast blink, in every mode */
                           : mode == MODE_STEP ? (trkvol && ((ms_ticks / 300) & 1) ? 2 : 7) : 1);   /* blinks while the track faders are up */
         led_set(LED_NOTE_Y, mode == MODE_NOTE ? 7 : mode == MODE_CHORD ? (((ms_ticks / 300) & 1) ? 7 : 2) : mode == MODE_STEP && audition_on ? 4 : 1);   /* v0.40: its 2nd (CHORD) blinks */
-        led_set(LED_DRUM_Y, mode == MODE_DRUM ? 7 : 1);
+        led_set(LED_DRUM_Y, mode == MODE_DRUM ? 7 : mode == MODE_UNI ? (((ms_ticks / 300) & 1) ? 7 : 2) : 1);   /* v0.51: UNIVERSAL is DRUM's 2nd */
         led_set(LED_REC_Y, rec_arm ? 7 : 0);
-        led_set(LED_PERFORM_Y, mode == MODE_FADER ? 7 : mode == MODE_UNI || mode == MODE_DAW ? (((ms_ticks / 300) & 1) ? 7 : 2) : 1);   /* v0.38: faders lit, its 2nd (the DAW page) blinks */
+        led_set(LED_PERFORM_Y, mode == MODE_MUTE ? 7 : mode == MODE_FADER ? (((ms_ticks / 300) & 1) ? 7 : 2) : 1);   /* v0.51: PERFORM mode lit, its 2nd (FADERS) blinks */
         if (mode == MODE_NOTE) {                        /* GRID = octave */
             led_set(LED_GRID_L, kb_base() > 1 ? 2 : 0);
             led_set(LED_GRID_R, kb_base() < 96 ? 2 : 0);
@@ -2049,6 +2106,7 @@ static crash_info_t crash_boot;                     /* (defined with the crash c
 static void menu_save_now(void);
 static void menu_host_now(void);
 static void menu_dawm_now(void);
+static void dawm_enter(void);
 static void menu_paint_now(void);
 static void set_mode(int m);
 static void menu_edit_done(const mitem_t *m);       /* v0.39f (Start as) */
@@ -2135,7 +2193,7 @@ static const char *const help_pages[] = {
     "GRID: step page\0" "SELECT: scroll rows\0" "Push SEL: audition\0"
     "SH+PAT: 4 rows\0" "STEP+SEL: 4 rows\0" "STEP+push SEL: jump\0"
     "KNOB MODE: bank +\0" "  its tracks too\0" "Mute button: mute\0"
-    "Tap PERFORM: faders\0" "Hold PERFORM: fills\0",
+    "Hold PERFORM: fills\0",
     /* page 7 */
     "SELECT: velocity\0" "  ALT+SELECT: x10\0" "Hold several: all\0"
     "KNOB MODE: 1 <-> 2\0" "1A: ratchet\0" "1B: chance\0"
@@ -2147,19 +2205,21 @@ static const char *const help_pages[] = {
     "M row 1B: new note\0" "SH+1D: note / CC\0" "ALT: clear steps\0"
     "SELECT: track vol\0" "1D: shift steps\0",
     /* page 9 */
-    "PAT: next/previous\0" "Hold PAT: picker\0" "PAT+1A: color\0"
+    "PAT: next/previous\0" "Hold PAT: picker\0" "Colors: in Paint\0"
     "ALT+PAT: copy\0",
     /* page 10 */
-    "PAT/SONG: launcher\0" " L: tracks R: pats\0" "PAT/SONG+pat: chain\0"
-    " ALT+pat: at once\0" " ALT+trk: choke grp\0" "again: song editor\0"
+    "PERFORM: launcher\0" " L: tracks R: pats\0" " PAT/SONG+pat:chain\0"
+    " push SEL: to song\0" " ALT+pat: at once\0" " ALT+trk: choke grp\0"
+    "PAT/SONG: songs\0" " again: host/DAW\0"
     " top row: slot\0" " rows 2-3: pattern\0" " bottom 1-8: bars\0"
     " 9-16: songs 1-8\0" " SH+slot: clear\0" "SH+PAT/SONG: song\0",
     /* page 11 */
     "PLAY: start/stop\0" "STOP: stop, rewind\0" "SH+SELECT: tempo\0"
     "SH+ALT+SELECT: x10\0" "SH+PLAY: clock out\0" "SH+DRUM: tap tempo\0"
+    "REC/STOP+PLAY count\0"
     "SH+STEP: accent\0" "REC: record live\0" "STEP again: levels\0"
     "SH+mute btn: solo\0" "  tap/1A-1D: volume\0" "SH+REC: undo/redo\0"
-    "KNOB MODE+pad: roll\0" "  left 8: all trks\0" "  right 8: that row\0",
+    "KNOB MODE+pad: roll\0" "  L: all  R: row\0",
     /* page 12 */
     "GRID: octave\0" "SELECT: track M1-8\0" "ALT+SEL: channel\0"
     "REC: record notes\0" "NOTE again: CHORD\0" "CHORD piano = key\0"
@@ -2168,11 +2228,11 @@ static const char *const help_pages[] = {
     /* page 13 */
     "ALT+tap: pick group\0" "ALT+SEL/1A: channel\0" "ALT+1B: first note\0"
     "Top mute btn: 16lv\0" "REC: record hits\0" "GRID: groups 5-8\0"
-    "SH+DRUM: tap tempo\0",
+    "DRUM again: UNIV\0" "SH+DRUM: tap tempo\0",
     /* page 14 */
-    "Tap PERFORM: open\0" "Tap column: level\0" "1A-1D: fine tune\0"
+    "PERFORM x2: open\0" "Tap column: level\0" "1A-1D: fine tune\0"
     "SELECT: scroll\0" "Empty mute: add\0" "SH+mute: remove\0"
-    "Mute+1A-C: CC/ch/c\0" "x2 UNIV, x3 DAW pg\0",
+    "Mute+1A/B: CC/ch\0",
     /* page 15 */
     "KNOB MODE: bank 1-4\0" "  tap; hold = roll\0" "Lit light: bank\0"
     "Own banks per mode\0" "BROWSER>Knobs: edit\0",
@@ -2236,7 +2296,6 @@ static void menu_save_now(void)
     else { save_force = true; saver_start(); menu_toast_set("saving..."); }
 }
 
-/* (v0.36b: BROWSER > DAW page is gone: PERFORM's third tap reaches the Pi's DAW page, and only once the Pi set one up) */
 static void menu_value(const mitem_t *m, char *o)
 {
     *o = 0;
@@ -2449,7 +2508,7 @@ static void __attribute__((noinline)) render(void)
     }
     else if (mode == MODE_NOTE) cat(ctx, "NOTE");
     else if (mode == MODE_CHORD) cat(ctx, "CHORD");
-    else if (mode == MODE_MUTE) cat(ctx, solo_v ? "MUTE solo" : "MUTE");
+    else if (mode == MODE_MUTE) cat(ctx, solo_v ? "PERF solo" : "PERFORM");
     else if (mode == MODE_DRUM) cat(ctx, "DRUM");
     else if (song_edit) cat(ctx, "Song");
     else if (step_held) {                           /* "T1 #5" + "v100 pg1"; several held: "3 sel" + "v60-127 pg1" */
@@ -2478,11 +2537,11 @@ static void __attribute__((noinline)) render(void)
         scr_header(&hd, step_held);
     }
     if (picker_on()) {                              /* the pattern picker */
-        int p = song_active() ? picker_sel : CURPAT;
+        int p = picker_sel;
         draw_text(0, 28, "Patterns: tap one", 1);
         o = cat(buf, "P"); o = cat_int(o, p + 1); o = cat(o, pat_empty(p) ? " (empty)" : "");
         draw_text(0, 37, buf, 1);
-        o = cat(buf, "1A color "); cat(o, FAD_COL_NAME[pat_col_idx(p)]);
+        o = cat(buf, "color "); cat(o, UNI_COL_NAME[pat_col_idx(p)]);
         draw_text(0, 46, buf, 1);
         if (song_active()) draw_text(0, 55, "song on: tap = pick", 1);
     } else if (roll_shown()) {                      /* the roller: what the newest held pad does, and the layout */
@@ -2526,6 +2585,7 @@ static void __attribute__((noinline)) render(void)
             o = cat(buf, "choke group "); cat_int(o, cg_cur);
             L[0] = buf; L[1] = "ALT+track: in/out"; L[2] = "ALT+SELECT: group"; L[3] = "a hit ends the rest";
         }
+        else if (chain_n && fire_held(IN_PATSONG)) L[3] = "push SELECT = song";   /* v0.51 */
         scr_lines(L);
     } else if (mode == MODE_FADER && held_row >= 0 && held_row_t < G.fad_n) {   /* setting up a fader */
         int f = held_row_t;
@@ -2535,7 +2595,7 @@ static void __attribute__((noinline)) render(void)
         draw_text(0, 37, buf, 1);
         o = cat(buf, "1B ch "); cat_int(o, G.fad_ch[f]);
         draw_text(0, 46, buf, 1);
-        o = cat(buf, "1C "); cat(o, FAD_COL_NAME[G.fad_col[f] & 15]);
+        o = cat(buf, "color "); cat(o, UNI_COL_NAME[G.fad_col[f] & 15]);
         draw_text(0, 55, buf, 1);
         draw_text(50, 28, "SH+row=del", 1);
     } else if (fader_mode()) {                      /* the 4 visible faders, as bars (the DAW page: the host's names) */
@@ -2711,32 +2771,22 @@ static void __attribute__((noinline)) render(void)
 /* ---------- faders ---------- */
 
 static int fad_max_top(void) { fset_t s = fset(); return ctl_fset_max_top(s.n, !s.daw, MAXFADERS, VIEW_ROWS); }
-/* v0.31f: 1E <dir> <count> = the user turned SELECT on the DAW page: the host moves the list (one track per detent) */
-static void daw_page_bank(int dir, int count)
-{
-    uint8_t m[CTL_DAW_BANK_LEN];
-    midi_sendn(m, ctl_daw_bank_msg(m, dir, count));
-}
-/* scroll the set on screen. v0.31f: the DAW page never scrolls itself: every detent asks the host to move its list
-   (the owner, 2026-11-09: tracks then MASTER as one list, one track at a time, instead of banks of 8 + MASTER) */
+/* scroll the set on screen */
 static void scroll_faders(int d)
 {
     fset_t s = fset();
-    if (s.daw && !dawm) { if (d) daw_page_bank(d > 0 ? 1 : -1, d < 0 ? -d : d); return; }
     int edge = ctl_fset_scroll(s.top, d, fad_max_top());
     if (s.daw && edge) daw_channel(edge);           /* v0.36 DAW mode: past the last / first row the DAW moves one track */
     dirty = true;
 }
 static void fader_send(int f) { midi_send3((uint8_t)(0xB0 | (G.fad_ch[f] - 1)), G.fad_cc[f], G.fad_val[f]); }
 /* a new level from the Fire (tap / knob) for row f of the set on screen: FADERS sends its CC (the level rides along with
-   the next save), the DAW page sends 1D to the host (RAM only). Nothing is sent when the level did not change. */
-/* v0.31f: a DAW row's 14-bit level from the Fire (tap / knob): stored, sent as 1D, never saved */
+   the next save), DAW mode's rows go to the DAW (RAM only). Nothing is sent when the level did not change. */
+/* a DAW row's 14-bit level from the Fire (tap / knob): stored, sent to the DAW, never saved */
 static void daw_set_fine(int f, int fine)
 {
     if (!ctl_daw_level(&daw, f, fine)) return;
-    if (dawm) { daw_fader(f, daw.fine[f], ms_ticks); dirty = true; return; }   /* v0.36 DAW mode: to the DAW (touch + level) */
-    uint8_t m[CTL_DAW_LEVEL_LEN];
-    midi_sendn(m, ctl_daw_level_msg(m, f, daw.fine[f]));
+    daw_fader(f, daw.fine[f], ms_ticks);            /* v0.36 DAW mode: to the DAW (touch + level) */
     dirty = true;
 }
 /* v0.31f: knob k turned v detents on DAW row `row`: full resolution, faster turns take bigger steps */
@@ -3030,7 +3080,7 @@ static void launch(int p, int how)
     bool run = playing || ext_playing;
     if (how == 1) {
         if (chain_n >= (int)sizeof chain) { status_brief("chain full"); return; }
-        chain[chain_n++] = (uint8_t)p; queued_pat = -1;
+        chain[chain_n++] = (uint8_t)p; queued_pat = -1; chain_song = 0;
         if (chain_n == 1) {                         /* the chain starts: at the next bar, or (stopped) right here */
             if (run) { chain_i = -1; chain_left = 0; } else { chain_i = 0; CURPAT = (uint8_t)p; chain_left = pat_bars(p); }
         }
@@ -3043,6 +3093,33 @@ static void launch(int p, int how)
         }
     }
     touched_global(); dirty = true;
+}
+/* v0.51 (the owner): push SELECT in PERFORM mode = keep the chain as a song: the current song if it is empty, else the
+   nearest empty one (a tie: the later). Never over a song with slots in it. The chain plays on. */
+static void chain_save(void)
+{
+    static char m[16];
+    if (!chain_n) { status_brief("no chain"); return; }
+    int cur = G.song_cur % 8, to = -1;
+    if (chain_song) { G.song_cur = (uint8_t)(chain_song - 1); if (song_len()) to = chain_song - 1; }   /* pushed twice: one song, not two */
+    if (to < 0) {
+        for (int d = 0; d < 16 && to < 0; d++) {    /* cur, +1, -1, +2, -2 ... */
+            int s = cur + ((d & 1) ? (d + 1) / 2 : -d / 2);
+            if (s < 0 || s > 7) continue;
+            G.song_cur = (uint8_t)s;
+            if (!song_len()) to = s;
+        }
+        if (to < 0) { G.song_cur = (uint8_t)cur; status_brief("songs full"); return; }
+        for (int i = 0; i < SLOTS; i++) {
+            int b = i < chain_n ? pat_bars(chain[i]) : 0;
+            SONG_PAT[i] = i < chain_n ? (uint8_t)(chain[i] + 1) : 0;
+            SONG_REP[i] = (uint8_t)(b > 8 ? 8 : b);
+        }
+        chain_song = to + 1; song_sel = 0; song_slot = 0;
+        G.song_on = false;                          /* (song mode on with an empty song would take over from the chain here) */
+        edited_global();
+    }
+    cat_int(cat(m, "chain>song "), to + 1); status_brief(m);
 }
 /* v0.41 row 1 = mute all, SHIFT + row 1 = unmute all; the same press again puts back the mutes there were, if nothing
    changed in between (the owner); if something did, it just does its job again. */
@@ -3075,9 +3152,10 @@ static void mute_apply(uint32_t g)
 static void set_mode(int m)
 {
     if (m == mode) return;
-    if (mode == MODE_STEP) trkvol_last = trkvol;    /* v0.49b: each mode button reopens the view it was left on */
+    if (mode == MODE_STEP && !song_edit) trkvol_last = trkvol;   /* v0.49b: each mode button reopens the view it was left on (v0.51: the song editor is not one) */
     mode = m;
-    if (!dawm && (m == MODE_FADER || m == MODE_UNI || m == MODE_DAW)) perf_last = m;   /* (DAW MODE is not the DAW page) */
+    if (m == MODE_MUTE || m == MODE_FADER) perf_last = m;
+    if (m == MODE_DRUM || m == MODE_UNI) drum_last = m;
     if (m == MODE_NOTE || m == MODE_CHORD) note_last = m;
     hold_clear();            /* a held step pad no longer means anything */
     pick_on = false;                                /* v0.48: nor does a DRUM / CHORD pick */
@@ -3087,6 +3165,30 @@ static void set_mode(int m)
     if (m != MODE_MUTE) mom_v = 0;                  /* v0.41: no track stays held through a mode change */
     if (m != MODE_UNI) { if (uni_ed || uni_copy_src >= 0 || uni_unsaved()) uni_edit_end(); uni_held = 0; uni_latch_off(-1); }   /* v0.31: latched notes end too */
     dirty = true;
+}
+
+/* v0.51 (the owner): PATTERN/SONG = the song editor, again = host / DAW mode (if one is connected), and it always comes
+   back to the exact view it was pressed in. The song editor is STEP mode + song_edit, so it is never a place to go back to. */
+static bool back_vol;                               /* STEP's view there: the track faders */
+static void back_here(void)
+{
+    if (song_edit) return;
+    if (mode == MODE_STEP) trkvol_last = trkvol;
+    back_mode = mode; back_vol = trkvol;            /* (kept apart: PAINT mode visits STEP too) */
+}
+static void go_back(void)
+{
+    song_edit = false;
+    set_mode(back_mode);
+    if (mode == MODE_STEP) trkvol = back_vol;       /* (set_mode does nothing when it is STEP already) */
+    hold_clear(); dirty = true;
+}
+static void song_open(void)
+{
+    back_here();
+    set_mode(MODE_STEP);
+    song_edit = true; trkvol = false;
+    hold_clear(); dirty = true;
 }
 
 /* PATTERN up / down (copy = ALT: duplicate the current pattern into the next / previous one). */
@@ -3300,6 +3402,7 @@ static void hostm_enter(void)
     if (paintm || dawm) { hostm_say(); return; }    /* v0.37 / v0.38b: never over PAINT or DAW mode (the ORC hears "off"; under
                                                        DAW mode a touched fader would stay touched in the DAW all along) */
     if (!tud_midi_mounted()) { menu_toast_set("no computer"); return; }
+    back_here();
     menu_on = menu_edit = false; menu_grp = 0; menu_sel = 0;
     /* let go of everything the sequencer's own controls were holding: their releases will go to the ORC, not here */
     for (int pad = 0; pad < 64; pad++) {
@@ -3333,8 +3436,8 @@ static void hostm_leave(const char *why)
     hostm = false; hostm_flush = false;
     led_dual = 0;                                   /* v0.34b: one LED slot again (the sequencer lights both alike) */
     leds_clear();
+    go_back();                                      /* v0.51: the view host mode was entered from; paint() + render() draw it again */
     cat(status_line, why);
-    dirty = true;                                   /* paint() + render() draw the sequencer again */
     hostm_say();
 }
 static void menu_host_now(void) { hostm_enter(); }
@@ -3373,8 +3476,7 @@ static bool flm_host_ok(uint8_t cmd)
 /* ---------- PAINT mode (v0.37, paint.h): "for kids and art's sake" (the owner, 2026-11-12) ----------
    Tap a pad = paint it the picked colour (again = wipe it). Hold SHIFT = the palette on the pads; tap one to pick it.
    MUTE row buttons = the four saved paintings: tap = load, hold PAINT_HOLD_MS = save. SHIFT + STOP = clear the canvas,
-   SHIFT + BROWSER = back to the sequencer, which keeps playing underneath. Colours go through ORC mode's curve (hm_duty),
-   so the second LED slot runs (led_dual) as in ORC mode. No computer needed. */
+   SHIFT + BROWSER = back to the sequencer, which keeps playing underneath. No computer needed. */
 static void pm_slot_msg(const char *what, int s)
 {
     char *o = cat(status_line, what);
@@ -3400,6 +3502,7 @@ static void pm_load(int s)
 static void paintm_enter(void)
 {
     if (paintm || hostm || dawm) return;
+    back_here(); pm_view = false;                   /* v0.51: leaving comes back to this view */
     menu_on = menu_edit = false; menu_grp = 0; menu_sel = 0;
     for (int pad = 0; pad < 64; pad++) {            /* let go of everything the sequencer's own controls were holding */
         if (roll_pads >> pad & 1) roll_release(pad);
@@ -3411,7 +3514,6 @@ static void paintm_enter(void)
     song_edit = false; trkvol = false;
     hold_clear(); held_row = -1; held_row_t = -1; row_consumed = 0;
     paint_btn_init(&paint_b);
-    led_dual = 1;                                   /* the short LED slot, as ORC mode (hm_duty splits each colour into both) */
     paintm = true;
     leds_clear();
     cat(status_line, "tap pads to paint");
@@ -3420,13 +3522,67 @@ static void paintm_enter(void)
 static void paintm_leave(void)
 {
     if (!paintm) return;
-    paintm = false;
-    led_dual = 0;
+    paintm = pm_view = false;
+    go_back();
     leds_clear();
     status_brief("paint off");                      /* v0.37d: gone again after 2 s */
     dirty = true;                                   /* paint() + render() draw the sequencer again */
 }
 static void menu_paint_now(void) { paintm_enter(); }
+
+/* v0.51 (the owner: "going into paint mode in the menu and being able to change the colors of the different things"): the mode
+   buttons show that mode's own pads (again = its second view, as always) and a tap gives the thing under it the picked
+   colour: a track, a pattern, a fader, a drum group, a UNIVERSAL pad, or a part of the keyboard / CHORD (every root at
+   once). The colour it already has = back to its own design (a fader: nothing, a UNIVERSAL pad: grey). */
+static void __attribute__((noinline)) pm_color(int pad)
+{
+    int r = pad / 16, c = pad % 16, n, col = paint_cur;
+    uint8_t *p = 0;
+    char *o = status_line;
+    *o = 0;
+    if (mode == MODE_FADER) {
+        n = fad_top + r;
+        if (n >= G.fad_n) return;
+        G.fad_col[n] = (uint8_t)col;
+        o = cat_int(cat(o, "fader "), n + 1);
+    } else if (mode == MODE_UNI) {
+        int key = uni_pad_key(pad, UL_BASE);
+        const uint8_t *e = uni_entry(G.uni_page, key);
+        if (!e) return;                             /* an empty pad has no colour */
+        uni_pad_t up = uni_pad_of(e);
+        if (up.col == col) col = UNI_COL_GREY;
+        up.col = (uint8_t)col;
+        uint8_t ne[UNI_ENT];
+        uni_pad_enc(ne, pad, UL_BASE, up);
+        if (uni_set(G.uni_page, key, ne, false)) cat(cat(o, "pad "), UNI_COL_NAME[col]);
+        uni_edit_end();                             /* (saved like any edit) */
+        return;
+    } else if (mode == MODE_DRUM) {
+        n = grid_at(c);
+        p = &G.ui_col[UC_GRID + n];
+        o = cat_int(cat(o, "group "), n + 1);
+    } else if (mode == MODE_MUTE && (n = mute_pat_pad(r, c)) >= 0) {
+        p = &G.pat_col[n];
+        o = cat_int(cat(o, "pattern "), n + 1);
+    } else {
+        int u = -1, t = vtrack(view_top + r);       /* STEP: a row is a track */
+        if (mode == MODE_MUTE) { n = mute_pad_index(r, c); if (n < 0) return; t = vtrack(n); }
+        else if (mode == MODE_CHORD) { t = crow_track(r); if (c < 8 && (u = chord_part(r, c)) < 0) return; }
+        else if (mode == MODE_NOTE) { n = kb_note(r, c); if (n < 0) return; u = UC_OTHER - key_class(key_root(), key_sc(), n); }
+        if (u < 0) { p = &G.trk_col[t]; o = cat(o, track_name(t)); }
+        else { const char *q = UC_NAME; p = &G.ui_col[u]; while (u--) q += strlen(q) + 1; o = cat(o, q); }
+    }
+    if (p) { if (*p == col + 1) { *p = 0; col = -1; } else *p = (uint8_t)(col + 1); }
+    cat(cat(o, ": "), col < 0 ? "default" : UNI_COL_NAME[col]);
+    edited_global();
+}
+static void pm_mode(int m)                          /* a mode button in PAINT mode */
+{
+    set_mode(m);
+    trkvol = false;
+    pm_view = true;
+    cat(status_line, "tap = color it");
+}
 
 static void __attribute__((noinline)) paintm_events(void)
 {
@@ -3439,6 +3595,7 @@ static void __attribute__((noinline)) paintm_events(void)
         if (pad >= 0) {
             if (!down) continue;
             if (fire_held(IN_SHIFT)) paint_cur = (uint8_t)paint_swatch(pad);   /* the palette: pick */
+            else if (pm_view) pm_color(pad);
             else paint_tap(paint_cv, pad, paint_cur);                           /* paint, or wipe the same colour */
             dirty = true;
             continue;
@@ -3446,31 +3603,40 @@ static void __attribute__((noinline)) paintm_events(void)
         int r = -1;
         for (int i = 0; i < 4; i++) if (idx == IN_ROWBTN[i]) r = i;
         if (r >= 0) {
+            if (pm_view) continue;                  /* (the paintings belong to the free drawing) */
             int a = paint_btn(&paint_b, r, down, ms_ticks, &s);
             if (a == PB_LOAD) pm_load(s); else if (a == PB_SAVE) pm_save(s);
             continue;
         }
-        if (idx == IN_STOP && down && fire_held(IN_SHIFT)) { memset(paint_cv, 0, sizeof paint_cv); cat(status_line, "cleared"); }
+        if (down) switch (idx) {
+        case IN_STEP: pm_mode(MODE_STEP); break;
+        case IN_NOTE: pm_mode(uni_note_next(pm_view ? mode : -1, MODE_NOTE, MODE_NOTE, MODE_CHORD)); break;
+        case IN_DRUM: pm_mode(uni_note_next(pm_view ? mode : -1, MODE_DRUM, MODE_DRUM, MODE_UNI)); break;
+        case IN_PERFORM: pm_mode(uni_note_next(pm_view ? mode : -1, MODE_MUTE, MODE_MUTE, MODE_FADER)); break;
+        case IN_PATSONG: pm_view = false; cat(status_line, "tap pads to paint"); break;
+        default: break;
+        }
+        if (idx == IN_STOP && down && fire_held(IN_SHIFT) && !pm_view) { memset(paint_cv, 0, sizeof paint_cv); cat(status_line, "cleared"); }
         dirty = true;                               /* (SHIFT shows / hides the palette) */
     }
     if (paint_btn_tick(&paint_b, ms_ticks, &s) == PB_SAVE) pm_save(s);   /* held long enough: saved while still down */
-    (void)fire_encoder_take();                      /* the knobs do nothing here */
+    int d = fire_encoder_take();                    /* SELECT: the view's next rows / page / groups (the knobs do nothing here) */
+    if (d && pm_view) {
+        if (mode == MODE_STEP || mode == MODE_FADER) scroll_tracks(d);
+        else if (mode == MODE_UNI) { G.uni_page = (uint8_t)((G.uni_page + (d > 0 ? 1 : UNI_PAGES - 1)) % UNI_PAGES); touched_global(); }
+        else if (mode == MODE_DRUM) { dpage = d > 0; grid_sel = dpage * 4 + (grid_sel & 3); }
+        dirty = true;
+    }
     for (int k = 0; k < 4; k++) (void)fire_knob_take(k);
-    if (t4_gap_us) { int w = (int)((t4_gap_us * 256u + 250u) / 500u); if (w != hm_weight()) { hm_set_weight(w); dirty = true; } }   /* as ORC mode */
 }
 
 static void __attribute__((noinline)) pm_paint(void)
 {
     bool pal = fire_held(IN_SHIFT);
-    for (int pad = 0; pad < PAINT_PADS; pad++) {
-        uint8_t rgb[3];
-        paint_pad_rgb(paint_cv, pad, paint_cur, pal, rgb);
-        for (int j = 0; j < 3; j++) {
-            uint8_t m, f;
-            hm_duty(rgb[j], &m, &f);
-            int i = led_pad(pad / 16, pad % 16, j);
-            led_level[i] = m; led_fine[i] = f;
-        }
+    if (pal) paint_pal(paint_cur);
+    else for (int pad = 0; pad < PAINT_PADS; pad++) {
+        int c = paint_get(paint_cv, pad);
+        for (int j = 0; j < 3; j++) led_set(led_pad(pad / 16, pad % 16, j), c < 0 ? 0 : FAD_RGB[c][j]);
     }
     for (int r = 0; r < 4; r++) { led_set(LED_ROW_G[r], paint_has >> r & 1 ? 7 : 1); led_set(LED_ROWSIDE_R[r], 0); led_set(LED_ROWSIDE_G[r], 0); }
     led_set(LED_SHIFT_Y, pal ? 7 : 1);
@@ -3481,12 +3647,12 @@ static void __attribute__((noinline)) pm_screen(void)
     char buf[24];
     draw_text(0, 0, "Paint", 2);
     draw_text(66, 4, "SH+BRW=out", 1);
-    cat(cat(buf, "colour: "), PAINT_NAME[paint_cur & (PAINT_COLS - 1)]);
+    cat(cat(buf, "colour: "), UNI_COL_NAME[paint_cur]);
     draw_text(0, 18, buf, 1);
     draw_text(0, 28, status_line, 1);
     draw_text(0, 38, "SHIFT = colours", 1);
-    draw_text(0, 47, "SHIFT+STOP = clear", 1);
-    draw_text(0, 56, "row:load  hold:save", 1);
+    draw_text(0, 47, pm_view ? "again = undo" : "SHIFT+STOP = clear", 1);
+    draw_text(0, 56, pm_view ? "PAT/SONG = drawing" : "row:load  hold:save", 1);
 }
 
 /* v0.39f FL Studio mode / v0.49b host mode: every press / turn goes out as Akai's firmware sends it (hm_fl_input); FL
@@ -3500,8 +3666,9 @@ static void __attribute__((noinline)) akai_events(void)
     uint8_t m[3];
     while ((e = fire_event()) >= 0) {
         if (!flm) {
-            if (hm_exit(e, fire_held(IN_SHIFT))) { hostm_leave("host off"); return; }   /* SHIFT + BROWSER: never sent */
             int ei = e & 0x7F;
+            if (hm_exit(e, fire_held(IN_SHIFT))                                       /* SHIFT + BROWSER: never sent */
+                || (e == (IN_PATSONG | 0x80) && !fire_held(IN_SHIFT) && !fire_held(IN_ALT))) { hostm_leave("host off"); return; }   /* v0.51 a plain PATTERN/SONG too (SHIFT / ALT + it = the host's) */
             if (ei < IN_COUNT && (hostm_eat[ei >> 3] >> (ei & 7) & 1)) {              /* down since before host mode */
                 hostm_eat[ei >> 3] &= (uint8_t)~(1u << (ei & 7));
                 if (!(e & 0x80)) continue;          /* its release: not the host's (a new press of it is) */
@@ -3747,11 +3914,10 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
             dirty = true;
             continue;
         }
-        if (pad >= 0 && fader_mode()) {             /* tap a column: that fader's level (0 left .. 127 right); FADERS or the DAW page */
+        if (pad >= 0 && mode == MODE_FADER) {       /* tap a column: that fader's level (0 left .. 127 right). (DAW mode's rows: dawm_events) */
             if (!down) continue;
-            fset_t s = fset();
-            int f = *s.top + pad / 16;
-            if (f < s.n) fader_set(f, ((pad % 16) * 127 + 7) / 15);
+            int f = fad_top + pad / 16;
+            if (f < G.fad_n) fader_set(f, ((pad % 16) * 127 + 7) / 15);
             continue;
         }
         if (pad >= 0 && mode != MODE_STEP) {
@@ -3850,10 +4016,6 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
         for (int r = 0; r < VIEW_ROWS; r++) if (idx == IN_ROWBTN[r]) row = r;
         if (row >= 0 && !down && ubr[row].on) uni_btn_off(row);   /* v0.49: a held UNIVERSAL button ends wherever its release lands */
         if (row >= 0 && mode == MODE_UNI) { uni_button(row, down); continue; }   /* v0.49 (a tester's ask): mappable, like pads */
-        if (row >= 0 && mode == MODE_DAW) {         /* v0.31d: the host owns the DAW rows: no add / remove / set-up here */
-            if (!down && held_row == row) held_row = -1;   /* (a FADERS row held across PERFORM taps lets go cleanly) */
-            continue;
-        }
         if (row >= 0 && mode == MODE_FADER) {       /* hold = set it up (knobs), tap = add (empty row), SHIFT + tap = remove */
             if (down) { held_row = row; held_row_t = fad_top + row; held_row_turned = false; held_row_ms = ms_ticks; }
             else if (held_row == row) {
@@ -3907,23 +4069,20 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
             else if (mode == MODE_UNI && uni_ed == 1) uni_ed_kpage ^= 1;   /* v0.31: editing a pad: its knob page 1 / 2 */
             else if (mode == MODE_UNI) { G.uni_bank = (uint8_t)((G.uni_bank + 1) & 3); touched_global(); char *ko = cat(status_line, "knobs "); cat_int(ko, G.uni_bank + 1); }
             else { uint8_t *kb = kc_bank(kctx()); *kb = (uint8_t)((*kb + 1) & 3); touched_global(); char *ko = cat(status_line, "knobs "); cat_int(ko, *kb + 1);
-                   if (kctx() == KC_STEP && !fader_mode()) bank_view_apply(); }   /* v0.47 STEP's banks: the tracks it was on */
+                   if (kctx() == KC_STEP && mode != MODE_FADER) bank_view_apply(); }   /* v0.47 STEP's banks: the tracks it was on */
             dirty = true;
             continue;
         }
-        if (!down && idx == IN_PERFORM && ms_ticks - perform_down_ms < 300) {   /* a tap: the view left last (v0.49b), then FADERS -> UNIVERSAL -> the DAW page (if any) -> FADERS */
-            int to = uni_perform_next(mode, perf_last, MODE_FADER, MODE_UNI, MODE_DAW, daw.n > 0);
-            if (!fader_mode() && mode != MODE_UNI) mode_before_faders = mode;   /* (only DAW mode / a vanished DAW page use it now) */
-            set_mode(to);
-        }
+        if (!down && idx == IN_PERFORM && ms_ticks - perform_down_ms < 300)     /* a tap (held = FILL): v0.51 PERFORM mode (mutes + launcher) <-> FADERS, first the one left last */
+            set_mode(uni_note_next(mode, perf_last, MODE_MUTE, MODE_FADER));
         if (!down && idx == UNI_EDIT_BTN && mode == MODE_UNI) uni_edit_end();   /* v0.31: ALT let go = the edit is done */
         if (!down && idx == IN_STEP) {              /* v0.47: a plain tap on the steps = the track volume faders, and back */
             if (step_down && !step_used && mode == MODE_STEP && !song_edit && !picker_on()) { trkvol = !trkvol; hold_clear(); }   /* a held step means nothing in the other view */
             step_down = false; dirty = true;
             continue;
         }
-        if (!down && idx == IN_PATSONG) {           /* v0.45: let go on the launcher: a plain tap = the song editor; patterns tapped meanwhile = a chain, stay */
-            if (ps_down && !ps_used && mode == MODE_MUTE) { set_mode(MODE_STEP); song_edit = true; trkvol = false; }
+        if (!down && idx == IN_PATSONG) {           /* let go in PERFORM mode: a plain tap = the song editor; patterns tapped (or the chain saved) meanwhile: stay */
+            if (ps_down && !ps_used && mode == MODE_MUTE) song_open();
             ps_down = false; dirty = true;
             continue;
         }
@@ -3935,10 +4094,13 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
                 break;
             }
             if (ext_clock) break;
-            if (playing) stop(false); else start(now);
+            if (count_n) { count_n = 0; dirty = true; }
+            else if (playing) stop(false);
+            else if (fire_held(IN_REC) || fire_held(IN_STOP)) count_begin(now);   /* v0.51 REC + PLAY = count in, then record; STOP + PLAY = then just play */
+            else start(now);
             break;
         case IN_STOP: stop(true); break;
-        case IN_PATSONG:                            /* v0.45 (the owner): patterns + songs. Tap = the tracks + launcher page, again = the song editor (and back) */
+        case IN_PATSONG:                            /* v0.51 (the owner): the song editor; again = host / DAW mode if connected, else back to where it was pressed */
             if (fire_held(IN_SHIFT)) {              /* SHIFT + PATTERN/SONG: song mode on / off (as up to v0.41) */
                 G.song_on = !G.song_on;
                 queued_pat = -1; chain_n = 0;       /* a queued slot / pattern means something else now (a chain too) */
@@ -3948,8 +4110,11 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
                 }
                 cat(status_line, G.song_on ? "song on" : "song off");
                 touched_global();
-            } else if (mode == MODE_MUTE) { ps_down = true; ps_used = false; }   /* on the launcher: decided when let go (a tap = the song editor) */
-            else { set_mode(MODE_MUTE); ps_down = true; ps_used = true; }   /* elsewhere (the song editor too): the launcher at once; held, it chains */
+            } else if (mode == MODE_MUTE) { ps_down = true; ps_used = false; }   /* PERFORM mode: held + patterns = a chain, so a tap is decided when let go */
+            else if (!song_edit) song_open();
+            else if (bar_msgs && tud_midi_mounted()) { hostm_enter(); hostm_kept = true; }   /* the ORC is there (only it asks for bar messages); no answer in 5 s = back */
+            else if (dawm_seen && tud_midi_mounted()) dawm_enter();   /* a DAW has spoken on the DAW port since plug-in */
+            else go_back();
             dirty = true;
             break;
         case IN_STEP:                               /* v0.23: pressed again while on the steps = the track volume faders, and back */
@@ -3963,9 +4128,9 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
         case IN_NOTE:                               /* v0.44: on the press again (the key page is gone): the keyboard / CHORD */
             set_mode(picker_on() ? MODE_NOTE : uni_note_next(mode, note_last, MODE_NOTE, MODE_CHORD));
             break;
-        case IN_DRUM:                               /* the groups; v0.48 (the owner): SHIFT + DRUM (the printed TAP) = tap tempo, DRUM again = nothing yet */
+        case IN_DRUM:                               /* the groups, again = UNIVERSAL (v0.51); v0.48 (the owner): SHIFT + DRUM (the printed TAP) = tap tempo */
             if (fire_held(IN_SHIFT)) tap_tempo();
-            else set_mode(MODE_DRUM);
+            else set_mode(uni_note_next(mode, drum_last, MODE_DRUM, MODE_UNI));
             break;
         case IN_REC:
             if (fire_held(IN_SHIFT)) { undo_do(); break; }   /* v0.29: SHIFT + REC = undo / redo */
@@ -4006,7 +4171,8 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
         case IN_PERFORM: perform_down_ms = ms_ticks; dirty = true; break;
         case IN_SELECT:                             /* v0.48: a push ends an ALT + tap pick (DRUM / CHORD); v0.47 STEP held: jump */
             if (pick_on) { pick_on = false; status_brief("done"); dirty = true; }
-            else if (step_mod() && !fader_mode()) { jump_tracks(); step_used = true; }
+            else if (mode == MODE_MUTE) { chain_save(); ps_used = true; }   /* v0.51: keep the chain as a song (PATTERN/SONG held or not) */
+            else if (step_mod() && mode != MODE_FADER) { jump_tracks(); step_used = true; }
             else if (mode == MODE_STEP && !song_edit && !trkvol && !picker_on()) {
                 audition_on = !audition_on;
                 status_brief(audition_on ? "Audition ON" : "Audition OFF");
@@ -4052,7 +4218,7 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
         } else if (mode == MODE_UNI) {              /* v0.49: SELECT = the page's SELECT knob, if it has one */
             uni_knob_t kn; uint8_t m[3];
             if (uni_knob_get(G.uni_page, UNI_SEL_SLOT, &kn)) midi_sendn(m, uni_knob_turn(kn, &uni_kv[G.uni_page][UNI_SEL_SLOT], d, m));
-        } else if (fader_mode()) {
+        } else if (mode == MODE_FADER) {
             scroll_faders(d);                       /* SELECT: scroll faders (the DAW page: past its ends = 1E, another bank) */
         } else if (mode == MODE_NOTE) {             /* v0.49b (the owner, 2026-12-12: v0.45's swap was a mistake) SELECT = which melodic track */
             int k = G.kb_track % MTRACKS + d;
@@ -4069,32 +4235,20 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
         int v = fire_knob_take(k);
         if (!v) continue;
         if (menu_on) continue;                      /* the menu uses SELECT only */
-        if (picker_on()) {                          /* picker: knob 1 = the picked pattern's colour */
-            if (k == 0) { pat_recolour(picker_sel, v); picker_used = true; }
-            continue;
-        }
-        if (song_edit && k == 0) {                  /* song editor: knob 1 = the selected slot's pattern colour */
-            if (SONG_PAT[song_sel]) pat_recolour(SONG_PAT[song_sel] - 1, v);
-            continue;
-        }
+        if (picker_on()) continue;                  /* (v0.51: its colour is set in PAINT mode) */
         if (mode == MODE_STEP && trkvol && held_row < 0) {   /* knob k = row k's track volume, fine */
             trk_level_set(vtrack(view_top + k), trk_level(vtrack(view_top + k)) + v);
             continue;
         }
-        if (fader_mode()) {
-            fset_t s = fset();
-            if (!s.daw && held_row >= 0) {          /* setting up the held fader: CC, channel, colour (FADERS only) */
+        if (mode == MODE_FADER) {
+            if (held_row >= 0) {                    /* setting up the held fader: CC, channel */
                 int f = held_row_t;
-                if (f >= G.fad_n || k == 3) continue;
+                if (f >= G.fad_n || k > 1) continue;
                 held_row_turned = true;
                 if (k == 0) { int c = G.fad_cc[f] + v; G.fad_cc[f] = (uint8_t)(c < 0 ? 0 : c > 127 ? 127 : c); }
-                else if (k == 1) { int c = G.fad_ch[f] + v; G.fad_ch[f] = (uint8_t)(c < 1 ? 1 : c > 16 ? 16 : c); }
-                else { int c = G.fad_col[f] + v; G.fad_col[f] = (uint8_t)(c < 0 ? 0 : c > 15 ? 15 : c); }
+                else { int c = G.fad_ch[f] + v; G.fad_ch[f] = (uint8_t)(c < 1 ? 1 : c > 16 ? 16 : c); }
                 dirty = true; edited_global();
-            } else if (*s.top + k < s.n) {          /* knob k = row k's fader, fine */
-                if (s.daw) daw_knob(k, *s.top + k, v);   /* v0.31f: the DAW page's full 14-bit resolution */
-                else fader_set(*s.top + k, s.val[*s.top + k] + v);
-            }
+            } else if (fad_top + k < G.fad_n) fader_set(fad_top + k, G.fad_val[fad_top + k] + v);   /* knob k = row k's fader, fine */
             continue;
         }
         if (mode == MODE_UNI) {                     /* v0.31 UNIVERSAL */
@@ -4103,7 +4257,7 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
                 int key = uni_pad_key(uni_ed_idx, uni_ed_layer);
                 const uint8_t *e = uni_entry(pg, key);
                 uni_pad_t p = e ? uni_pad_of(e) : uni_pad_blank();
-                uni_edit_pad(&p, uni_ed_kpage, k, v, uni_ed_layer);
+                uni_edit_pad(&p, uni_ed_kpage, k, v);
                 uint8_t ne[UNI_ENT];
                 uni_pad_enc(ne, uni_ed_idx, uni_ed_layer, p);
                 if (p.type != UT_OFF) uni_set(pg, key, ne, false);
@@ -4272,12 +4426,10 @@ static bool sx_on;
      0D <0-31>         queue a pattern (song mode: a slot) for the next bar, like PATTERN up / down (v0.30, ctl.h)
      0E <0|1>          bar messages (0F, Fire -> host) off / on; off at power-on (v0.30, ctl.h)
      10-15             UNIVERSAL pages (v0.31): write (begin / chunk / commit), read, list, clear (ctl.h, uni.h, USER_GUIDE)
-     1A <n 0-9>        the DAW page (v0.31d) has n rows, 0 = none; rows from n on are cleared (RAM only, never saved)
-     1B <row> <R> <G> <B> <level> <name 0-8>   one DAW row in full;   1C <row> <level>   a DAW row's level only
-                       (Fire -> host: 1D <row> <level> = the user moved a DAW row; 1E <0|1> = scrolled past the first / last row)
+     1A-1E             (the Pi's DAW page, v0.31d-v0.50: gone in v0.51, ignored)
    Anything else is ignored. 07-0C: USER_GUIDE "The host protocol". Version 2 = v0.30 (0D / 0E / 0F), 3 = v0.31 (10-15),
    5 = v0.31d (1A-1E; 4 was the rolled-back v0.32's 18 / 19 and is never used). */
-#define HOST_VERSION 10                             /* 10 = v0.49b: host mode's presses / colours / screen on port 3 (Akai's protocol), 22 / 23 gone; 9 = v0.34: the short LED slot (about 200 brightness steps), + 25; 8 = v0.33: + 21-24 ORC mode (hostm.h); 7 = v0.31r: + 20 remote input; 03 / 04 / 05 (light shows) gone */
+#define HOST_VERSION 11                             /* 11 = v0.51: 1A-1E gone; 10 = v0.49b: host mode's presses / colours / screen on port 3 (Akai's protocol), 22 / 23 gone; 9 = v0.34: the short LED slot (about 200 brightness steps), + 25; 8 = v0.33: + 21-24 ORC mode (hostm.h); 7 = v0.31r: + 20 remote input; 03 / 04 / 05 (light shows) gone */
 #ifdef CRASH_TEST
 static void __attribute__((noinline)) bench_smash(void)   /* overruns its own buffer: the canary must catch it */
 {
@@ -4411,25 +4563,6 @@ static void __attribute__((noinline)) host_cmd(const uint8_t *p, unsigned n)
     case HC_UCHUNK: uni_host_chunk((uint32_t)h.arg, h.data, h.len); break;
     case HC_UCOMMIT: uni_host_commit((uint32_t)h.arg); break;
     case HC_UCLEAR: uni_host_clear(h.arg); break;
-    case HC_DAWN:                                   /* 1A (v0.31d): the DAW page has n rows; 0 = gone */
-        if (dawm) { ctl_daw_count(&pi_page, h.arg); break; }   /* v0.37c: DAW mode owns the rows; the Pi's page waits aside, kept current */
-        ctl_daw_count(&daw, h.arg);
-        if (daw_top > ctl_fset_max_top(daw.n, 0, CTL_DAW_ROWS, VIEW_ROWS)) daw_top = ctl_fset_max_top(daw.n, 0, CTL_DAW_ROWS, VIEW_ROWS);
-        if (mode == MODE_DAW) {
-            if (!daw.n) {                           /* removed while on screen: back to where you were before FADERS */
-                set_mode(mode_before_faders);
-            }
-            dirty = true;
-        }
-        break;
-    case HC_DAWROW:                                 /* 1B: a row in full (no echo); v0.37c: in DAW mode, to the page waiting aside */
-        if (dawm) ctl_daw_row(&pi_page, h.arg, h.data, h.len);
-        else { ctl_daw_row(&daw, h.arg, h.data, h.len); daw_dirty(h.arg); }
-        break;
-    case HC_DAWLVL:                                 /* 1C: a level from the host: never sent back; v0.37c: in DAW mode, aside */
-        if (dawm) ctl_daw_level(&pi_page, h.arg, (int)h.len);
-        else if (ctl_daw_level(&daw, h.arg, (int)h.len)) daw_dirty(h.arg);
-        break;
     case HC_INPUT: {                                /* 20: remote input (v0.31r, remote.h): answered 20 <sub> <result> <armed> */
         int res = rin_cmd(&rin, h.arg, h.data, h.len, ms_ticks);
         if (tud_midi_mounted()) {
@@ -4630,6 +4763,7 @@ static void dawm_enter(void)
 {
     if (dawm || hostm || paintm) return;
     if (!tud_midi_mounted()) { menu_toast_set("no computer"); return; }
+    back_here();
     menu_on = menu_edit = false; menu_grp = 0; menu_sel = 0;
     for (int pad = 0; pad < 64; pad++) {            /* let go of everything the sequencer's own controls were holding */
         if (roll_pads >> pad & 1) roll_release(pad);
@@ -4640,8 +4774,6 @@ static void dawm_enter(void)
     uni_held = 0; uni_latch_off(-1);
     song_edit = false; trkvol = false;
     hold_clear(); held_row = -1; held_row_t = -1; row_consumed = 0;
-    if (mode != MODE_FADER && mode != MODE_UNI && mode != MODE_DAW) mode_before_faders = mode;   /* v0.38: UNIVERSAL is a place of its own (NOTE x2) */
-    pi_page = daw; pi_top = daw_top;                /* v0.37c: the Pi's DAW page waits aside (1A-1C keep it current), back on leaving */
     dawm_rows(daw_proto() == DAW_HUI ? 8 : 9);      /* v0.36b: no daw_init here: what the DAW already said stays */
     dawm_names();
     for (int i = 0; i < daw.n; i++) ctl_daw_level(&daw, i, dawm_lvl[i]);
@@ -4657,9 +4789,7 @@ static void dawm_leave(void)
     for (int i = 0; i < IN_COUNT; i++) dawm_release(i);   /* v0.38b: every held DAW button let go too */
     daw_release_all();                              /* every touched fader let go */
     dawm = false;
-    daw = pi_page;                                  /* v0.37c: the Pi's DAW page back as it is now (it was wiped, and the Pi never resent it) */
-    daw_top = pi_top > ctl_fset_max_top(daw.n, 0, CTL_DAW_ROWS, VIEW_ROWS) ? ctl_fset_max_top(daw.n, 0, CTL_DAW_ROWS, VIEW_ROWS) : pi_top;
-    set_mode(mode_before_faders);
+    go_back();
     status_brief("DAW off");                        /* v0.37d: gone again after 2 s (it stayed, hiding UNIVERSAL's page name) */
     dirty = true;
 }
@@ -4671,7 +4801,7 @@ static void __attribute__((noinline)) dawm_events(void)
     rin_tick(&rin, ms_ticks);                       /* the host's remote input (20) works here too (the bench tests) */
     int e;
     while ((e = fire_event()) >= 0) {
-        if (hm_exit(e, fire_held(IN_SHIFT))) { dawm_leave(); return; }   /* SHIFT + BROWSER: out (as ORC mode) */
+        if (hm_exit(e, fire_held(IN_SHIFT)) || e == (IN_PATSONG | 0x80)) { dawm_leave(); return; }   /* SHIFT + BROWSER (as host mode) or PATTERN/SONG (v0.51): out */
         int idx = e & 0x7F, pad = pad_of_input(idx);
         bool down = e & 0x80;
         if (idx >= IN_COUNT) continue;
@@ -4729,7 +4859,7 @@ static void __attribute__((noinline)) paint_dawm(void)   /* the button view: lit
             bool on = daw_led(GRP[r] + c / 2) != 0;
             for (int j = 0; j < 3; j++) led_set(led_pad(r, c, j), on ? COL[r][j] : (COL[r][j] ? 1 : 0));
         }
-    for (int r = 0; r < 4; r++) { led_set(LED_ROW_G[r], 0); led_set(LED_ROWSIDE_R[r], 0); led_set(LED_ROWSIDE_G[r], 0); }
+    rows_off();
 }
 static void __attribute__((noinline)) draw_dawm_screen(void)
 {
@@ -4947,7 +5077,10 @@ static void load_state(void)
         for (int ps = 0; ps < PAINT_SLOTS; ps++) {  /* v0.37 the saved paintings (a record of another length is not one) */
             uint32_t len = 0;
             const uint8_t *r = store2_ptr(KIND_PAINT(ps), &len);
-            if (r && len == PAINT_LEN) { memcpy(paint_saved[ps], r, PAINT_LEN); paint_has |= (uint8_t)(1u << ps); }
+            if (r && (len == PAINT_LEN || len == PAINT_LEN_V37)) {   /* v0.51: an older painting is converted here (its flash copy: at the next clean-up or save) */
+                if (len == PAINT_LEN) memcpy(paint_saved[ps], r, PAINT_LEN); else paint_convert(r, paint_saved[ps]);
+                paint_has |= (uint8_t)(1u << ps);
+            }
         }
         bool converted = false;
         for (int p = 0; p < PATTERNS; p++) {
@@ -5104,6 +5237,7 @@ int main(void)
         if (ext_clock && ms_ticks - ext_last_ms > 500) { ext_clock = false; if (ext_playing) stop(false); dirty = true; }
 
         crash_stage(ST_SEQ);
+        count_tick(now);
         if (playing) {
             /* step boundaries on the straight grid; swing delays only odd steps' notes;
                6 clock ticks per step anchored to each boundary (no drift) */

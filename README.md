@@ -141,7 +141,7 @@ running Fire to switch to update mode by itself; on a Mac you do the button comb
 **Upgrading from an earlier version:** run Install again. It sees your saved patterns and asks: **K** keeps them (the
 new firmware loads them), **F** erases them, **C** stops. Either way they are in the backup it just made.
 
-The installer itself is unchanged since v0.39 (v0.39m, v0.47, v0.49, v0.49a, v0.49b, v0.49c and v0.50 swap the firmware file inside it; since v0.47 the zip
+The installer itself is unchanged since v0.39 (v0.39m, v0.47, v0.49, v0.49a, v0.49b, v0.49c, v0.50 and v0.51 swap the firmware file inside it; since v0.47 the zip
 also holds `USER GUIDE.md`), except that since v0.50 the macOS / Linux script only ever talks to the Fire's own update-mode ID.
 How it was tested for
 v0.39 (2026-11-13, on the author's Fire, from that release's files):
@@ -163,6 +163,33 @@ The [page editor](https://jamisonx-dev.github.io/fire-cfw-standalone-public/page
 knobs, SELECT and mute buttons of the 8 UNIVERSAL pages and stores them on the Fire. Open it in Chrome or Edge on a computer
 with the Fire plugged in; there is nothing to install. It can fill a block of pads at once, learn from other MIDI gear, and
 save pages as files to share. More in [page-editor/README.md](page-editor/README.md).
+
+## What's new in v0.51 (2026-12-23, since v0.50)
+
+**The mode buttons are rearranged**, two views each (press again to flip; a button reopens the view you left):
+
+| Button | First view | Again |
+|---|---|---|
+| **STEP** | the steps | track levels |
+| **NOTE** | the keyboard | CHORD |
+| **DRUM** | the drum groups | **UNIVERSAL** (was PERFORM twice) |
+| **PERFORM** | **PERFORM mode**: mutes, solos and the pattern launcher (was PATTERN/SONG) | FADERS |
+| **PATTERN/SONG** | the song editor | host mode or DAW mode, when one is connected; otherwise back to where you were |
+
+- **SHIFT + DRUM** is tap tempo, and **holding PERFORM** is still FILL. In host or DAW mode, PATTERN/SONG comes back to the
+  view you left.
+- **Keep a chain as a song:** in PERFORM mode, push SELECT. It goes into the nearest empty song slot and never overwrites one.
+- **Count-in:** with the sequencer stopped, **REC + PLAY** counts one bar (a big white square per beat, left to right), then
+  records from step 1. **STOP + PLAY** counts the same bar, then just plays. The count is silent.
+- **One list of 16 colours, and BROWSER > Paint colours everything:** press a mode button to choose what to colour (tracks,
+  keyboard, CHORD, drum groups, UNIVERSAL pads, patterns, faders), SHIFT + a pad picks the colour, a tap applies it. The same
+  colour again puts the default back. Free drawing and the 4 saved paintings are still there.
+- Patterns, settings, pages and paintings carry over. A few colours moved to their nearest name in the one list (every 8th
+  track is indigo now, was lavender; in paintings, peach becomes pink and brown becomes amber). If you go back to an older
+  version, it can't read paintings saved by v0.51.
+- Removed: the DAW page that the ORC (the author's Raspberry Pi rig) used to draw.
+
+Every control: `USER GUIDE.md` in the zip, or [`fw/fireseq/USER_GUIDE.md`](fw/fireseq/USER_GUIDE.md).
 
 ## What's new in v0.50 (2026-12-23, since v0.49c)
 
@@ -310,9 +337,24 @@ the last crash. Then say what you were doing. Any language is fine.
 | [`fw/DEVELOPER.md`](fw/DEVELOPER.md) | Building, flashing, recovery, code layout, storage format, tests |
 | [`fw/VELOCITY_NOTES.md`](fw/VELOCITY_NOTES.md) | The unsolved pad-velocity investigation: what was tried, best next leads |
 
-## Status (2026-12-23)
+## Status (2026-12-23, v0.51)
 
-- **This release: v0.50** (`ORCBUILD=a26f44c4`), built from this repo's source. The image is identical to the one
+- **This release: v0.51** (`ORCBUILD=cb2cf728`), built from this repo's source. The image is identical to the one
+  running on the author's Fire except for its build id, and every test suite passes on this repo's files.
+- **Checked on the author's Fire** (pressed by a script, read back off the Fire): every button's two views, colouring in
+  Paint, both count-ins, the song editor and host mode in and out. Patterns, settings, UNIVERSAL pages and paintings carried
+  over from v0.50 correctly (674 steps, 4 paintings).
+- **Soak:** 8 hours with the sequencer playing and the controls pressed by a script (160 rounds: every mode, Paint,
+  STOP + PLAY, host mode on and off): no crash, no restart, no misread, the Fire never dropped off USB, longest main-loop pass
+  while playing 4.6 ms. Everything stored on it read back identical after it.
+- **Normal, if you notice it:** when the pattern memory fills up, the Fire tidies it the next time it is stopped and doesn't
+  respond for about a second. Earlier versions do this too.
+- **Not tested for this release:** the four knobs turned by hand (the script turns them in software, and the code reading them
+  was shortened); the installer on macOS; DAW mode with a DAW; FL Studio (or other Fire software) on the third port.
+
+## Status (2026-12-23, v0.50)
+
+- **That release: v0.50** (`ORCBUILD=a26f44c4`), built from this repo's source. The image is identical to the one
   running on the author's Fire except for its build id, and every test suite passes on this repo's files.
 - **Checked on the author's Fire:** steps moved early and late, and a whole row moved, timed from the notes it sends:
   within 1 ms on a PC and 2.5 ms on a Raspberry Pi, one hit per loop, also across the loop's end; undo; audition; moved

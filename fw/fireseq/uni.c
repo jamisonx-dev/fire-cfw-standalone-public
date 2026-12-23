@@ -6,7 +6,7 @@ unsigned long uni_ops;
 #endif
 
 const char *const UNI_TYPE_NAME[UT_N] = {"off", "note", "note latch", "CC hold", "CC toggle", "CC press", "prog chg"};
-/* the fader palette's names (main.c FAD_COL_NAME, same order) + grey */
+/* the fader palette's names (main.c FAD_RGB, same order; every colour on the Fire is named from here) + grey */
 const char *const UNI_COL_NAME[UNI_COLS] = {"red", "orange", "amber", "yellow", "lime", "green", "mint", "teal",
     "cyan", "sky", "blue", "indigo", "purple", "magenta", "pink", "white", "grey"};
 static const char *const UK_NAME[UK_N] = {"none", "CC", "pitch bend", "rel 64+-", "rel 2s comp"};
@@ -162,14 +162,6 @@ int uni_knob_turn(uni_knob_t k, uint8_t *val, int d, uint8_t m[3])
     m[0] = (uint8_t)(0xB0 | (k.ch & 15)); m[1] = k.cc & 127; m[2] = (uint8_t)v; return 3;
 }
 
-int uni_perform_next(int mode, int last, int m_fader, int m_uni, int m_daw, int has_daw)
-{
-    if (mode == m_fader) return m_uni;
-    if (mode == m_uni) return has_daw ? m_daw : m_fader;
-    if (mode == m_daw) return m_fader;
-    return last == m_uni || (last == m_daw && has_daw) ? last : m_fader;   /* v0.49b: from elsewhere = the view left last */
-}
-
 int uni_note_next(int mode, int last, int m_note, int m_second)
 {
     if (mode == m_note) return m_second;
@@ -179,7 +171,7 @@ int uni_note_next(int mode, int last, int m_note, int m_second)
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-void uni_edit_pad(uni_pad_t *p, int kpage, int knob, int d, int layer)
+void uni_edit_pad(uni_pad_t *p, int kpage, int knob, int d)
 {
     if (kpage == 0) {
         if (knob == 0) p->type = (uint8_t)clampi(p->type + d, 0, UT_N - 1);
@@ -188,7 +180,6 @@ void uni_edit_pad(uni_pad_t *p, int kpage, int knob, int d, int layer)
         else p->on = (uint8_t)clampi(p->on + d, 0, 127);
     } else {
         if (knob == 0) p->off = (uint8_t)clampi(p->off + d, 0, 127);
-        else if (knob == 1 && layer == UL_BASE) p->col = (uint8_t)clampi(p->col + d, 0, UNI_COL_GREY);
     }
 }
 
@@ -227,7 +218,7 @@ void uni_pad_lines(uni_pad_t p, int kpage, int layer, char L[4][20])
     } else {
         int uses_off = p.type == UT_HOLD || p.type == UT_TOGGLE;
         o = put(L[0], "1 off value "); if (uses_off) put_n(o, p.off); else put(o, "-");
-        o = put(L[1], "2 colour "); put(o, layer == UL_BASE ? UNI_COL_NAME[p.col % UNI_COLS] : "(base)");
+        o = put(L[1], "  color "); put(o, layer == UL_BASE ? UNI_COL_NAME[p.col % UNI_COLS] : "(base)");
         put(L[3], "KNOB MODE: page 1");
     }
 }

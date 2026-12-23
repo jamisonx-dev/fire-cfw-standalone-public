@@ -9,7 +9,7 @@ Either open https://jamisonx-dev.github.io/fire-cfw-standalone-public/page-edito
 1. Plug in the Fire, press **Connect to the Fire** and allow MIDI devices.
 2. Click a pad, knob, SELECT or mute button (or drag across a block of pads) and choose what it sends.
 3. Press **Send page to Fire**. The editor writes the page, reads it back and compares.
-4. On the Fire, tap PERFORM until the screen says **Univ**; GRID < > changes page.
+4. On the Fire, press DRUM twice (v0.50 and older: tap PERFORM until the screen says **Univ**); GRID < > changes page.
 
 - **Fill the selection** sets up a whole block at once: CCs or notes counting up, a scale, program changes.
 - **Learn from other gear**: select pads or knobs, then move controls on another MIDI device; they are taken in order.

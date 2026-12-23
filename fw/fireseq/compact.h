@@ -12,7 +12,7 @@
 #define CP_KIND_UNI 49                       /* main.c KIND_UNI(0) */
 #define CP_KIND_PAINT 57                     /* v0.37 main.c KIND_PAINT(0): the saved paintings */
 #define CP_PAINTS 4                          /* = paint.h PAINT_SLOTS */
-#define CP_PAINT_LEN 32                      /* = paint.h PAINT_LEN */
+#define CP_PAINT_LEN 40                      /* = paint.h PAINT_LEN */
 #define CP_KIND_CRASH 61                     /* v0.39 main.c KIND_CRASH: the last crash, kept through a power-off */
 #define CP_CRASH_LEN 64
 typedef struct {

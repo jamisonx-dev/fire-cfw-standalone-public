@@ -7,16 +7,15 @@ for f in ("paint.c", "paint.h", "paint_test.c"):
     shutil.copy(os.path.join(src, f), d)
 M = [  # (old, new): one rule each
     ("return (cv[pad >> 1] >> ((pad & 1) * 4)) & 0x0F;", "return (cv[pad >> 1] >> ((pad & 1) * 4)) & 0x1F;"),     # reads the neighbour's bit
-    ("    if (pad < 0 || pad >= PAINT_PADS) return 0;\n    return (cv", "    return (cv"),                     # off the grid read
+    ("if (pad < 0 || pad >= PAINT_PADS || !(cv", "if (!(cv"),                                                  # off the grid read
     ("    if (pad < 0 || pad >= PAINT_PADS) return;\n    int sh", "    int sh"),                              # off the grid written
-    ("((c & 0x0F) << sh)", "(c << sh)"),                                                                      # spills into the next pad
+    ("(c < 0 ? 0 : c & 0x0F) << sh", "(c < 0 ? 0 : c) << sh"),                                                 # spills into the next pad
     ("(cv[pad >> 1] & ~(0x0F << sh))", "(cv[pad >> 1])"),                                                     # old colour not cleared
-    ("int c = paint_get(cv, pad) == cur ? 0 : cur;", "int c = cur;"),                                         # no wipe on a re-tap
-    ("int block = (pad / 16 / 2) * 8 + (pad % 16) / 2;", "int block = (pad / 16) * 8 + (pad % 16) / 2;"),       # blocks 1 row tall
-    ("return (block + 1) % PAINT_COLS;", "return block % PAINT_COLS;"),                                       # eraser top left
-    ("        if (palette && c == 0) v = PAINT_ERASER_RGB;\n", ""),                                            # the eraser invisible
-    ("        if (palette && c != cur) v = (uint8_t)(v / 2);\n", ""),                                         # the pick not shown
-    ("int c = palette ? paint_swatch(pad) : paint_get(cv, pad);", "int c = paint_get(cv, pad);"),            # no palette view
+    ("c < 0 ? *on & ~bit : *on | bit", "*on | bit"),                                                          # black never comes back
+    ("int c = paint_get(cv, pad) == cur ? PAINT_BLACK : cur;", "int c = cur;"),                               # no wipe on a re-tap
+    ("return (pad / 16 / 2) * 8 + (pad % 16) / 2;", "return (pad / 16) * 8 + (pad % 16) / 2;"),               # blocks 1 row tall
+    ("paint_set(cv, pad, c ? TO[c] : PAINT_BLACK);", "paint_set(cv, pad, TO[c]);"),                           # old black turns red
+    ("paint_set(cv, pad, c ? TO[c] : PAINT_BLACK);", "paint_set(cv, pad, c - 1);"),                           # old numbers kept
     ("        if (b->row < 0) { b->row", "        { b->row"),                                                 # a second button steals
     ("    if (b->row != row) return PB_NONE;", ""),                                                           # any release counts
     ("int r = b->done ? PB_NONE :", "int r ="),                                                               # a save's release loads too

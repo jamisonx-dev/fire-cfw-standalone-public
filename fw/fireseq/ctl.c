@@ -37,9 +37,7 @@ ctl_host_t ctl_host_parse(const uint8_t *p, unsigned n)
     case 0x13: if (n == 4 && p[1] < 8 && p[2] < 128 && p[3] < 128) { h.cmd = HC_UREAD; h.arg = p[1]; h.len = (unsigned)(p[2] << 7 | p[3]); } break;
     case 0x14: if (n == 1) h.cmd = HC_ULIST; break;
     case 0x15: if (n == 2 && p[1] < 8) { h.cmd = HC_UCLEAR; h.arg = p[1]; } break;
-    case 0x1A: if (n == 2 && p[1] <= CTL_DAW_ROWS) { h.cmd = HC_DAWN; h.arg = p[1]; } break;   /* v0.31d the DAW page */
-    case 0x1B: if (n >= 7 && p[1] < CTL_DAW_ROWS) { h.cmd = HC_DAWROW; h.arg = p[1]; h.data = p + 2; h.len = n - 2; } break;
-    case 0x1C: if (n == 4 && p[1] < CTL_DAW_ROWS) { h.cmd = HC_DAWLVL; h.arg = p[1]; h.len = (unsigned)((p[2] & 0x7F) << 7 | (p[3] & 0x7F)); } break;   /* v0.31f 14-bit */
+    /* 1A-1C (the Pi's DAW page, v0.31d-v0.50) are gone: unknown, so ignored */
     case 0x20: if (n >= 2) { h.cmd = HC_INPUT; h.arg = p[1]; h.data = p + 2; h.len = n - 2; } break;   /* v0.31r remote input: remote.c checks the rest */
     case 0x21: if (n == 2 && p[1] <= 2) { h.cmd = HC_HOSTM; h.arg = p[1]; } break;   /* v0.33 ORC mode off / on / still here */
     case 0x24: if (n == 2 && p[1] >= 10 && p[1] <= 30) { h.cmd = HC_GAMMA; h.arg = p[1]; } break;   /* v0.33 pad colour curve x 10 */
@@ -326,6 +324,17 @@ int ctl_daw_tap_fine(int level)
 {
     level = level < 0 ? 0 : level > 127 ? 127 : level;
     return (level * 16383 + 63) / 127;
+}
+
+float ctl_atan2(float y, float x)
+{
+    float ax = x < 0 ? -x : x, ay = y < 0 ? -y : y, hi = ax > ay ? ax : ay;
+    if (hi == 0) return 0;
+    float q = (ax > ay ? ay : ax) / hi, s = q * q;
+    float r = ((-0.0464964749f * s + 0.15931422f) * s - 0.327622764f) * s * q + q;   /* atan on 0..1 */
+    if (ay > ax) r = 1.57079637f - r;
+    if (x < 0) r = 3.14159274f - r;
+    return y < 0 ? -r : r;
 }
 
 int ctl_daw_knob_step(uint32_t dt_ms)

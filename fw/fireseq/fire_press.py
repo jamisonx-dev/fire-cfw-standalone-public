@@ -27,6 +27,8 @@ try:
 except Exception:
     pass
 import mido
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import midi_retry  # noqa: F401  (a port vanishing mid-listing)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HDR = [0x7D, 0x4F, 0x52, 0x43]
@@ -69,7 +71,7 @@ class Fire:
             self.log.write(line + "\n"); self.log.flush()
         return line
 
-    def cmd(self, sub, data, timeout=0.5):
+    def cmd(self, sub, data, timeout=3.0):       # (a full pattern store is erased while stopped: 1-2 s without an answer)
         """Send 20 <sub> <data>, wait for 20 <sub> <result> <armed>. Returns (result, armed) or None."""
         with self.lock:
             for _ in self.i.iter_pending():

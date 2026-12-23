@@ -12,6 +12,7 @@ import sys
 import time
 
 import mido
+import midi_retry  # noqa: F401  (a port vanishing mid-listing)
 
 HDR = [0x7D, 0x4F, 0x52, 0x43]
 

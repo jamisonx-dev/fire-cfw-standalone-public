@@ -8,6 +8,7 @@ for f in ("main.c", "fire_hw.c", "fire_hw.h", "usb_descriptors.c", "wiring_test.
 # the copy must pass untouched first: a test that cannot run (a file missing here) would make every mutation "red"
 if subprocess.run([sys.executable, os.path.join(d, "wiring_test.py")], capture_output=True).returncode != 0:
     print("the unmutated copy fails: nothing measured"); sys.exit(1)
+SHARD = sys.argv[2] if len(sys.argv) > 2 else '0/1'   # k/n: only every n-th mutation from the k-th (run the shards side by side)
 M = [  # (file, old, new)
  ('fire_hw.c', '    if (evq_r == evq_w) return rin_event(&rin);', '    if (evq_r == evq_w) return -1;'),
  ('fire_hw.c', ' || rin_held(&rin, idx); }', '; }'),
@@ -130,7 +131,7 @@ M = [  # (file, old, new)
  ('fire_hw.c', '        if (r > vdd_stat.hi) vdd_stat.hi = r;', '        if (r < vdd_stat.hi) vdd_stat.hi = r;'),
  ('fire_hw.c', '    ADC1->SMPR1 = 7u << 21;', '    ADC1->SMPR1 = 0;'),
  ('main.c', '            if (h.arg == 1) { loop_max_us = 0; fire_vdd_reset(); }', '            if (h.arg == 1) { loop_max_us = 0; }'),
- ('main.c', '#define HOST_VERSION 10', '#define HOST_VERSION 9'),
+ ('main.c', '#define HOST_VERSION 11', '#define HOST_VERSION 10'),
  ('fire_hw.c', '        if (dual) out2[i] = (uint8_t)~ledpat_byte(&led_fine[i * 8], lit);', '        if (dual) out2[i] = (uint8_t)~ledpat_byte(&led_level[i * 8], lit);'),
  ('fire_hw.c', '        if (dual) out2[i] = (uint8_t)~ledpat_byte(&led_fine[i * 8], lit);', '        out2[i] = (uint8_t)~ledpat_byte(&led_fine[i * 8], lit);'),
  ('fire_hw.c', '    if (dual) {                                     /* (one frame only', '    {                                               /* (one frame only'),
@@ -158,7 +159,7 @@ M = [  # (file, old, new)
  ('main.c', '        if (dirty && !hostm && !flm) paint();', '        if (dirty && !flm) paint();'),
  ('main.c', '        if (hostm || flm) { if (hostm_flush && oled_flush()) hostm_flush = false; }', '        if (0) { }'),
  ('main.c', '    if (flm && (hm_byte(b) & HM_OLED_DONE)) hostm_flush = true;', '    if ((hm_byte(b) & HM_OLED_DONE)) hostm_flush = true;'),
- ('main.c', '            if (hm_exit(e, fire_held(IN_SHIFT))) { hostm_leave("host off"); return; }', '            (void)0;'),
+ ('main.c', '            if (hm_exit(e, fire_held(IN_SHIFT))   ', '            if (0   '),
  ('main.c', '    if (d) out(0xB0, HM_FL_SELECT_CC, hm_rel(d));', '    if (d) out(0xB0, HM_FL_KNOB_CC, hm_rel(d));'),
  ('main.c', '    if (!flm && hostm_kept && hm_quiet(ms_ticks, hostm_seen)) { hostm_leave("host gone"); return; }', '    (void)0;'),
  ('main.c', 'if (hostm) { hostm_seen = ms_ticks; hostm_kept = true; }', 'if (hostm) { hostm_kept = true; }'),
@@ -172,7 +173,7 @@ M = [  # (file, old, new)
  ('main.c', 'mode == MODE_STEP && audition_on ? 4 : 1);', 'mode == MODE_STEP && audition_on ? 4 : 0);'),
  ('main.c', '    dirty = true;                                   /* paint() + render() draw the sequencer again */', '    /* paint() + render() draw the sequencer again */'),
  ('main.c', '    {"Host mode",   0, MK_ACT,    0, 0, .act = menu_host_now},', '    {"Host mode",   0, MK_ACT,    0, 0, .act = menu_surface_now},'),
- ('main.c', '            if (!fader_mode() && mode != MODE_UNI) mode_before_faders = mode;', '            mode_before_faders = mode;'),
+ ('main.c', 'uni_note_next(mode, perf_last, MODE_MUTE, MODE_FADER)', 'uni_note_next(mode, perf_last, MODE_MUTE, MODE_UNI)'),
  ('main.c', '#define UNI_LAYER_BTN IN_SHIFT', '#define UNI_LAYER_BTN IN_ALT'),
  ('main.c', 'live[pad].cc = rel == UREL_CC; live[pad].off = p.off; live[pad].on = true;', 'live[pad].cc = rel == UREL_CC; live[pad].off = 0; live[pad].on = true;'),
  ('main.c', '                uni_copy_src = pad;                 /* (and it plays below, so you hear what it does) */\n            }', '                uni_copy_src = pad;\n                dirty = true; continue;\n            }'),
@@ -230,21 +231,14 @@ M = [  # (file, old, new)
  ('main.c', '        bool add = !s.daw && f == s.n;', '        bool add = f == s.n;'),
  ('main.c', '    fader_send(f); touched_global();', '    fader_send(f);'),
  ('main.c', '    if (s.daw) { daw_set_fine(f, ctl_daw_tap_fine(v)); return; }', '    if (s.daw) { fader_send(f); return; }'),
- ('main.c', '    midi_sendn(m, ctl_daw_level_msg(m, f, daw.fine[f]));', '    midi_sendn(m, ctl_daw_level_msg(m, f, daw.val[f]));'),
  ('main.c', '    daw_set_fine(row, daw.fine[row] + v * step);', '    daw_set_fine(row, daw.fine[row] + v);'),
- ('main.c', '    if (s.daw && !dawm) { if (d) daw_page_bank(d > 0 ? 1 : -1, d < 0 ? -d : d); return; }', '    if (s.daw && !dawm) { if (d) daw_page_bank(d > 0 ? 1 : -1, 1); return; }'),
- ('main.c', '    if (s.daw && !dawm) { if (d) daw_page_bank(d > 0 ? 1 : -1, d < 0 ? -d : d); return; }', ''),
- ('main.c', '            if (!s.daw && held_row >= 0) {', '            if (held_row >= 0) {'),
- ('main.c', '        if (row >= 0 && mode == MODE_DAW) {', '        if (row >= 0 && mode == MODE_DAW && 0) {'),
- ('main.c', '            if (!daw.n) {', '            if (0) {'),
+ ('main.c', '            } else if (fad_top + k < G.fad_n) fader_set(', '            } else if (0) fader_set('),
  ('main.c', 'static void daw_dirty(int row) { if (mode == MODE_DAW && row >= daw_top && row < daw_top + VIEW_ROWS) dirty = true; }', 'static void daw_dirty(int row) { (void)row; dirty = true; }'),
- ('main.c', 'MODE_FADER, MODE_UNI, MODE_DAW, daw.n > 0);', 'MODE_FADER, MODE_UNI, MODE_DAW, 1);'),
  ('main.c', 'uni_note_next(mode, note_last, MODE_NOTE, MODE_CHORD)', 'uni_note_next(mode, note_last, MODE_NOTE, MODE_UNI)'),
- ('main.c', 'mode == MODE_FADER ? 7 : mode == MODE_UNI || mode == MODE_DAW ?', 'mode == MODE_FADER ? 7 : mode == MODE_DAW ?'),
- ('main.c', 'if (mode != MODE_FADER && mode != MODE_UNI && mode != MODE_DAW) mode_before_faders = mode;', 'if (mode != MODE_FADER && mode != MODE_DAW) mode_before_faders = mode;'),
+ ('main.c', 'uni_note_next(mode, drum_last, MODE_DRUM, MODE_UNI)', 'MODE_DRUM'),
  ('main.c', 'static void menu_dawm_now(void);\n', 'static void menu_dawm_now(void);\nstatic void menu_daw_now(void) {}\n'),
  ('main.c', '    else if (fader_mode()) paint_faders();', '    else if (mode == MODE_FADER) paint_faders();'),
- ('main.c', '        } else if (fader_mode()) {\n            scroll_faders(d);', '        } else if (mode == MODE_FADER) {\n            scroll_faders(d);'),
+ ('main.c', '        } else if (mode == MODE_FADER) {\n            scroll_faders(d);', '        } else if (0) {\n            scroll_faders(d);'),
  ('main.c', 'if (tap == 1) { steps_set(CURPAT, rt, rs, 0, 0); edited_pattern(CURPAT); }', ''),
  ('main.c', 'int hi = ctl_hold_add(&hold, pad, t, s, was_lit);', 'int hi = (ctl_hold_clear(&hold), ctl_hold_add(&hold, pad, t, s, was_lit));'),
  ('main.c', '    if (held_row >= 0 && ctl_held_long(held_row_ms, ms_ticks)) held_row_turned = true;\n', '\n'),   # v0.49a long row hold = tap again
@@ -278,18 +272,12 @@ M = [  # (file, old, new)
  ('main.c', '    if (ev->type == DE_LEVEL && ev->idx < DAW_STRIPS) dawm_lvl[ev->idx] = ev->val;\n', ''),
  ('main.c', 'no daw_init here: what the DAW already said stays */\n    dawm_names();\n', 'no daw_init here: what the DAW already said stays */\n'),
  ('main.c', '    daw_init(G.daw_proto % 3);                      /* v0.36b', '    /* v0.36b'),
- ('main.c', '    if (dawm) { daw_fader(f, daw.fine[f], ms_ticks); dirty = true; return; }', '    if (dawm) { daw_fader(f, daw.fine[f], ms_ticks); dirty = true; }'),
+ ('main.c', '    daw_fader(f, daw.fine[f], ms_ticks); ', '    '),
  ('main.c', '    if (s.daw && edge) daw_channel(edge);', '    if (s.daw && edge) daw_channel(1);'),
- ('main.c', '        if (hm_exit(e, fire_held(IN_SHIFT))) { dawm_leave(); return; }', ''),
+ ('main.c', '        if (hm_exit(e, fire_held(IN_SHIFT)) || e', '        if (e'),
  ('main.c', '    daw_release_all();                              /* every touched fader let go */\n', ''),
  ('main.c', '    if (dawm || hostm || paintm) return;', '    if (dawm || paintm) return;'),
  ('main.c', '        case IN_STOP:   dawm_press(idx, DB_STOP); break;', '        case IN_STOP:   if (0) dawm_press(idx, DB_STOP); break;'),
- ('main.c', '        if (dawm) ctl_daw_level(&pi_page, h.arg, (int)h.len);', '        if (dawm) ctl_daw_level(&daw, h.arg, (int)h.len);'),
- ('main.c', '        if (dawm) ctl_daw_row(&pi_page, h.arg, h.data, h.len);', '        if (dawm) {}'),
- ('main.c', '        if (dawm) { ctl_daw_count(&pi_page, h.arg); break; }', '        if (dawm) break;'),
- ('main.c', '    pi_page = daw; pi_top = daw_top;', '    pi_top = daw_top;'),
- ('main.c', '    daw = pi_page;                                  /* v0.37c', '    ctl_daw_count(&daw, 0);                                  /* v0.37c'),
- ('main.c', '    daw_top = pi_top > ctl_fset_max_top(', '    daw_top = 0 > ctl_fset_max_top('),
  ('main.c', '    status_brief("DAW off");', '    cat(status_line, "DAW off");'),
  ('main.c', '    status_brief("paint off");', '    cat(status_line, "paint off");'),
  ('main.c', '        status_brief_tick();                        /* v0.37d', '        /* v0.37d'),
@@ -297,15 +285,14 @@ M = [  # (file, old, new)
  ('main.c', '(int32_t)(ms_ticks - brief_until) < 0) return;', '(int32_t)(ms_ticks - brief_until) < 9999) return;'),
  ('main.c', 'if (flm || hostm) akai_events(); else if (dawm) dawm_events(); else if (paintm)', 'if (flm || hostm) akai_events(); else if (paintm)'),
  ('main.c', 'if (flm || hostm) akai_events(); else if (dawm) dawm_events(); else if (paintm) paintm_events(); else handle_events(now);', 'if (flm || hostm) akai_events(); else if (dawm) dawm_events(); else handle_events(now);'),
- ('main.c', '    if (paintm) { pm_paint(); return; }             /* v0.37', '    if (paintm) { pm_paint(); }             /* v0.37'),
+ ('main.c', '    if (paintm && !pm_view) { pm_paint(); return; } ', '    if (paintm && !pm_view) { pm_paint(); } '),
  ('main.c', '    if (paintm) { pm_screen(); return; }', '    if (paintm) { pm_screen(); }'),
  ('main.c', '        if (hm_exit(e, fire_held(IN_SHIFT))) { paintm_leave(); return; }', ''),
  ('main.c', '            if (!down) continue;\n            if (fire_held(IN_SHIFT)) paint_cur', '            if (fire_held(IN_SHIFT)) paint_cur'),
- ('main.c', '            if (fire_held(IN_SHIFT)) paint_cur = (uint8_t)paint_swatch(pad);   /* the palette: pick */\n            else paint_tap', '            paint_tap'),
+ ('main.c', '            if (fire_held(IN_SHIFT)) paint_cur = (uint8_t)paint_swatch(pad);   /* the palette: pick */\n            else if (pm_view) pm_color(pad);\n            else paint_tap', '            paint_tap'),
  ('main.c', '            if (a == PB_LOAD) pm_load(s); else if (a == PB_SAVE) pm_save(s);', '            if (a == PB_LOAD) pm_load(s);'),
  ('main.c', '    if (paint_btn_tick(&paint_b, ms_ticks, &s) == PB_SAVE) pm_save(s);', '    (void)paint_btn_tick;'),
- ('main.c', 'if (idx == IN_STOP && down && fire_held(IN_SHIFT)) {', 'if (idx == IN_STOP && down) {'),
- ('main.c', 'if (w != hm_weight()) { hm_set_weight(w); dirty = true; } }   /* as ORC mode */', 'if (w != hm_weight()) { hm_set_weight(w); } }   /* as ORC mode */'),
+ ('main.c', 'if (idx == IN_STOP && down && fire_held(IN_SHIFT) && !pm_view) {', 'if (idx == IN_STOP && down && !pm_view) {'),
  ('main.c', '    if (saving_kind == KIND_PAINT(s) && store2_busy_kind() == KIND_PAINT(s)) { store2_cancel(); saving_kind = -1; }   /* its bytes change now */\n    memcpy(paint_saved[s], paint_cv, PAINT_LEN);\n', '    memcpy(paint_saved[s], paint_cv, PAINT_LEN);\n    if (saving_kind == KIND_PAINT(s) && store2_busy_kind() == KIND_PAINT(s)) { store2_cancel(); saving_kind = -1; }   /* its bytes change now */\n'),
  ('main.c', '    if (!save_run) { saver_start(); save_paint_only', '    if (!save_run) { (void)0; save_paint_only'),
  ('main.c', '        else if (IS_KIND_PAINT(kind)) paint_pend &= (uint8_t)~(1u << p);\n', '\n'),
@@ -313,12 +300,10 @@ M = [  # (file, old, new)
  ('main.c', '        for (p = 0; p < PAINT_SLOTS; p++) if (paint_pend >> p & 1) { kind = KIND_PAINT(p); break; }', '        (void)0;'),
  ('main.c', 'batch, &paint_saved[0][0], paint_has,', 'batch, 0, 0,'),
  ('compact.c', '        if (c->paint_has >> s & 1) ok = store2_append(', '        if (c->paint_has >> s & 2) ok = store2_append('),
- ('main.c', '            if (r && len == PAINT_LEN) { memcpy(', '            if (r) { memcpy('),
+ ('main.c', 'if (r && (len == PAINT_LEN || len == PAINT_LEN_V37)) {', 'if (r) {'),
  ('main.c', '    if (paintm || hostm || dawm) return;', '    if (paintm) return;'),
  ('main.c', '    if (paintm || dawm) { hostm_say(); return; }', '    if (dawm) { hostm_say(); return; }'),
  ('main.c', '    if (dawm || hostm || paintm) return;', '    if (dawm || hostm) return;'),
- ('main.c', '    led_dual = 1;                                   /* the short LED slot, as ORC mode', '    /* the short LED slot, as ORC mode'),
- ('main.c', '            led_level[i] = m; led_fine[i] = f;', '            led_level[i] = led_fine[i] = m;'),
  ('main.c', '    if (paintm || dawm) { hostm_say(); return; }', '    if (paintm) { hostm_say(); return; }'),
  ('main.c', '        if (daw_proto() != dawm_proto_seen) dawm_relock();', '        (void)dawm_relock;'),
  ('main.c', '            dawm_release(idx);\n', '\n'),
@@ -401,10 +386,10 @@ M = [  # (file, old, new)
  ('main.c', 'if (mode == MODE_STEP && song_edit) { song_edit = false; trkvol = false; step_used = true;', 'if (mode == MODE_STEP && song_edit) { trkvol = false; step_used = true;'),
  ('main.c', 'if (mode == MODE_STEP && song_edit) { song_edit = false; trkvol = false; step_used = true; dirty = true; break; }', 'if (mode == MODE_STEP && song_edit) { song_edit = false; trkvol = false; dirty = true; break; }'),
  ('main.c', 'G.bank_view[G.knob_bank & 3] = (uint8_t)(1 + view_top); touched_global(); }', 'touched_global(); }'),
- ('main.c', 'if (kctx() == KC_STEP && !fader_mode()) bank_view_apply(); }', '}'),
+ ('main.c', 'if (kctx() == KC_STEP && mode != MODE_FADER) bank_view_apply(); }', '}'),
  ('main.c', '    bank_view_apply();                          /* v0.47 the track view', '    /* v0.47 the track view'),
  ('main.c', 'DTRACKS + XTRACKS, DTRACKS + XTRACKS + 4};', 'DTRACKS, DTRACKS + 4};'),
- ('main.c', 'sizeof(global_t) == 868', 'sizeof(global_t) == 864'),
+ ('main.c', 'sizeof(global_t) == 920', 'sizeof(global_t) == 868'),
  # v0.46
  ('main.c', 'int c = G.song_cur % 8; return c ? G.songx_pat[c - 1] : G.song_pat; }', 'return G.song_pat; }'),
  ('main.c', '                G.song_cur = (uint8_t)(c - 8); song_sel = 0;', '                song_sel = 0;'),
@@ -412,14 +397,14 @@ M = [  # (file, old, new)
  ('main.c', '        draw_text(0, 46, buf, 1);                   /* v0.46', '        draw_text(50, 37, buf, 1);                   /* v0.46'),
  # v0.45 PATTERN/SONG = launcher + songs, DRUM again / SHIFT + DRUM = tap, 8 drum groups, accent mode, 2 keyboards, SELECT = channel
  ('main.c', '                G.song_on = !G.song_on;\n                queued_pat = -1; chain_n = 0;', '                queued_pat = -1; chain_n = 0;'),
- ('main.c', 'if (ps_down && !ps_used && mode == MODE_MUTE) { set_mode(MODE_STEP); song_edit = true; trkvol = false; }', 'if (0) {}'),
+ ('main.c', 'if (ps_down && !ps_used && mode == MODE_MUTE) song_open();', 'if (0) {}'),
  ('main.c', '    if (m != MODE_STEP) { song_edit = false; trkvol = false; }', '    if (m != MODE_STEP) { song_edit = false; }'),
- ('main.c', '            if (fire_held(IN_SHIFT)) tap_tempo();\n            else set_mode(MODE_DRUM);', '            if (fire_held(IN_SHIFT) || mode == MODE_DRUM) tap_tempo();\n            else set_mode(MODE_DRUM);'),
+ ('main.c', '            if (fire_held(IN_SHIFT)) tap_tempo();\n            else set_mode(uni_note_next(mode, drum_last', '            if (fire_held(IN_SHIFT) || mode == MODE_DRUM) tap_tempo();\n            else set_mode(uni_note_next(mode, drum_last'),
  ('main.c', '        if (!down && idx == UNI_EDIT_BTN && mode == MODE_UNI) uni_edit_end();', ''),
- ('main.c', 'led_set(LED_DRUM_Y, mode == MODE_DRUM ? 7 : 1);', 'led_set(LED_DRUM_Y, 1);'),
+ ('main.c', 'led_set(LED_DRUM_Y, mode == MODE_DRUM ? 7 : mode', 'led_set(LED_DRUM_Y, mode'),
  ('main.c', 'key_triad(base, sc, p, out);', 'key_triad(base, sc, p + 1, out);'),
  ('main.c', 'return key_deg_note(key_base(key_root(), crow_base(k) + 11), key_sc(), d);', 'return key_deg_note(crow_base(k), key_sc(), d);'),
- ('main.c', 'led_set(LED_PATSONG_Y, song_edit ? (((ms_ticks / 300) & 1) ? 7 : 2) : mode == MODE_MUTE ? 7 : 0);', 'led_set(LED_PATSONG_Y, 0);'),
+ ('main.c', ': song_edit ? 7 : 0);   /* v0.51', ': 0);   /* v0.51'),
  ('main.c', 'led_set(LED_PATSONG_G, G.song_on ? 7 : 0);', 'led_set(LED_PATSONG_G, 0);'),
  ('main.c', 'held_row >= 0 && mode == MODE_STEP && !song_edit && !trkvol', 'held_row >= 0 && !song_edit && !trkvol'),
  ('main.c', '                dpage = idx == IN_GRID_R ? 1 : 0;', '                dpage = 0;'),
@@ -540,14 +525,32 @@ M = [  # (file, old, new)
  ('main.c', 'if (hostm) { hostm_seen = ms_ticks; hostm_kept = true; }', 'if (hostm) { hostm_seen = ms_ticks; }'),   # keep-alive never arms the timeout
  ('usb_descriptors.c', '#define MIDI_CABLES 3', '#define MIDI_CABLES 2'),   # two ports again
  ('main.c', '{ dawm_view ^= 1; dirty = true; }', '{ dawm_view = 0; dirty = true; }'),   # PERFORM only = faders again
- ('main.c', 'if (!dawm && (m == MODE_FADER || m == MODE_UNI || m == MODE_DAW)) perf_last = m;', 'if (m == MODE_FADER || m == MODE_UNI || m == MODE_DAW) perf_last = m;'),   # DAW MODE becomes PERFORM's memory
+ ('main.c', '    if (m == MODE_MUTE || m == MODE_FADER) perf_last = m;\n', ''),   # PERFORM forgets FADERS
  ('main.c', '    if (m == MODE_NOTE || m == MODE_CHORD) note_last = m;\n', ''),   # NOTE forgets CHORD
  ('main.c', '{ song_edit = false; trkvol = false; } else trkvol = trkvol_last;', '{ song_edit = false; trkvol = false; }'),   # STEP forgets the track faders
- ('main.c', '    if (mode == MODE_STEP) trkvol_last = trkvol;    /* v0.49b', '    /* v0.49b'),   # never remembered
+ ('main.c', '    if (mode == MODE_STEP && !song_edit) trkvol_last = trkvol;   /* v0.49b', '    /* v0.49b'),   # never remembered
  ('main.c', 'G.m_chan[t - DTRACKS] = (uint8_t)(c < 1 ? 1 : c > 16 ? 16 : c);\n            edited_global();\n        } else if (mode == MODE_UNI && fire_held', 'G.kb_track = 0;\n            edited_global();\n        } else if (mode == MODE_UNI && fire_held'),   # ALT + SELECT no longer the channel
  ('main.c', '    led_set(LED_ROW_G[0], lv16_on ? 7 : 1);         /* the top row button = 16 levels: lit while on */\n', '    led_set(LED_ROW_G[0], lv16_on ? 7 : 1);         /* the top row button = 16 levels: lit while on */\n    led_set(LED_GRID_L, 0);\n'),   # paint_drums writes GRID again
  ('main.c', '        led_set(LED_GRID_L, 2); led_set(LED_GRID_R, 2); led_set(LED_PAT_UP, 2); led_set(LED_PAT_DN, 2);\n    } else {\n        led_set(LED_PLAY_G, run ? 7 : 0);', '        led_set(LED_GRID_L, 2); led_set(LED_GRID_R, 2); led_set(LED_PAT_UP, 2); led_set(LED_PAT_DN, 2);\n    }\n    {\n        led_set(LED_PLAY_G, run ? 7 : 0);'),   # the general lights after DAW's again
+ # v0.51 the button reorg
+ ('main.c', '                || (e == (IN_PATSONG | 0x80) && !fire_held(IN_SHIFT) && !fire_held(IN_ALT))) { hostm', '                ) { hostm'),   # PATTERN/SONG does not leave host mode
+ ('main.c', ' || e == (IN_PATSONG | 0x80)) { dawm_leave();', ') { dawm_leave();'),   # nor DAW mode
+ ('main.c', '    if (dawm || hostm || paintm) return;\n    if (!tud_midi_mounted()) { menu_toast_set("no computer"); return; }\n    back_here();', '    if (dawm || hostm || paintm) return;\n    if (!tud_midi_mounted()) { menu_toast_set("no computer"); return; }'),   # DAW mode forgets where it came from
+ ('main.c', '    go_back();                                      /* v0.51', '    /* v0.51'),   # host mode comes back anywhere
+ ('main.c', '            else if (bar_msgs && tud_midi_mounted()) { hostm_enter();', '            else if (tud_midi_mounted()) { hostm_enter();'),   # host mode with nobody there
+ ('main.c', '        count_tick(now);\n', ''),   # the count-in never ends
+ ('main.c', '    if (count_n) paint_count();  ', '    if (0) paint_count();  '),   # no squares
+ ('main.c', '    if (paintm && fire_held(IN_SHIFT)) paint_pal(paint_cur); ', '    '),
+ ('main.c', '            else if (pm_view) pm_color(pad);\n', ''),
+ ('main.c', '            if (pm_view) continue;  ', '            '),
+ ('main.c', '    paintm = pm_view = false;\n    go_back();\n', '    paintm = pm_view = false;\n'),
+ ('main.c', 'recol(UC_OTHER - key_class(key_root(), key_sc(), n), &R, &Gn, &B); }', '}'),
+ ('main.c', '            if (c < 8 && !(r < 2 && sh)) recol(', '            if (0) recol('),
+ ('main.c', 'G.ui_col[UC_GRID + g] ? FAD_RGB[(G.ui_col[UC_GRID + g] - 1) & 15] : GRID_RGB[g];', 'GRID_RGB[g];'),
+ ('main.c', 'else paint_convert(r, paint_saved[ps]);', 'else memcpy(paint_saved[ps], r, PAINT_LEN_V37);'),   # old paintings in wrong colours
+ ('main.c', 'if (f >= G.fad_n || k > 1) continue;', 'if (f >= G.fad_n || k == 3) continue;'),
 ]
+_k, _n = map(int, SHARD.split('/')); M = M[_k::_n]
 red = 0
 for fn, a, b in M:
     p = os.path.join(d, fn); s = open(p, encoding="utf-8", newline="").read()

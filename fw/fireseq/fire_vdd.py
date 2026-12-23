@@ -17,6 +17,7 @@ try:
 except Exception:
     pass
 import mido
+import midi_retry  # noqa: F401  (a port vanishing mid-listing)
 import host_vu as H
 
 HDR = [0x7D, 0x4F, 0x52, 0x43]

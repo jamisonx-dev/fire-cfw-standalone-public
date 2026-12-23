@@ -183,6 +183,9 @@ int ctl_daw_tap_fine(int level);
 /* v0.31f knob acceleration for the DAW page (full resolution): ms since this knob's last detent -> the 14-bit step per
  * detent. A slow, single click = 1 (the finest REAPER takes); quicker turns take bigger steps, so a full sweep is quick. */
 int ctl_daw_knob_step(uint32_t dt_ms);
+/* v0.51 the angle of a knob's two readings, radians -pi..pi, as atan2f (within 0.0005; a detent is 0.098), 0 for (0, 0).
+ * The C library's atan2f takes about 800 bytes of flash. */
+float ctl_atan2(float y, float x);
 /* The host's colour (0-127 per channel, e.g. REAPER's track colour) -> the pads' 0-7: scaled so the brightest channel is
  * 7 (every row as bright as a FADERS colour, the hue kept); black (no colour set) -> white 6,6,6 (FADERS' white). */
 void ctl_daw_rgb(int r, int g, int b, uint8_t out[3]);

@@ -5,7 +5,7 @@
 #include "uni.h"
 
 static int fails, checks;
-#define EXPECTED 67
+#define EXPECTED 65
 #define CHECK(c, msg) do { checks++; if (!(c)) { printf("FAIL: %s\n", msg); fails++; } } while (0)
 
 static uint32_t page_new(uint8_t *r, const char *name)
@@ -146,29 +146,23 @@ int main(void)
         uint8_t off[12]; int no = uni_latch_release(L, UNI_BTN_VPAD + 1, off, sizeof off), nb = uni_latch_release(L, UNI_BTN_VPAD, off, sizeof off);
         CHECK(no == 0 && nb == 3 && off[0] == 0x81 && off[1] == 50, "a latched button (SHIFT layer) ends by its own virtual pad, not its neighbour's");
     }
-    /* modes 0-2 = STEP / NOTE / DRUM, 3 FADERS, 4 UNIVERSAL, 5 the DAW page, 6 CHORD (v0.40: UNIVERSAL is PERFORM's 2nd) */
-    CHECK(uni_perform_next(1, 3, 3, 4, 5, 1) == 3 && uni_perform_next(3, 3, 3, 4, 5, 1) == 4 && uni_perform_next(4, 3, 3, 4, 5, 1) == 5
-          && uni_perform_next(5, 3, 3, 4, 5, 1) == 3, "PERFORM with a DAW page: -> FADERS -> UNIVERSAL -> DAW page -> FADERS (v0.49b: a ring)");
-    CHECK(uni_perform_next(0, 3, 3, 4, 5, 0) == 3 && uni_perform_next(3, 3, 3, 4, 5, 0) == 4 && uni_perform_next(4, 3, 3, 4, 5, 0) == 3,
-          "PERFORM with no DAW page: -> FADERS -> UNIVERSAL -> FADERS");
-    CHECK(uni_perform_next(5, 5, 3, 4, 5, 0) == 3 && uni_perform_next(0, 5, 3, 4, 5, 0) == 3 && uni_perform_next(0, 5, 3, 4, 5, 1) == 5,
-          "the DAW page: gone = FADERS (on it, or left last); there = reopened");
-    CHECK(uni_perform_next(6, 4, 3, 4, 5, 1) == 4 && uni_perform_next(0, 4, 3, 4, 5, 0) == 4 && uni_perform_next(2, 3, 3, 4, 5, 1) == 3,
-          "PERFORM from elsewhere: the view left last (UNIVERSAL / FADERS)");
+    /* modes 0-2 = STEP / NOTE / DRUM, 3 FADERS, 4 UNIVERSAL, 6 CHORD, 7 PERFORM mode */
+    CHECK(uni_note_next(7, 7, 7, 3) == 3 && uni_note_next(3, 3, 7, 3) == 7 && uni_note_next(0, 7, 7, 3) == 7 && uni_note_next(2, 3, 7, 3) == 3,
+          "v0.51 PERFORM: PERFORM mode <-> FADERS, from elsewhere the one left last");
+    CHECK(uni_note_next(2, 2, 2, 4) == 4 && uni_note_next(4, 4, 2, 4) == 2 && uni_note_next(0, 2, 2, 4) == 2 && uni_note_next(7, 4, 2, 4) == 4,
+          "v0.51 DRUM: the groups <-> UNIVERSAL, from elsewhere the one left last");
     CHECK(uni_note_next(1, 1, 1, 6) == 6 && uni_note_next(6, 6, 1, 6) == 1 && uni_note_next(0, 1, 1, 6) == 1 && uni_note_next(4, 6, 1, 6) == 6
           && uni_note_next(5, 1, 1, 6) == 1, "NOTE: the keyboard <-> CHORD; from anywhere else (UNIVERSAL too) -> the one left last");
 
     /* on-Fire edit */
     {
         uni_pad_t p = uni_pad_blank();
-        uni_edit_pad(&p, 0, 0, 1, UL_BASE); int a = p.type == UT_NOTE;
-        uni_edit_pad(&p, 0, 0, 50, UL_BASE); int b = p.type == UT_PC;
-        uni_edit_pad(&p, 0, 1, -5, UL_BASE); uni_edit_pad(&p, 0, 2, 200, UL_BASE); uni_edit_pad(&p, 0, 3, -300, UL_BASE);
+        uni_edit_pad(&p, 0, 0, 1); int a = p.type == UT_NOTE;
+        uni_edit_pad(&p, 0, 0, 50); int b = p.type == UT_PC;
+        uni_edit_pad(&p, 0, 1, -5); uni_edit_pad(&p, 0, 2, 200); uni_edit_pad(&p, 0, 3, -300);
         CHECK(a && b && p.ch == 0 && p.num == 127 && p.on == 0, "pad edit page 1: type, channel, number, value (clamped)");
-        uni_edit_pad(&p, 1, 0, 7, UL_BASE); uni_edit_pad(&p, 1, 1, 30, UL_BASE);
-        int c = p.off == 7 && p.col == UNI_COL_GREY;
-        uni_edit_pad(&p, 1, 1, -3, UL_SHIFT);
-        CHECK(c && p.col == UNI_COL_GREY, "page 2: off value, colour (base only; the SHIFT layer has none)");
+        int col = p.col; uni_edit_pad(&p, 1, 0, 7); for (int k = 1; k < 4; k++) uni_edit_pad(&p, 1, k, 30);
+        CHECK(p.off == 7 && p.col == col, "page 2: knob 1 = the off value; v0.51 no knob turns the colour (it is tapped on the pads)");
         uni_knob_t k = uni_knob_blank();
         uni_edit_knob(&k, 0, 1); uni_edit_knob(&k, 1, 20); uni_edit_knob(&k, 2, 73); uni_edit_knob(&k, 3, -100);
         CHECK(k.type == UK_CC && k.ch == 15 && k.cc == 74 && k.init == 0, "knob edit: type, channel, CC, start value");

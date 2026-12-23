@@ -1,4 +1,4 @@
-"""Mutation check for the v0.31d DAW page's pure code (ctl.c fader sets + 1A-1E, uni.c PERFORM cycle, screens.c rows):
+"""Mutation check for the v0.31d DAW page's pure code (ctl.c fader sets + 1A-1E, screens.c rows):
 undo / break each rule in a temp copy; its host test (ctl_test / uni_test / screens_test) must turn red.
     python3 daw_mutate.py ."""
 import os, shutil, subprocess, sys, tempfile
@@ -23,11 +23,6 @@ M = [
  ("ctl.c", "    if (t > max_top) t = max_top;\n    if (t < 0) t = 0;", "    if (t < 0) t = 0;\n    if (t > max_top) t = max_top + 1;"),
  ("ctl.c", "    if (val[f] == v) return 0;", "    if (0) return 0;"),                                               # resend unchanged
  ("ctl.c", "    v = v < 0 ? 0 : v > 127 ? 127 : v;\n    if (val[f] == v) return 0;", "    if (val[f] == v) return 0;"),   # no clamp
- ("ctl.c", "case 0x1A: if (n == 2 && p[1] <= CTL_DAW_ROWS)", "case 0x1A: if (n == 2 && p[1] <= 127)"),
- ("ctl.c", "case 0x1B: if (n >= 7 && p[1] < CTL_DAW_ROWS)", "case 0x1B: if (n >= 6 && p[1] < CTL_DAW_ROWS)"),
- ("ctl.c", "case 0x1B: if (n >= 7 && p[1] < CTL_DAW_ROWS)", "case 0x1B: if (n >= 7 && p[1] <= CTL_DAW_ROWS)"),
- ("ctl.c", "h.len = (unsigned)((p[2] & 0x7F) << 7 | (p[3] & 0x7F)); }", "h.len = (unsigned)(p[2] << 7 | p[3]); }"),
- ("ctl.c", "case 0x1C: if (n == 4 && p[1] < CTL_DAW_ROWS)", "case 0x1C: if (n >= 4 && p[1] < CTL_DAW_ROWS)"),
  ("ctl.c", "    for (int r = n; r < CTL_DAW_ROWS; r++) {", "    for (int r = n + 1; r < CTL_DAW_ROWS; r++) {"),
  ("ctl.c", "        d->val[r] = 0; d->fine[r] = 0; d->rgb[r][0]", "        d->fine[r] = 0; d->rgb[r][0]"),
  ("ctl.c", "    if (k > CTL_DAW_NAME) k = CTL_DAW_NAME;", ""),
@@ -46,9 +41,6 @@ M = [
  ("ctl.c", "(uint8_t)(mx ? (c[i] * 7 + mx / 2) / mx : 6)", "(uint8_t)(c[i] * 7 / 127)"),
  ("ctl.c", "out[5] = 0x1D;", "out[5] = 0x1C;"),
  ("ctl.c", "out[6] = (uint8_t)(dir > 0 ? 1 : 0);", "out[6] = (uint8_t)(dir < 0 ? 1 : 0);"),
- ("uni.c", "    if (mode == m_uni) return has_daw ? m_daw : m_fader;", "    if (mode == m_uni) return m_daw;"),   # v0.40: the rule moved to UNIVERSAL
- ("uni.c", "    if (mode == m_uni) return has_daw ? m_daw : m_fader;", "    if (mode == m_uni) return m_fader;"),   # the DAW page unreachable
- ("uni.c", "    return last == m_uni || (last == m_daw && has_daw) ? last : m_fader;", "    return last == m_uni || last == m_daw ? last : m_fader;"),   # a gone DAW page reopened
  ("screens.c", "draw_text_n(0, y, name[r], SCR_FADER_NAME, 1);", "draw_text(0, y, name[r], 1);"),
  ("screens.c", "            else if (name) { o = put_str(b, \"row \"); put_int(o, f[r].num); draw_text(0, y, b, 1); }\n", ""),
  ("screens.c", "void scr_faders(const scr_fader_t f[4]) { scr_fader_rows(f, 0); }", "void scr_faders(const scr_fader_t f[4]) { static const char *const e[4] = {\"\", \"\", \"\", \"\"}; scr_fader_rows(f, e); }"),

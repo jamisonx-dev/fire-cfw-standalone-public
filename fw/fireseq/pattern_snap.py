@@ -47,6 +47,8 @@ try:
 except Exception:
     pass
 import mido
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import midi_retry  # noqa: F401  (a port vanishing mid-listing)
 
 ELF, OUT = sys.argv[1], sys.argv[2]
 HDR = [0x7D, 0x4F, 0x52, 0x43]

@@ -1,11 +1,12 @@
 /* Host test for ctl.c (the control decisions the 2026-10-13 review found wrong or untested).
  *   gcc -O1 -Wall -Wextra -I. ctl_test.c ctl.c -lm -o ctl_test && ./ctl_test */
 #include <stdio.h>
+#include <math.h>
 #include <string.h>
 #include "ctl.h"
 
 static int fails, checks;
-#define EXPECTED 195
+#define EXPECTED 194
 #define CHECK(c, msg) do { checks++; if (!(c)) { printf("FAIL: %s\n", msg); fails++; } } while (0)
 
 int main(void)
@@ -548,25 +549,8 @@ int main(void)
         CHECK(ctl_fset_set(v, 0, 300) == 1 && v[0] == 127 && ctl_fset_set(v, 2, -5) == 1 && v[2] == 0 && ctl_fset_set(v, 0, 128) == 0,
               "levels clamp to 0-127 (a knob past the end sends nothing new)");
 
-        /* parsing 1A / 1B / 1C */
-        uint8_t a[2] = {0x1A, 9};
-        CHECK(ctl_host_parse(a, 2).cmd == HC_DAWN && ctl_host_parse(a, 2).arg == 9 && (a[1] = 0, ctl_host_parse(a, 2).arg == 0)
-              && (a[1] = 10, ctl_host_parse(a, 2).cmd == HC_NONE) && ctl_host_parse(a, 1).cmd == HC_NONE,
-              "1A n: 0-9 rows; 10 or no count is ignored");
-        /* v0.31f: 1B carries a 14-bit level (hi, lo), 1C is <row> <hi> <lo> */
-        uint8_t r[16] = {0x1B, 8, 127, 0, 64, 100, 5, 'M', 'a', 's', 't', 'e', 'r'};
-        ctl_host_t h = ctl_host_parse(r, 13);
-        CHECK(h.cmd == HC_DAWROW && h.arg == 8 && h.data == r + 2 && h.len == 11, "1B row R G B hi lo name: data from R");
-        CHECK(ctl_host_parse(r, 7).cmd == HC_DAWROW && ctl_host_parse(r, 7).len == 5 && ctl_host_parse(r, 6).cmd == HC_NONE,
-              "1B with no name is a row; without both level bytes it is ignored");
-        r[1] = 9;
-        CHECK(ctl_host_parse(r, 13).cmd == HC_NONE, "1B row 9 (or more) is ignored");
-        uint8_t c[4] = {0x1C, 3, 90, 5};
-        h = ctl_host_parse(c, 4);
-        CHECK(h.cmd == HC_DAWLVL && h.arg == 3 && h.len == (90u << 7 | 5u) && (c[2] = 0xFF, ctl_host_parse(c, 4).len == (127u << 7 | 5u))
-              && (c[1] = 9, ctl_host_parse(c, 4).cmd == HC_NONE) && (c[1] = 3, ctl_host_parse(c, 3).cmd == HC_NONE) && ctl_host_parse(c, 5).cmd == HC_NONE
-              && ctl_host_parse(c, 4).cmd == HC_DAWLVL,
-              "1C row hi lo = a 14-bit level (stray top bits dropped); row 9, or the wrong length, is ignored");
+        { uint8_t a[4] = {0x1A, 3, 90, 5}; int none = ctl_host_parse(a, 2).cmd == HC_NONE; a[0] = 0x1C; none = none && ctl_host_parse(a, 4).cmd == HC_NONE;
+          uint8_t r[8] = {0x1B, 1, 127, 0, 64, 100, 5, 'M'}; CHECK(none && ctl_host_parse(r, 8).cmd == HC_NONE, "v0.51: 1A-1C (the Pi's DAW page) are ignored"); }
 
         /* the page */
         static ctl_daw_t d;
@@ -635,6 +619,20 @@ int main(void)
         CHECK(ctl_daw_bank_msg(mm, -1, 1) == 9 && !memcmp(mm, B0, 9) && ctl_daw_bank_msg(mm, 1, 4) == 9 && mm[6] == 1 && mm[7] == 4 && mm[8] == 0xF7
               && (ctl_daw_bank_msg(mm, 1, 0), mm[7] == 1) && (ctl_daw_bank_msg(mm, 1, 999), mm[7] == 127),
               "1E <dir> <count>: 00 = back, 01 = on, count 1-127 (SHIFT + PATTERN = 4)");
+    }
+
+    {   /* v0.51 the knobs' angle: every reading the 12-bit converter can give on a grid, against the C library */
+        double worst = 0;
+        for (int y = -2048; y < 2048; y += 13) for (int x = -2048; x < 2048; x += 13) { double e = fabs((double)ctl_atan2((float)y, (float)x) - atan2(y, x)); if (e > worst) worst = e; }
+        CHECK(worst < 0.0005, "ctl_atan2 = atan2 within 0.0005 rad (a detent is 0.098)");
+        CHECK(ctl_atan2(0, 0) == 0 && fabs((double)ctl_atan2(0, -5) - 3.14159265) < 1e-5 && fabs((double)ctl_atan2(-5, 0) + 1.57079633) < 1e-5, "its axes, and (0, 0) = 0");
+        int turns = 0; double at = 0, acc = 0;       /* ten slow turns by the poll's own rule: 640 detents, none lost at the seam */
+        for (int i = 1; i <= 10 * 360; i++) { double w = i * 3.14159265358979 / 180; double n = ctl_atan2((float)(1800 * sin(w)), (float)(1800 * cos(w))), d = n - at;
+            if (d > 3.14159265) d -= 6.2831853;
+            if (d < -3.14159265) d += 6.2831853;
+            if (fabs(d) < 0.02) continue;
+            at = n; acc += d; while (acc >= 6.2831853 / 64) { acc -= 6.2831853 / 64; turns++; } }
+        CHECK(turns >= 638 && turns <= 641, "ten turns = 640 detents");
     }
 
     printf("ctl_test: %s (%d checks%s)\n", fails ? "FAILED" : "all passed", checks, checks == EXPECTED ? "" : " -- EXPECTED differs!");

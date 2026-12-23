@@ -5,7 +5,7 @@ import os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = open(os.path.join(HERE, "main.c"), encoding="utf-8").read().replace("\r\n", "\n")
-EXPECTED = 311
+EXPECTED = 314
 p = f = 0
 
 
@@ -132,11 +132,11 @@ check(all(c <= _pmax for c in _count.values()) and all(len(_nm) <= 19 for _nm, _
       "no page holds more than MENU_PAGE_MAX items; every shortcut line fits beside the scroll bar (<= 19)")
 # (menu_count / menu_it carry a comment before their brace, which body() can't find: read that stretch of source)
 _menu_fns = code(SRC[SRC.index("static int menu_count(void)"):SRC.index("static void menu_value(")])
-check(len(_rows) == 99 and "MK_INFO" not in _mb and list(map(int, _pages[::2])) == list(range(6, 16))
+check(len(_rows) == 100 and "MK_INFO" not in _mb and list(map(int, _pages[::2])) == list(range(6, 16))
       and all(block.rstrip().endswith(',') for block in _pages[1::2])
       and "for (const char *p = help_page(menu_grp); *p; p += strlen(p) + 1) n++;" in _menu_fns
       and "if (i-- == 0) { info_it.name = p; info_it.grp = menu_grp; return &info_it; }" in _menu_fns,
-      "all 99 shortcut lines are counted and read from the correct page")
+      "all 100 shortcut lines are counted and read from the correct page")
 check("if (row_clear_ok() && fire_encoder_pending()) held_row_turned = true;" in _he
       and "if (!is_cc(held_row_t)) trk_level_set(held_row_t, trk_level(held_row_t) + d);" in _he,
       "row + SELECT scales the track without a mute on release, except CC tracks")
@@ -208,13 +208,23 @@ check("row_consumed = 0;" in code(body("set_mode")),
       "row buttons: changing mode forgets a pending chord (a stale 'consumed' bit would swallow the next tap)")
 _ps = _ev[_ev.find("case IN_PATSONG:"):_ev.find("case IN_STEP:")]
 check("G.song_on = !G.song_on;" in _ps and "} else if (mode == MODE_MUTE) { ps_down = true; ps_used = false; }" in _ps
-      and "else { set_mode(MODE_MUTE); ps_down = true; ps_used = true; }" in _ps and "map_on" not in code(SRC) and "map_latch" not in code(SRC)
-      and re.search(r"if \(!down && idx == IN_PATSONG\) \{[^\n]*\n\s*if \(ps_down && !ps_used && mode == MODE_MUTE\) \{ set_mode\(MODE_STEP\); song_edit = true; trkvol = false; \}", _ev) is not None
-      and _ps.find("G.song_on = !G.song_on;") < _ps.find("else { set_mode(MODE_MUTE);"),
-      "v0.45 PATTERN/SONG = patterns + songs (the owner): tap = the launcher, on the launcher a tap (let go, no pattern tapped) = the song editor, held + patterns = a chain; SHIFT + it = song mode on / off; the info / mapping feature is gone")
+      and re.search(r"else if \(!song_edit\) song_open\(\);\s*else if \(bar_msgs && tud_midi_mounted\(\)\) \{ hostm_enter\(\); hostm_kept = true; \}\s*"
+                    r"else if \(dawm_seen && tud_midi_mounted\(\)\) dawm_enter\(\);\s*else go_back\(\);", _ps) is not None
+      and re.search(r"if \(!down && idx == IN_PATSONG\) \{[^\n]*\n\s*if \(ps_down && !ps_used && mode == MODE_MUTE\) song_open\(\);", _ev) is not None
+      and "map_on" not in code(SRC) and "map_latch" not in code(SRC),
+      "v0.51 PATTERN/SONG (the owner): the song editor, again = host mode (the ORC) / DAW mode when connected, else back; held + patterns in PERFORM mode = a chain; SHIFT + it = song mode (run for real in nav_test.py)")
+_akl = code(body("akai_events")); _dwe = code(body("dawm_events"))
+check("|| (e == (IN_PATSONG | 0x80) && !fire_held(IN_SHIFT) && !fire_held(IN_ALT))) { hostm_leave(\"host off\"); return; }" in _akl
+      and _akl.find("if (!flm) {") < _akl.find("IN_PATSONG") < _akl.find("hm_fl_input(e, m)")
+      and "|| e == (IN_PATSONG | 0x80)) { dawm_leave(); return; }" in _dwe,
+      "v0.51 a plain PATTERN/SONG press leaves host mode (never sent; SHIFT / ALT + it are the host's; not in FL Studio mode) and DAW mode")
+check(all(0 <= code(body(f)).find("back_here();") < code(body(f)).find("song_edit = false;") for f in ("hostm_enter", "dawm_enter"))
+      and code(body("hostm_leave")).find("go_back();") > code(body("hostm_leave")).find("hostm = false;") >= 0
+      and 0 < code(body("hostm_leave")).find("go_back();") < code(body("hostm_leave")).find("cat(status_line, why);"),
+      "v0.51 host and DAW mode note the view they were entered from (before the song editor is closed) and go back to it")
 
 check("if (view_top != bank_view(G.knob_bank)) { G.bank_view[G.knob_bank & 3] = (uint8_t)(1 + view_top); touched_global(); }" in code(body("scroll_tracks"))
-      and "if (kctx() == KC_STEP && !fader_mode()) bank_view_apply();" in _ev and "bank_view_apply();" in code(body("main"))
+      and "if (kctx() == KC_STEP && mode != MODE_FADER) bank_view_apply();" in _ev and "bank_view_apply();" in code(body("main"))
       and "BANK_VIEW_DEF[4] = {0, 4, DTRACKS + XTRACKS, DTRACKS + XTRACKS + 4};" in SRC
       and "static void bank_view_apply(void) { view_top = bank_view(G.knob_bank); dirty = true; }" in SRC,
       "v0.47 STEP's 4 knob banks are track bookmarks: KNOB MODE goes to the bank's tracks (T1 / T5 / M1 / M5 to start), scrolling moves the bank's bookmark (saved), boot shows the current bank's")
@@ -230,7 +240,7 @@ check("if (step_down && !step_used && mode == MODE_STEP && !song_edit && !picker
       and "step_used = !(mode == MODE_STEP && !song_edit && !picker_on());" in _ev and "if (step_used) set_mode(MODE_STEP);" in _ev,
       "STEP tapped again (on the steps, no editor / surface / picker) flips the track volume faders on release (v0.47); from any other mode it goes to the steps at once")
 check("else if (step_mod()) { scroll_tracks(d * VIEW_ROWS); step_used = true; }" in _ev
-      and re.search(r"case IN_SELECT:\s*if \(pick_on\) \{[^}]*\}\s*else if \(step_mod\(\) && !fader_mode\(\)\) \{ jump_tracks\(\); step_used = true; \}\s*else if \(mode == MODE_STEP", code(_ev)) is not None
+      and re.search(r"case IN_SELECT:\s*if \(pick_on\) \{[^}]*\}\s*else if \(mode == MODE_MUTE\) \{ chain_save\(\); ps_used = true; \}\s*else if \(step_mod\(\) && mode != MODE_FADER\) \{ jump_tracks\(\); step_used = true; \}\s*else if \(mode == MODE_STEP", code(_ev)) is not None
       and "static bool step_mod(void) { return step_down && fire_held(IN_STEP); }" in SRC
       and "view_top = view_top < DTRACKS + XTRACKS ? DTRACKS + XTRACKS : 0;" in code(body("jump_tracks"))
       and _ev.find("else if (step_mod())") < _ev.find("int b = BPM + d * (fire_held(IN_ALT) ? 10 : 1);"),
@@ -296,10 +306,10 @@ check("static const uint8_t PAD_HOLD_MS[6] = {0, 10, 20, 30, 40, 60};" in SRC an
       "hold-off: BROWSER > Playing > Pad release, 20 ms by default (also for a save from before it)")
 # ── v0.40: DRUM pressed again = MUTE mode (was the MPC remote, v0.28-v0.39) ──
 _dr = _ev[_ev.find("case IN_DRUM:"):_ev.find("case IN_REC:")]
-check(re.search(r"if \(fire_held\(IN_SHIFT\)\) tap_tempo\(\);\s*else set_mode\(MODE_DRUM\);", code(_dr)) is not None
+check(re.search(r"if \(fire_held\(IN_SHIFT\)\) tap_tempo\(\);\s*else set_mode\(uni_note_next\(mode, drum_last, MODE_DRUM, MODE_UNI\)\);", code(_dr)) is not None
       and code(_dr).count("tap_tempo()") == 1
       and "if (m != MODE_MUTE) mom_v = 0;" in code(body("set_mode")),
-      "v0.48 SHIFT + DRUM (the printed TAP) = a tap-tempo tap, DRUM again = nothing (was a tap v0.45-v0.47); v0.41 leaving MUTE lets go of a held track")
+      "v0.48 SHIFT + DRUM (the printed TAP) = a tap-tempo tap; v0.51 DRUM again = UNIVERSAL; v0.41 leaving MUTE lets go of a held track")
 check("mode == MODE_DRUM && (fire_held(IN_ALT) || pick_on) && k < 2" in _ev
       and 0 <= code(body("paint")).find("else if (mode == MODE_MUTE) paint_mute();") < code(body("paint")).find("else if (mode == MODE_DRUM) paint_drums();"),
       "v0.40 MUTE mode paints its own pads; the group-edit knobs only act in DRUM mode")
@@ -432,19 +442,17 @@ _ps = code(body("play_step"))
 check(0 < _ps.find("queued_pat = -1; touched_global(); }") < _ps.find("batch_flush();") < _ps.find("if (bar_msgs && tud_midi_mounted()) {")
       and "ctl_bar_msg(bm, g, PAGE, CURPAT, song_active() ? song_slot : CTL_NO_SLOT)" in _ps,
       "v0.30 0F: sent from play_step after the bar's pattern switch and after the notes, with the pattern now playing")
-check("#define HOST_VERSION 10" in SRC, "v0.49b hello says version 10 (10: host mode on port 3, 22 / 23 gone; 9: the short LED slot + 25; 8: 21-24 ORC mode; 7: 20 remote input, no 03-05; 6: 14-bit DAW levels; 5: the DAW page 1A-1E; 4 = the rolled-back v0.32, skipped; 3: UNIVERSAL 10-15; 2 = v0.30)")
+check("#define HOST_VERSION 11" in SRC, "v0.51 hello says version 11 (11: the DAW page 1A-1E gone; 10: host mode on port 3, 22 / 23 gone; 9: the short LED slot + 25; 8: 21-24 ORC mode; 7: 20 remote input, no 03-05; 6: 14-bit DAW levels; 5: the DAW page 1A-1E; 4 = the rolled-back v0.32, skipped; 3: UNIVERSAL 10-15; 2 = v0.30)")
 # ── v0.31 UNIVERSAL mode (uni.c holds the rules; these prove main.c uses them) ──
 _C = code(SRC)
 _ev2 = code(body("handle_events"))
 _sm = code(body("set_mode"))
-check("int to = uni_perform_next(mode, perf_last, MODE_FADER, MODE_UNI, MODE_DAW, daw.n > 0);" in _ev2
-      and "if (!fader_mode() && mode != MODE_UNI) mode_before_faders = mode;" in _ev2 and "set_mode(to);" in _ev2
-      and "if (mode != MODE_FADER && mode != MODE_UNI && mode != MODE_DAW) mode_before_faders = mode;" in code(SRC)
-      and "if (!dawm && (m == MODE_FADER || m == MODE_UNI || m == MODE_DAW)) perf_last = m;" in _sm
+check(re.search(r"if \(!down && idx == IN_PERFORM && ms_ticks - perform_down_ms < 300\)\s*set_mode\(uni_note_next\(mode, perf_last, MODE_MUTE, MODE_FADER\)\);", _ev2) is not None
+      and "if (m == MODE_MUTE || m == MODE_FADER) perf_last = m;" in _sm and "if (m == MODE_DRUM || m == MODE_UNI) drum_last = m;" in _sm
       and "if (m == MODE_NOTE || m == MODE_CHORD) note_last = m;" in _sm
-      and 0 <= _sm.find("if (mode == MODE_STEP) trkvol_last = trkvol;") < _sm.find("mode = m;")
+      and 0 <= _sm.find("if (mode == MODE_STEP && !song_edit) trkvol_last = trkvol;") < _sm.find("mode = m;")
       and "} else trkvol = trkvol_last;" in _sm,
-      "v0.49b each mode button reopens the view it was left on (PERFORM: FADERS / UNIVERSAL / the DAW page, then a ring; NOTE: NOTE / CHORD; STEP: steps / track faders); DAW MODE does not count as the DAW page")
+      "v0.49b each mode button reopens the view it was left on (v0.51 PERFORM: PERFORM mode / FADERS; DRUM: groups / UNIVERSAL; NOTE: NOTE / CHORD; STEP: steps / track faders)")
 _nt = _ev2[_ev2.find("case IN_NOTE:"):_ev2.find("case IN_DRUM:")]
 _sel = _ev2[_ev2.index("case IN_SELECT:"):_ev2.index("case IN_ALT:", _ev2.index("case IN_SELECT:"))]
 check("audition_on" not in _nt and "else if (mode == MODE_STEP && !song_edit && !trkvol && !picker_on()) {" in _sel
@@ -456,21 +464,21 @@ check("if (!audition_on || is_cc(t)) return;" in code(body("audition"))
       and "i < PREVIEW" in code(body("add_off")) and "i < NOFFS" in code(body("seq_note_on"))
       and "offs[PREVIEW].live = true;" in code(body("audition")),
       "audition owns a separate off slot, cancelled by a matching sequencer hit")
-check("set_mode(picker_on() ? MODE_NOTE : uni_note_next(mode, note_last, MODE_NOTE, MODE_CHORD));" in _nt and _ev2.count("uni_note_next") == 1
+check("set_mode(picker_on() ? MODE_NOTE : uni_note_next(mode, note_last, MODE_NOTE, MODE_CHORD));" in _nt and _ev2.count("uni_note_next") == 3
       and "note_down_ms" not in code(SRC) and "KEYSET_MS" not in code(SRC)
-      and "if (mode == m_fader) return m_uni;" in code(body("uni_perform_next", open(os.path.join(HERE, "uni.c")).read())),
-      "v0.44 NOTE acts on the press again: the keyboard / CHORD (and back); no hold (the key page is gone); UNIVERSAL is PERFORM's second")
+      and "uni_perform_next" not in _ev2,
+      "v0.44 NOTE acts on the press again: the keyboard / CHORD (and back); no hold (the key page is gone)")
 check("keyset" not in code(SRC) and "paint_keyset" not in code(SRC) and "nl_scale(" not in code(SRC) and "nl_ov(" not in code(SRC),
       "v0.44 the key page (hold NOTE) and NOTE's layout choices are gone (the owner: CHORD mode's piano controls the key)")
 check("led_set(LED_NOTE_Y, mode == MODE_NOTE ? 7 : mode == MODE_CHORD ? (((ms_ticks / 300) & 1) ? 7 : 2) : mode == MODE_STEP && audition_on ? 4 : 1);" in _C
-      and "led_set(LED_DRUM_Y, mode == MODE_DRUM ? 7 : 1);" in _C
-      and "led_set(LED_PERFORM_Y, mode == MODE_FADER ? 7 : mode == MODE_UNI || mode == MODE_DAW ? (((ms_ticks / 300) & 1) ? 7 : 2) : 1);" in _C,
-      "v0.40 every mode button's second view blinks its light: NOTE in CHORD, PERFORM in UNIVERSAL / the DAW page (v0.45: DRUM has no second view)")
+      and "led_set(LED_DRUM_Y, mode == MODE_DRUM ? 7 : mode == MODE_UNI ? (((ms_ticks / 300) & 1) ? 7 : 2) : 1);" in _C
+      and "led_set(LED_PERFORM_Y, mode == MODE_MUTE ? 7 : mode == MODE_FADER ? (((ms_ticks / 300) & 1) ? 7 : 2) : 1);" in _C,
+      "v0.40 every mode button's second view blinks its light: NOTE in CHORD, v0.51 DRUM in UNIVERSAL, PERFORM in FADERS")
 check("#define UNI_LAYER_BTN IN_SHIFT" in SRC and "#define UNI_EDIT_BTN IN_ALT" in SRC
       and _ev2.count("fire_held(UNI_LAYER_BTN)") >= 2 and "fire_held(UNI_EDIT_BTN)" in _ev2,
       "v0.31 the layer button (SHIFT) and the edit button (ALT) are one constant each")
-_up = _ev2[_ev2.find("if (pad >= 0 && mode == MODE_UNI) {"):_ev2.find("if (pad >= 0 && fader_mode()) {")]
-check(0 < _ev2.find("if (pad >= 0 && mode == MODE_UNI) {") < _ev2.find("if (pad >= 0 && fader_mode()) {") < _ev2.find("if (pad >= 0 && mode != MODE_STEP) {")
+_up = _ev2[_ev2.find("if (pad >= 0 && mode == MODE_UNI) {"):_ev2.find("if (pad >= 0 && mode == MODE_FADER) {")]
+check(0 < _ev2.find("if (pad >= 0 && mode == MODE_UNI) {") < _ev2.find("if (pad >= 0 && mode == MODE_FADER) {") < _ev2.find("if (pad >= 0 && mode != MODE_STEP) {")
       and "int n, rel = uni_press(p, &tg, m, &n);" in _up and "midi_sendn(m, n);" in _up
       and "live[pad].cc = rel == UREL_CC; live[pad].off = p.off; live[pad].on = true;" in _up and "} else uni_held |= bit;" in _up,
       "v0.31 a UNIVERSAL pad plays by uni_press; a note / CC hold ends through live[] (its off value), the rest light while held")
@@ -482,7 +490,7 @@ check("if (!down && idx == UNI_EDIT_BTN && mode == MODE_UNI) uni_edit_end();" in
       and "if (any) save_soon();" in code(body("uni_edit_end")),
       "v0.31 letting ALT go ends the edit: its changes are saved like any edit (3 s later, AUTOSAVE rules)")
 _ku = _ev2[_ev2.find("if (uni_ed == 1) {"):_ev2.find("if (mode == MODE_DRUM && !mpcrem && fire_held(IN_ALT) && k < 2)")]
-check("uni_edit_pad(&p, uni_ed_kpage, k, v, uni_ed_layer);" in _ku
+check("uni_edit_pad(&p, uni_ed_kpage, k, v);" in _ku
       and re.search(r"if \(p\.type != UT_OFF\) uni_set\(pg, key, ne, false\);\s*else if \(e\) uni_set\(pg, key, ne, true\);", _ku) is not None,
       "v0.31 editing a pad: the knobs change it live; type off clears it")
 check("if (uni_ed != 2) { uni_ed = 2; uni_ed_idx = (G.uni_bank & 3) * 4 + k; dirty = true; continue; }" in _ku
@@ -577,7 +585,7 @@ check("uni_drop_edits(p, \"edits replaced\");" in _po and "uni_values_reset(p);"
       and "if (uni_ps[i].state != US_FREE && uni_ps[i].page == page) { uni_ps[i].state = US_FREE; any = true; }" in code(body("uni_drop_edits"))
       and "for (int p = 0; p < UNI_PAGES; p++) uni_values_reset(p);" in code(body("main")),
       "v0.31 knob values / toggles are not saved: at power-on and after the host rewrites a page they start fresh")
-check("uint8_t uni_page, uni_bank;" in SRC and "sizeof(global_t) == 868" in SRC and "G.uni_page %= UNI_PAGES; G.uni_bank &= 3;" in code(body("main")),
+check("uint8_t uni_page, uni_bank;" in SRC and "sizeof(global_t) == 920" in SRC and "G.uni_page %= UNI_PAGES; G.uni_bank &= 3;" in code(body("main")),
       "v0.31 page + bank ride along in the settings record (appended; an older save = page 1, bank 1)")
 check("uni_unsaved() ||" in code(body("unsaved")) and "|| uni_dirty()) && !save_due && !save_run) save_soon();" in code(body("commit_pending"))
       and "|| uni_dirty();" in code(body("menu_save_now")),
@@ -636,52 +644,39 @@ _fset = code(body("fader_set"))
 _dsf = code(body("daw_set_fine"))
 check("if (s.daw) { daw_set_fine(f, ctl_daw_tap_fine(v)); return; }" in _fset and "if (!ctl_fset_set(s.val, f, v)) return;" in _fset
       and "fader_send(f); touched_global();" in _fset
-      and "if (!ctl_daw_level(&daw, f, fine)) return;" in _dsf and "midi_sendn(m, ctl_daw_level_msg(m, f, daw.fine[f]));" in _dsf
+      and "if (!ctl_daw_level(&daw, f, fine)) return;" in _dsf and "daw_fader(f, daw.fine[f], ms_ticks);" in _dsf and "midi_send" not in _dsf
       and not re.search(r"touched_|edited_|save_|global_dirty|fader_send", _dsf),
-      "v0.31f a level moved on the Fire: FADERS sends its CC + arms the lazy save; the DAW page sends its 14-bit 1D and saves nothing")
+      "v0.31f a level moved on the Fire: FADERS sends its CC + arms the lazy save; DAW mode's rows go to the DAW and save nothing")
 _dk = code(body("daw_knob"))
 check("int step = ctl_daw_knob_step(now - last[k & 3]);" in _dk and "daw_set_fine(row, daw.fine[row] + v * step);" in _dk,
       "v0.31f a DAW knob moves the 14-bit level by the accelerated step")
 _sf = code(body("scroll_faders"))
-check("if (s.daw && !dawm) { if (d) daw_page_bank(d > 0 ? 1 : -1, d < 0 ? -d : d); return; }" in _sf
-      and "int edge = ctl_fset_scroll(s.top, d, fad_max_top());" in _sf
-      and "midi_sendn(m, ctl_daw_bank_msg(m, dir, count));" in code(body("daw_page_bank"))
+check("int edge = ctl_fset_scroll(s.top, d, fad_max_top());" in _sf
       and "return ctl_fset_max_top(s.n, !s.daw, MAXFADERS, VIEW_ROWS);" in code(body("fad_max_top")),
-      "v0.31f the DAW page never scrolls itself: every SELECT turn sends 1E <dir> <detents>; FADERS scrolls exactly as before")
-check("if (pad >= 0 && fader_mode()) {" in _ev2 and "int f = *s.top + pad / 16;" in _ev2 and "if (f < s.n) fader_set(f, ((pad % 16) * 127 + 7) / 15);" in _ev2,
+      "SELECT scrolls the fader rows on screen; DAW mode has no + row")
+check("if (pad >= 0 && mode == MODE_FADER) {" in _ev2 and "int f = fad_top + pad / 16;" in _ev2 and "if (f < G.fad_n) fader_set(f, ((pad % 16) * 127 + 7) / 15);" in _ev2,
       "v0.31d a tap on a column sets that row of the set on screen")
-_kf = _ev2[_ev2.find("if (fader_mode()) {\n            fset_t s = fset();"):_ev2.find("if (mode == MODE_UNI) {                     ")]
-check("if (!s.daw && held_row >= 0) {" in _kf and "if (s.daw) daw_knob(k, *s.top + k, v);" in _kf
-      and "else fader_set(*s.top + k, s.val[*s.top + k] + v);" in _kf,
-      "v0.31d knobs 1-4 fine-tune the visible rows of either set; the held-row set-up is FADERS only")
-check(re.search(r"\} else if \(fader_mode\(\)\) \{\s*scroll_faders\(d\);", _ev2) is not None
+_kf = _ev2[_ev2.find("if (mode == MODE_FADER) {\n            if (held_row >= 0) {"):]
+_kf = _kf[:_kf.find("if (mode == MODE_UNI)")]
+check("if (f >= G.fad_n || k > 1) continue;" in _kf and "else if (fad_top + k < G.fad_n) fader_set(fad_top + k, G.fad_val[fad_top + k] + v);" in _kf
+      and "else if (daw_top + k < daw.n) daw_knob(k, daw_top + k, v);" in code(body("dawm_events")),
+      "v0.31d knobs 1-4 fine-tune the visible rows (FADERS here, DAW mode's in dawm_events); a held FADERS row = its set-up")
+check(re.search(r"\} else if \(mode == MODE_FADER\) \{\s*scroll_faders\(d\);", _ev2) is not None
       and "if (fader_mode()) { scroll_faders(d); return; }" in code(body("scroll_tracks")),
       "v0.31d SELECT turn and SHIFT + PATTERN scroll the DAW page too")
-check(re.search(r"if \(row >= 0 && mode == MODE_DAW\) \{\s*if \(!down && held_row == row\) held_row = -1;\s*continue;\s*\}", _ev2) is not None
-      and _ev2.find("if (row >= 0 && mode == MODE_DAW) {") < _ev2.find("if (row >= 0 && mode == MODE_FADER) {"),
-      "v0.31d row buttons never add / remove / set up anything on the DAW page (the host owns its rows)")
-_hc5 = code(body("host_cmd"))
-check(re.search(r"case HC_DAWROW:\s*if \(dawm\) ctl_daw_row\(&pi_page, h\.arg, h\.data, h\.len\);\s*"
-                r"else \{ ctl_daw_row\(&daw, h\.arg, h\.data, h\.len\); daw_dirty\(h\.arg\); \}\s*break;", _hc5) is not None
-      and re.search(r"case HC_DAWLVL:\s*if \(dawm\) ctl_daw_level\(&pi_page, h\.arg, \(int\)h\.len\);\s*"
-                    r"else if \(ctl_daw_level\(&daw, h\.arg, \(int\)h\.len\)\) daw_dirty\(h\.arg\);\s*break;", _hc5) is not None
-      and "if (dawm) { ctl_daw_count(&pi_page, h.arg); break; }" in _hc5[_hc5.find("case HC_DAWN:"):_hc5.find("case HC_DAWROW:")],
-      "v0.31d 1B / 1C store the row (ctl.c, tested) and only ask for a repaint; v0.37c in DAW mode 1A-1C go to the Pi's page kept aside")
-_hd = _hc5[_hc5.find("case HC_DAWN:"):_hc5.find("case HC_DAWROW:")]
-check(_hd != "" and not re.search(r"midi_send|fader_send|batch_add|touched_|edited_|save_|global_dirty|daw_bank|fader_set", _hd + _hc5[_hc5.find("case HC_DAWROW:"):_hc5.find("default: break;")]),
-      "v0.31d a host DAW message sends nothing back (no echo) and starts / marks no save (RAM only)")
-check("ctl_daw_count(&daw, h.arg);" in _hd and re.search(r"if \(!daw\.n\) \{\s*set_mode\(mode_before_faders\);", _hd) is not None
-      and "daw_top = ctl_fset_max_top(daw.n, 0, CTL_DAW_ROWS, VIEW_ROWS);" in _hd,
-      "v0.31d 1A 0 while the DAW page shows: back to where you were ; the view re-clamps")
+check("MODE_DAW" not in _ev2 and "s.daw" not in _ev2 and "fader_mode()" not in _ev2 and "else if (dawm) dawm_events();" in code(body("main")),
+      "v0.51 DAW mode's rows are only ever worked by dawm_events: handle_events (never run in DAW mode) has no case for them")
+check("HC_DAWN" not in code(SRC) and "HC_DAWROW" not in code(SRC) and "HC_DAWLVL" not in code(SRC) and "pi_page" not in code(SRC) and "ctl_daw_level_msg" not in code(SRC),
+      "v0.51 the Pi's DAW page (1A-1E) is gone: no button opened it any more (the owner: host mode instead), and its flash pays for the count-in")
 check("if (mode == MODE_DAW && row >= daw_top && row < daw_top + VIEW_ROWS) dirty = true;" in code(body("daw_dirty")),
       "v0.31d a host change repaints only when the DAW page is on screen and the row is visible")
 check("daw" not in code(body("fader_follow")) and "MODE_DAW" not in code(body("fader_follow")),
       "v0.31d faders-follow-CCs (v0.31c) still only touches the saved FADERS set")
 check("menu_daw_now" not in code(SRC) and '"Pi DAW page"' not in SRC and '"DAW page"' not in SRC
-      and "MODE_FADER, MODE_UNI, MODE_DAW, daw.n > 0);" in code(SRC),
-      "v0.36b no BROWSER > DAW page: PERFORM's third tap (v0.40; v0.38 the second) is the one way to the Pi's DAW page (only once the Pi defined one)")
+      and re.findall(r"set_mode\(MODE_DAW\)", code(SRC)) == ["set_mode(MODE_DAW)"] and "set_mode(MODE_DAW);" in code(body("dawm_enter")),
+      "v0.51 the Pi's DAW page cannot be opened any more (the owner: host mode instead): only DAW mode shows MODE_DAW")
 _gc = code(SRC); _ge = _gc.find("} global_t;"); _gs = _gc.rfind("typedef struct", 0, _ge)
-check(re.search(r"^static ctl_daw_t daw;", SRC, re.M) is not None and "sizeof(global_t) == 868" in SRC and 0 <= _gs < _ge and "daw" not in _gc[_gs:_ge].replace("daw_proto", ""),
+check(re.search(r"^static ctl_daw_t daw;", SRC, re.M) is not None and "sizeof(global_t) == 920" in SRC and 0 <= _gs < _ge and "daw" not in _gc[_gs:_ge].replace("daw_proto", ""),
       "v0.31d the DAW page lives in RAM only: not in the saved settings (global_t unchanged)")
 # ---- v0.31r remote input (remote.c rules, remote_test): the host's presses / turns take the SAME path as real ones ----
 _fe = code(body("fire_event", HW))
@@ -756,7 +751,7 @@ check(0 < _mb.find("if (b == 0xFC) { stop(false); return; }") < _mb.find("if (fl
       "v0.39f Akai-format colours / bitmaps on port 1 reach hm_byte only in FL Studio mode (v0.49b: host mode's come on port 3), after the clock bytes (the sequencer still follows the clock)")
 _he2 = code(body("akai_events"))
 check("void (*out)(uint8_t, uint8_t, uint8_t) = flm ? flm_send3 : host3_send;" in _he2
-      and 0 < _he2.find("if (!flm) {") < _he2.find('if (hm_exit(e, fire_held(IN_SHIFT))) { hostm_leave("host off"); return; }') < _he2.find("if (hm_fl_input(e, m)) out(m[0], m[1], m[2]);")
+      and 0 < _he2.find("if (!flm) {") < _he2.find('if (hm_exit(e, fire_held(IN_SHIFT))') < _he2.find("if (hm_fl_input(e, m)) out(m[0], m[1], m[2]);")
       and "out(0xB0, HM_FL_SELECT_CC, hm_rel(d));" in _he2 and "out(0xB0, (uint8_t)(HM_FL_KNOB_CC + k), hm_rel(d));" in _he2,
       "v0.49b host mode: SHIFT + BROWSER leaves before anything is sent (not in FL Studio mode); pads / buttons as Akai's notes, SELECT / knobs as CC 76 / 10-13, to FL (port 1) or the host port (3)")
 check('if (!flm && hostm_kept && hm_quiet(ms_ticks, hostm_seen)) { hostm_leave("host gone"); return; }' in _he2
@@ -772,7 +767,7 @@ check("live_release(pad);" in _en and "if (roll_pads >> pad & 1) roll_release(pa
       and 0 < _en.find("hostm = true; hostm_seen = ms_ticks;") < _en.find("leds_clear();") < _en.find("hm_buttons();") < _en.rfind("hostm_say();")
       and "if (!tud_midi_mounted())" in _en and "hm_reset();" in _en,
       "v0.33 entering ORC mode lets go of every held note / roll / latch first, starts the quiet timer, clears the pads and tells the host")
-check("hostm = false;" in _lv and "leds_clear();" in _lv and "dirty = true;" in _lv and "hostm_say();" in _lv
+check("hostm = false;" in _lv and "leds_clear();" in _lv and "dirty = true;" in code(body("go_back")) and "go_back();" in _lv and "hostm_say();" in _lv
       and "led_set" not in code(body("play_step")) and "draw_" not in code(body("play_step")),
       "v0.33 leaving repaints the sequencer and tells the host; play_step touches no light and no screen (so it can run under ORC mode)")
 check("for (int i = 0; i < IN_COUNT; i++) if (fire_held(i)) hostm_eat[i >> 3] |= (uint8_t)(1u << (i & 7));" in _en
@@ -840,8 +835,8 @@ check(0 < _t4.find("uint8_t dual = led_dual;") < _t4.find("in[i] = *(volatile ui
       and _t4.count("led_dual") == 1,
       "v0.34b TIM4 reads led_dual once a pass; the second latch + shift happen only when it is set (one frame = the v0.33 pass)")
 check("led_dual = 1;" in code(body("hostm_enter")) and "led_dual = 0;" in code(body("hostm_leave"))
-      and code(SRC).count("led_dual = 1;") == 3 and "led_dual = 1;" in code(body("paintm_enter")) and "led_dual = 1;" in code(body("flm_begin")) and "led_dual" not in code(body("handle_events")),
-      "v0.34b only ORC mode (and v0.37 PAINT mode) switches the short slot on, and leaving switches it off: the sequencer runs the short pass")
+      and code(SRC).count("led_dual = 1;") == 2 and "led_dual = 1;" in code(body("flm_begin")) and "led_dual" not in code(body("handle_events")),
+      "v0.34b only ORC mode (and FL Studio mode; v0.51 no longer PAINT) switches the short slot on, and leaving switches it off: the sequencer runs the short pass")
 check("_Static_assert(LED_COUNT == 232," in HWH and "#define CHAIN 29" in HW,
       "v0.34b the frame is built 8 LEDs per chain byte: 232 LEDs = 8 x 29, asserted")
 _pt = code(body("paint"))
@@ -865,12 +860,12 @@ check("if (daw_proto() != dawm_proto_seen) dawm_relock();" in _dp and _dp.find("
 check("void daw_out(const uint8_t *m, int n) { daw_send(m, n); }" in code(SRC),
       "v0.36 daw.c's only way out is daw_send (cable 1 packets, never the sequencer's port)")
 _sf2 = code(body("daw_set_fine"))
-check(0 < _sf2.find("if (!ctl_daw_level(&daw, f, fine)) return;") < _sf2.find("if (dawm) { daw_fader(f, daw.fine[f], ms_ticks); dirty = true; return; }") < _sf2.find("ctl_daw_level_msg("),
-      "v0.36 in DAW mode a row's new level goes to the DAW (touch + level), never as 1D to the Pi; unchanged = nothing sent")
+check(0 < _sf2.find("if (!ctl_daw_level(&daw, f, fine)) return;") < _sf2.find("daw_fader(f, daw.fine[f], ms_ticks);"),
+      "v0.36 in DAW mode a row's new level goes to the DAW (touch + level), unchanged = nothing sent")
 check("if (s.daw && edge) daw_channel(edge);" in code(body("scroll_faders")),
       "v0.36 in DAW mode SELECT scrolls the rows and, past the first / last, moves the DAW one track")
 _de = code(body("dawm_events"))
-check(_de.find("if (hm_exit(e, fire_held(IN_SHIFT))) { dawm_leave(); return; }") >= 0
+check(_de.find("if (hm_exit(e, fire_held(IN_SHIFT)) || e == (IN_PATSONG | 0x80)) { dawm_leave(); return; }") >= 0
       and "if (dawm_view) dawm_press(idx, GRP[pad / 16] + (pad % 16) / 2);" in _de
       and "if (f < daw.n) fader_set(f, ((pad % 16) * 127 + 7) / 15);" in _de
       and "case IN_PLAY:   dawm_press(idx, DB_PLAY); break;" in _de and "case IN_STOP:   dawm_press(idx, DB_STOP); break;" in _de
@@ -882,16 +877,12 @@ check("daw_button(" not in _de and 0 < _de.find("if (!down) {") < _de.find("dawm
       and 0 <= code(body("dawm_leave")).find("for (int i = 0; i < IN_COUNT; i++) dawm_release(i);") < code(body("dawm_leave")).find("dawm = false;"),
       "v0.38b every DAW button's release goes to what its press sent (after a view change, a scroll, or leaving DAW mode)")
 _dl = code(body("dawm_leave"))
-check("daw_release_all();" in _dl and _dl.find("daw_release_all();") < _dl.find("dawm = false;") and "set_mode(mode_before_faders);" in _dl,
+check("daw_release_all();" in _dl and _dl.find("daw_release_all();") < _dl.find("dawm = false;") < _dl.find("go_back();"),
       "v0.36 leaving DAW mode lets every touched fader go first, then gives the Fire back")
 _dn = code(body("dawm_enter"))
 check("if (dawm || hostm || paintm) return;" in _dn and "live_release(pad);" in _dn and "daw_init(" not in _dn
       and 0 < _dn.find("dawm_names();") < _dn.find("ctl_daw_level(&daw, i, dawm_lvl[i]);") < _dn.find("dawm = true;") < _dn.find("daw_announce();"),
       "v0.36b DAW mode: never over ORC mode or PAINT; lets go of held notes; KEEPS what the DAW said (names, levels, lights), then introduces itself")
-check(0 <= _dn.find("pi_page = daw; pi_top = daw_top;") < _dn.find("dawm_rows(")
-      and 0 < _dl.find("dawm = false;") < _dl.find("daw = pi_page;") < _dl.find("set_mode(mode_before_faders);")
-      and "ctl_daw_count(&daw, 0);" not in _dl and re.search(r"daw_top = pi_top > ctl_fset_max_top\(daw\.n", _dl) is not None,
-      "v0.37c the Pi's DAW page survives DAW mode: set aside before DAW mode's rows, put back (scroll clamped) when leaving")
 _bt = code(body("status_brief_tick"))
 check('status_brief("DAW off");' in _dl and 'cat(status_line, "DAW off")' not in SRC
       and 'status_brief("paint off");' in code(body("paintm_leave")) and 'cat(status_line, "paint off")' not in SRC
@@ -905,7 +896,7 @@ check('{"MCU/HUI/DAW", 0, MK_ACT,    0, 0, .act = menu_dawm_now},' in SRC and '{
 
 # ---- v0.37 PAINT mode (paint.c = the rules, tested by paint_test.c) ----
 _pa = code(body("paint"))
-check(_pa.strip().split("\n")[2].strip() == "if (paintm) { pm_paint(); return; }",
+check(_pa.strip().split("\n")[2].strip() == "if (paintm && !pm_view) { pm_paint(); return; }",
       "v0.37 in PAINT mode paint() draws only the canvas / palette (nothing of the sequencer's lights)")
 _re = code(body("render"))
 check(0 < _re.find("if (paintm) { pm_screen(); return; }") < _re.find("pop_kind"),
@@ -921,10 +912,8 @@ check("if (idx == IN_ROWBTN[i]) r = i;" in _pe and "int a = paint_btn(&paint_b, 
       and "if (a == PB_LOAD) pm_load(s); else if (a == PB_SAVE) pm_save(s);" in _pe
       and "if (paint_btn_tick(&paint_b, ms_ticks, &s) == PB_SAVE) pm_save(s);" in _pe,
       "v0.37 the MUTE row buttons: tap = load, hold = save (also while still held)")
-check("if (idx == IN_STOP && down && fire_held(IN_SHIFT)) { memset(paint_cv, 0, sizeof paint_cv);" in _pe,
+check("if (idx == IN_STOP && down && fire_held(IN_SHIFT) && !pm_view) { memset(paint_cv, 0, sizeof paint_cv);" in _pe,
       "v0.37 SHIFT + STOP clears the canvas")
-check("if (t4_gap_us) { int w = (int)((t4_gap_us * 256u + 250u) / 500u); if (w != hm_weight()) { hm_set_weight(w); dirty = true; } }" in _pe,
-      "v0.37 PAINT mode follows the measured short LED slot, as ORC mode")
 _ps = code(body("pm_save"))
 check(0 < _ps.find("store2_cancel(); saving_kind = -1;") < _ps.find("memcpy(paint_saved[s], paint_cv, PAINT_LEN);")
       and "paint_pend |= (uint8_t)(1u << s);" in _ps and "paint_has |= (uint8_t)(1u << s);" in _ps and "if (!save_run) { saver_start(); save_paint_only = G.autosave_off && !save_forced_run; }" in _ps,
@@ -948,19 +937,33 @@ check("batch, &paint_saved[0][0], paint_has," in _ca and "paint_pend = 0;" in _c
       "v0.37 the save area's clean-up keeps the saved paintings (written from RAM)")
 _ls = code(body("load_state"))
 check("const uint8_t *r = store2_ptr(KIND_PAINT(ps), &len);" in _ls
-      and "if (r && len == PAINT_LEN) { memcpy(paint_saved[ps], r, PAINT_LEN); paint_has |= (uint8_t)(1u << ps); }" in _ls,
-      "v0.37 boot reads the saved paintings (only records of the right length)")
+      and "if (r && (len == PAINT_LEN || len == PAINT_LEN_V37)) {" in _ls and "if (len == PAINT_LEN) memcpy(paint_saved[ps], r, PAINT_LEN); else paint_convert(r, paint_saved[ps]);" in _ls
+      and "paint_has |= (uint8_t)(1u << ps);" in _ls,
+      "v0.37 boot reads the saved paintings (only records of the right length; v0.51 an older one is converted)")
 _pn = code(body("paintm_enter"))
 _pl = code(body("paintm_leave"))
-check("if (paintm || hostm || dawm) return;" in _pn and "live_release(pad);" in _pn and "led_dual = 1;" in _pn
-      and "led_dual = 0;" in _pl and "leds_clear();" in _pl
+check("if (paintm || hostm || dawm) return;" in _pn and "live_release(pad);" in _pn and "led_dual" not in _pn + _pl
+      and "leds_clear();" in _pl and "dirty = true;" in _pl
       and "if (paintm || dawm) { hostm_say(); return; }" in code(body("hostm_enter"))
       and "if (dawm || hostm || paintm) return;" in code(body("dawm_enter")),
-      "v0.37 PAINT mode: never over ORC / DAW mode (nor they over it); held notes let go; the short LED slot on, then off; v0.38b ORC mode never over DAW mode")
+      "v0.37 PAINT mode: never over ORC / DAW mode (nor they over it); held notes let go; v0.38b ORC mode never over DAW mode")
 _pp = code(body("pm_paint"))
-check("hm_duty(rgb[j], &m, &f);" in _pp and "led_level[i] = m; led_fine[i] = f;" in _pp
-      and "paint_pad_rgb(paint_cv, pad, paint_cur, pal, rgb);" in _pp,
-      "v0.37 the canvas goes through ORC mode's colour curve (both LED slots)")
+check("if (pal) paint_pal(paint_cur);" in _pp and "int c = paint_get(paint_cv, pad);" in _pp and "c < 0 ? 0 : FAD_RGB[c][j]" in _pp,
+      "v0.51 the canvas and its palette use the shared colour list")
+_pt51 = code(body("paint"))
+_pe51 = code(body("paintm_events"))
+check("if (paintm && fire_held(IN_SHIFT)) paint_pal(paint_cur);" in _pt51 and "else if (pm_view) pm_color(pad);" in _pe51 and "if (pm_view) continue;" in _pe51
+      and "back_here(); pm_view = false;" in _pn and "paintm = pm_view = false;" in _pl and "go_back();" in _pl
+      and "pal_on" not in code(SRC),
+      "v0.51 PAINT mode over a view: SHIFT = the palette over it, a tap colours, the paintings' buttons do nothing, leaving goes back (rules: nav_test.py)")
+check("recol(UC_OTHER - key_class(key_root(), key_sc(), n), &R, &Gn, &B);" in code(body("paint_keys"))
+      and "if (c < 8 && !(r < 2 && sh)) recol(chord_part(r, c), &R, &Gn, &B);" in code(body("paint_chord"))
+      and "G.ui_col[UC_GRID + g] ? FAD_RGB[(G.ui_col[UC_GRID + g] - 1) & 15] : GRID_RGB[g];" in code(body("paint_drums")),
+      "v0.51 the keyboard, CHORD's parts and the drum groups are drawn in their chosen colours")
+check("TRACK_RGB" not in code(SRC) and "FAD_COL_NAME" not in code(SRC) and code(SRC).count("trk_rgb(") >= 6 and "pat_recolour" not in code(SRC)
+      and "if (picker_on()) continue;" in code(body("handle_events")) and "if (f >= G.fad_n || k > 1) continue;" in code(body("handle_events")),
+      "v0.51 one colour list; the knobs that used to turn a colour (PATTERN + 1, a fader's 3, the song editor's 1) are gone")
+check("ctl_atan2(" in HW and "atan2f(" not in HW, "v0.51 the knobs' angle comes from ctl_atan2 (ctl_test)")
 check('{"Paint",       0, MK_ACT,    0, 0, .act = menu_paint_now},' in SRC and "paint.c" in open(os.path.join(HERE, "Makefile")).read(),
       "v0.37 BROWSER > Paint; paint.c is in the build")
 # ---- v0.39 the last crash kept in FLASH (kind 61): it survives unplugging ----
@@ -1108,7 +1111,7 @@ _gc4 = code(SRC); _ge4 = _gc4.find("} global_t;"); _gt4 = _gc4[_gc4.rfind("typed
 _ord = ["uint8_t uni_page, uni_bank;", "uint8_t key_root;", "uint8_t key_scale;", "uint8_t note_layout;", "uint8_t mute_timing;",
         "uint8_t crow_trk[4];", "uint8_t crow_oct[4];", "uint8_t cslot[CH_SLOTS][3];", "uint8_t mgrp[16];", "uint8_t pad_vel;", "uint8_t cslot4[CH_SLOTS];", "uint8_t ch_oct;", "uint8_t ch_inv;", "uint8_t root_hi;", "uint8_t grid_chan2[4];", "uint8_t grid_base2[4];", "uint8_t song_cur;", "uint8_t songx_pat[7][16];", "uint8_t songx_rep[7][16];", "uint8_t bank_view[4];"]
 _pos = [_gt4.find(x) for x in _ord]
-check(all(x >= 0 for x in _pos) and _pos == sorted(_pos) and _gt4.rstrip().endswith("uint8_t bank_view[4];") and "sizeof(global_t) == 868" in SRC
+check(all(x >= 0 for x in _pos) and _pos == sorted(_pos) and _gt4.rstrip().endswith("uint8_t ui_col[20];") and _gt4.find("trk_col[TRACKS];") > _gt4.find("bank_view[4];") > 0 and "sizeof(global_t) == 920" in SRC
       and "uint8_t song_on;" in _gt4 and "uint8_t song_pat[16];" in _gt4 and "uint8_t song_rep[16];" in _gt4,
       "v0.40 the new settings are APPENDED after uni_page / uni_bank (an older save zero-fills them), 52 bytes: 568 -> 620; v0.42 pad_vel in the tail padding (still 620), the song bytes kept in place; v0.43 + the slots' 4th notes (628); v0.44 + CHORD's octave / inversion / high C (632); v0.45 + drum groups 5-8 (640); v0.46 + songs 2-8 (864); v0.47 + the STEP banks' track bookmarks (868)")
 check("if (row >= 0 && (mode == MODE_NOTE || mode == MODE_DRUM || mode == MODE_CHORD)) continue;" in _ev4
@@ -1122,7 +1125,7 @@ check("int k = (c == 7 && off > 0) || (c == 0 && off < 0) ? 3 + 2 * (off < 0 ? -
       and "Gn = IG[G.ch_inv % 4][0]; R = B = IG[G.ch_inv % 4][1];" in _pc
       and "else if (G.cslot[c][0]) { int k = live[pad].on ? 7 : 4; Gn = k; B = (k * 5 + 6) / 7; }" in _pc and "else { R = 1; B = 2; }" in _pc
       and "if (q == KQ_MAJ) { R = k; Gn = (k + 1) / 2; } else if (q == KQ_MIN) { B = k; Gn = k / 3; } else { R = k; Gn = k / 3; B = k / 3; }" in _pc
-      and "int k = kbd_deg(c) % len == 0 && !(alt && cpick != r + 1) ? 5 : 1;" in _pc and "TRACK_RGB[crow_track(r) % 8]" in _pc,
+      and "int k = kbd_deg(c) % len == 0 && !(alt && cpick != r + 1) ? 5 : 1;" in _pc and "trk_rgb(crow_track(r))" in _pc,
       "v0.44 CHORD lights (the owner's colours): octave pads yellow (brighter per octave), inversion light -> dark green, slots dark purple / teal, triads amber / blue / dusty rose, keyboards their track's colour with the root brighter")
 check("for (int k = 0; k < (n > 1 ? G.ch_inv % 4 : 0); k++) {" in code(body("chord_pad_notes")) and "if (out[lo] + 12 <= 127) out[lo] = (uint8_t)(out[lo] + 12);" in code(body("chord_pad_notes"))
       and "int sc = key_sc(), len = key_len(sc), base = key_base(key_root(), 59) + 12 * ch_oct() + (G.root_hi ? 12 : 0);" in code(body("chord_pad_notes"))
@@ -1166,8 +1169,8 @@ check("#define LIVE_VEL pad_velocity()" in SRC and "return G.pad_vel >= 1 && G.p
       and '{"Pad velocity", 2, MK_PADVEL, 0, 0, {0}},' in SRC,
       "v0.42 the live pads' velocity: BROWSER > Playing and a knob function set the same saved byte (0 = 100); SHIFT stays the accent")
 check("led_set(LED_PATSONG_G, G.song_on ? 7 : 0);" in code(body("paint"))
-      and "led_set(LED_PATSONG_Y, song_edit ? (((ms_ticks / 300) & 1) ? 7 : 2) : mode == MODE_MUTE ? 7 : 0);" in code(body("paint")),
-      "v0.45 PATTERN/SONG's lights: green = song mode on; yellow = the launcher page, blinking = the song editor")
+      and "led_set(LED_PATSONG_Y, dawm ? (((ms_ticks / 300) & 1) ? 7 : 2) : song_edit ? 7 : 0);" in code(body("paint")),
+      "v0.45 PATTERN/SONG's lights: green = song mode on; yellow = the song editor, blinking = DAW mode (v0.51)")
 _e45 = code(body("handle_events"))
 check("static inline int grid_at(int c) { return dpage * 4 + c / 4; }" in SRC and code(SRC).count("grid_at(c)") >= 3
       and "dpage = idx == IN_GRID_R ? 1 : 0;" in _e45 and "if (grid_sel / 4 != dpage) grid_sel = dpage * 4 + (grid_sel & 3);" in _e45
@@ -1200,7 +1203,7 @@ check("if (fire_held(IN_ALT)) { cpick = c >= 8 ? r + 1 : 0; pick_on = true; dirt
       and _ce.find("} else if (mode == MODE_DRUM && (fire_held(IN_ALT) || pick_on)) {") < _ce.find("scroll_tracks(d);"),
       "v0.48 CHORD: ALT + tap picks a keyboard (right half) or the chords (left; nothing plays) and it stays picked (pads dimmed) until SELECT is pushed or the mode changes: SELECT = its channel, GRID = its octave; NOTE (v0.49b, back as before v0.45): SELECT = track, ALT + SELECT = channel; DRUM: ALT + SELECT = the picked group's channel")
 check("if (p > len || (p == len && len > 7)) return 0;" in code(body("chord_pad_notes")) and "key_triad(base, sc, p, out);" in code(body("chord_pad_notes"))
-      and "if (!chord_pad_notes(c, nt)) { led_set(led_pad(r, c, 0), 0);" in code(body("paint_chord")),
+      and "if (!chord_pad_notes(c, nt)) { pad_rgb(r, c, 0, 0, 0);" in code(body("paint_chord")),
       "v0.45 the triad row follows the scale: pads 1..len its chords, the next = I an octave up, the rest dark (a 5-note scale's pad 6 was = pad 8)")
 _pf = code(body("pattern_for_step"))
 check("if (chain_n && chain_left <= 0) return chain[(chain_i + 1) % chain_n];" in _pf and _pf.find("if (queued_pat >= 0) return queued_pat;") < _pf.find("chain_n"),
@@ -1302,6 +1305,10 @@ check("LED_GRID" not in code(body("paint_drums"))
       "v0.49b each button light is written ONCE per paint (TIM4 shows the in-between value: GRID < > flickered on DRUM pad hits, NOTE / DRUM while scrolling DAW faders); DAW mode's lights in the if (dawm) branch, the rest in its else, DRUM's GRID page lights there too")
 check("case IN_PERFORM: if (down) { dawm_view ^= 1; dirty = true; } break;" in code(SRC),
       "v0.49b DAW mode: PERFORM flips the fader / button views (the owner: one button for both)")
+_lp51 = code(body("main"))
+check(0 <= _lp51.find("count_tick(now);") < _lp51.find("if (playing) {") and "if (count_n) paint_count();" in code(body("paint"))
+      and code(body("paint")).find("if (count_n) paint_count();") < code(body("paint")).find("paint_dawm();"),
+      "v0.51 the count-in runs every pass before the step boundaries, and its squares are painted over every view (its timing: nav_test.py)")
 print(f"wiring_test: {p} passed, {f} failed (expected {EXPECTED})")
 sys.exit(1 if f or p + f != EXPECTED else 0)
 

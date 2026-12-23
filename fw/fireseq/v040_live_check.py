@@ -3,7 +3,7 @@
 
 Everything goes through the Fire's own code: buttons / pads pressed by host command 20 (fire_press.py), state read back
 from RAM (09 peek), the notes it plays read off its USB port. Leaves the Fire as it found it: the key, the mutes, the
-mute timing, chord slot 9 and mute group 1 are put back (slot 9 / group 1 must be empty to start; it says so if not).
+mute timing, a chord slot (the first empty one) and mute group 1 are put back (it says so if none is free).
 Run it stopped, in STEP mode, with nobody touching the Fire."""
 import os, re, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.expanduser("~/orc/orc1"))
@@ -12,6 +12,8 @@ try:
 except Exception:
     pass
 import mido
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import midi_retry  # noqa: F401  (a port vanishing mid-listing)
 
 ELF = sys.argv[1]
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -53,7 +55,7 @@ if SZ.get("G") != OFF["size"]:
 for need in ("mode", "solo_v", "pend_flip", "trkvol"):
     if need not in S:
         sys.exit(f"no symbol {need} in the ELF: not a v0.40 build?")
-MODES = {0: "STEP", 1: "NOTE", 2: "DRUM", 3: "FADERS", 4: "UNIVERSAL", 5: "DAW page", 6: "CHORD", 7: "MUTE"}
+MODES = {0: "STEP", 1: "NOTE", 2: "DRUM", 3: "FADERS", 4: "UNIVERSAL", 5: "DAW page", 6: "CHORD", 7: "PERFORM"}
 
 port = next(n for n in mido.get_output_names() if "FLAME seq" in n)
 o = mido.open_output(port)
@@ -132,6 +134,14 @@ def to_step():
         tap("STEP")
 
 
+def to_perform():
+    """PERFORM mode (the tracks + launcher page)"""
+    for _ in range(3):
+        if mode() == 7:
+            return
+        tap("PERFORM")
+
+
 def levels():
     return [g("trk_lvl", k) for k in range(24)] + [g("x_trk_lvl", k) for k in range(8)]
 
@@ -162,10 +172,14 @@ def to_chord():
 
 
 # ---- what we will put back ----
+_open = [k for k in ("paintm", "menu_on", "hostm", "dawm") if k in S and byte(S[k])]
+if _open:                                           # (in PAINT mode a row button held SAVES over a painting)
+    sys.exit(f"{_open} is on: leave it first (SHIFT + BROWSER / BROWSER)")
 orig = {f: g(f) for f in ("key_root", "key_scale", "note_layout", "mute_timing", "ch_oct", "ch_inv", "root_hi")}
 orig_mutes = [mute_bit(t) for t in range(32)]
-if any(g("cslot", k) for k in range(3)) or g("cslot4", 0) or g("mgrp", 0):
-    sys.exit("chord slot 9 is in use, or T1 / T2 are in a choke group: not touching them (clear them first, or skip this check)")
+SL = next((k for k in range(8) if not any(g("cslot", 3 * k + j) for j in range(3)) and not g("cslot4", k)), None)   # the first empty chord slot
+if SL is None or g("mgrp", 0):
+    sys.exit("all 8 chord slots are in use, or T1 / T2 are in a choke group: not touching them (clear one first, or skip this check)")
 print("  choke groups at start:", [g("mgrp", k) for k in range(16)])
 run("tap STOP\nwait 200")
 to_step()
@@ -181,14 +195,21 @@ try:
     vt_was = 0
     print("  (loop max so far: %d us)" % word("loop_max_us"))
     # ---- 1. second views ----
+    for b, m in (("NOTE", 1), ("DRUM", 2), ("PERFORM", 7)):   # (each button left on its first view, as after power-on)
+        for _ in range(2):
+            if mode() != m:
+                tap(b)
     seen = []
-    for b in ("NOTE", "NOTE", "NOTE", "DRUM", "PATSONG", "DRUM", "PERFORM", "PERFORM"):
+    for b in ("NOTE", "NOTE", "NOTE", "DRUM", "DRUM", "PERFORM", "PERFORM", "DRUM", "DRUM", "PERFORM", "PERFORM"):
         tap(b); seen.append(MODES.get(mode(), "?"))
     print("  modes:", " -> ".join(seen))
-    check(seen[:8] == ["NOTE", "CHORD", "NOTE", "DRUM", "MUTE", "DRUM", "FADERS", "UNIVERSAL"],
-          "NOTE: keyboard -> CHORD -> back; DRUM; v0.45 PATTERN/SONG = the launcher (MUTE); DRUM back; PERFORM: FADERS -> UNIVERSAL")
-    tap("PERFORM"); m3 = MODES.get(mode())
-    check(m3 in ("DAW page", "DRUM"), f"PERFORM a 3rd time: the DAW page if the host defined one, else back ({m3})")
+    want = ["NOTE", "CHORD", "NOTE", "DRUM", "UNIVERSAL", "PERFORM", "FADERS", "UNIVERSAL", "DRUM", "FADERS", "PERFORM"]
+    check(seen == want, "v0.51 second views, each reopened as left: NOTE / CHORD, DRUM / UNIVERSAL, PERFORM mode / FADERS")
+    tap("NOTE"); tap("PATSONG"); s1 = (mode(), byte(S["song_edit"]))
+    if not byte(S["bar_msgs"]) and not word("dawm_seen"):
+        tap("PATSONG"); check(s1 == (0, 1) and mode() == 1 and not byte(S["song_edit"]), "v0.51 PATTERN/SONG = the song editor, again = back to NOTE (nothing connected)")
+    else:
+        check(s1 == (0, 1), "v0.51 PATTERN/SONG = the song editor (again would be host / DAW mode: try it by hand)")
     to_step()
 
     print("  (loop max so far: %d us)" % word("loop_max_us"))
@@ -289,14 +310,14 @@ try:
     run("turn SELECT -1\nwait 100\nrelease ALT\nwait 100\ntap SELECT\nwait 150")
     check(pk == 0 and ckb == ck % 16 + 1 and (g("m_chan", kt) or kt + 1) == ck,
           f"v0.48 ALT + tap a chord pad: the chords picked ({pk}); ALT + SELECT = NOTE's track's channel ({ck} -> {ckb} -> back)")
-    # slot 1 (row 3, left): hold it, play G B D F# on the top keyboard = Gmaj7
-    run("press P2.0\nwait 100\ntap P0.8\ntap P0.10\ntap P0.12\ntap P0.14\nwait 100\nrelease P2.0\nwait 200")
-    c4 = g("cslot4", 0)
-    check([g("cslot", k) for k in range(3)] == [kr + 1, 4, 7] and c4 == 11, f"v0.43 hold slot 1 + play G B D F#: saved as root G +4 +7 +11 ({c4})")
-    got = notes_during("tap P2.0")
+    # an empty slot (row 3): hold it, play G B D F# on the top keyboard = Gmaj7
+    run(f"press P2.{SL}\nwait 100\ntap P0.8\ntap P0.10\ntap P0.12\ntap P0.14\nwait 100\nrelease P2.{SL}\nwait 200")
+    c4 = g("cslot4", SL)
+    check([g("cslot", 3 * SL + k) for k in range(3)] == [kr + 1, 4, 7] and c4 == 11, f"v0.43 hold slot 1 + play G B D F#: saved as root G +4 +7 +11 ({c4})")
+    got = notes_during(f"tap P2.{SL}")
     check(sorted(n for on, n in got if on) == [kr, kr + 4, kr + 7, kr + 11], "tap slot 1: plays Gmaj7 (4 notes)")
-    run("combo SHIFT P2.0\nwait 200")
-    check([g("cslot", k) for k in range(3)] == [0, 0, 0] and g("cslot4", 0) == 0, "SHIFT + slot 1: cleared (all 4 notes)")
+    run(f"combo SHIFT P2.{SL}\nwait 200")
+    check([g("cslot", 3 * SL + k) for k in range(3)] == [0, 0, 0] and g("cslot4", SL) == 0, "SHIFT + slot 1: cleared (all 4 notes)")
     shown = byte(S["status_line"]); time.sleep(2.4); left = byte(S["status_line"])
     check(shown == ord("s") and left == 0, f"'slot 1 cleared' shows, then goes by itself ({shown}, {left})")
     mutes_before = [mute_bit(t) for t in range(32)]
@@ -312,8 +333,8 @@ try:
 
     print("  (loop max so far: %d us)" % word("loop_max_us"))
     # ---- 6. MUTE mode (v0.41 layout: tracks left, rows of 8 from the bottom; patterns right) ----
-    tap("PATSONG")
-    check(mode() == 7, "v0.45 PATTERN/SONG: the launcher page")
+    to_perform()
+    check(mode() == 7, "v0.51 PERFORM: the tracks + launcher page")
     t0, t1 = mute_bit(0), mute_bit(1)
     tap("P3.0")
     check(mute_bit(0) != t0, "tap T1's pad (bottom left): its mute flips")
@@ -414,7 +435,7 @@ try:
                 off = next((e for e in ev if not e[1] and e[2] == first[2] and e[0] >= first[0]), None)
                 return None if off is None else (off[0] - ons[1][0]) * 1000
             choked = capture()
-            run(f"tap PATSONG\nwait 100\ncombo ALT P3.{ta}\nwait 100\ncombo ALT P3.{tb}\nwait 150")
+            to_perform(); run(f"combo ALT P3.{ta}\nwait 100\ncombo ALT P3.{tb}\nwait 150")
             to_step()
             free = capture()
             print(f"  T1's note-off after T2's hit: grouped {choked} ms, ungrouped {free} ms")
@@ -422,14 +443,14 @@ try:
                   "choke on the wire: grouped, T2's hit ends T1's note at once; ungrouped, T1 keeps its gate")
             tap(f"P{ta}.0"); tap(f"P{tb}.0")          # the two test steps gone
             check(pat_size(pe) == 0 and grp(ta) == 0 and grp(tb) == 0, "the test pattern empty again, the two tracks in no group")
-        run("tap PATSONG\nwait 150")
+        to_perform()
         for t in unm:
             tap(f"P3.{t}")
         run(f"combo ALT {pad(cp)}\nwait 150")
         check(g("cur_pat") == cp, f"back on pattern {cp + 1}")
     # timing: the next bar, while playing
     if mode() != 7:
-        run("tap PATSONG\nwait 150")
+        to_perform()
     tm0 = g("mute_timing")
     while g("mute_timing") != 2:
         tap("ROW4")
@@ -500,9 +521,12 @@ try:
     # ---- 9. v0.45: tap tempo (v0.48 SHIFT + DRUM only), accent mode, SELECT = channel, song mode back, 8 drum groups, the triad row ----
     to_step()
     bpm0 = g("bpm") | g("bpm", 1) << 8
-    run("tap DRUM\nwait 300\nloop 4\ntap DRUM 60\nwait 440\nend\nwait 300")
+    for _ in range(3):                              # (DRUM reopens the view left last: the groups, not UNIVERSAL)
+        if mode() != 2:
+            tap("DRUM")
+    run("wait 300\nloop 4\ntap DRUM 60\nwait 440\nend\nwait 300")
     bpm_plain, m_plain = g("bpm") | g("bpm", 1) << 8, mode()
-    check(bpm_plain == bpm0 and m_plain == 2, f"v0.48 DRUM again x4 = nothing (stays on DRUM, tempo {bpm0} -> {bpm_plain})")
+    check(bpm_plain == bpm0 and m_plain == 2, f"v0.51 DRUM again x4 = UNIVERSAL and back, twice (on DRUM; no tap tempo, tempo {bpm0} -> {bpm_plain})")
     run("press SHIFT\nwait 100\nloop 5\ntap DRUM 60\nwait 440\nend\nrelease SHIFT\nwait 300")
     bpm1 = g("bpm") | g("bpm", 1) << 8
     d = bpm0 - bpm1
@@ -511,7 +535,7 @@ try:
     check(110 <= bpm1 <= 130 and (g("bpm") | g("bpm", 1) << 8) == bpm0, f"v0.48 SHIFT + DRUM x5, 500 ms apart = tap tempo ({bpm0} -> {bpm1}), put back")
     # v0.48 DRUM: ALT + tap a group, ALT + SELECT = its channel
     gc0 = g("grid_chan", 1)
-    run("tap DRUM\nwait 150\npress ALT\nwait 100\ntap P0.4\nwait 100\nrelease ALT\nwait 100\nturn SELECT +1\nwait 150")
+    run("press ALT\nwait 100\ntap P0.4\nwait 100\nrelease ALT\nwait 100\nturn SELECT +1\nwait 150")
     gc1, gs = g("grid_chan", 1), word("grid_sel")
     run("turn SELECT -1\nwait 100\ntap SELECT\nwait 150")
     check(gs == 1 and (gc1 or 1) == (gc0 or 1) % 16 + 1 and g("grid_chan", 1) == (gc0 or 1) and byte(S["pick_on"]) == 0,
@@ -537,18 +561,18 @@ try:
     vel = [m.velocity for m in i.iter_pending() if m.type == "note_on" and m.velocity]
     run("combo SHIFT STEP\nwait 150")
     check(acc == 1 and vel == [127] and byte(S["accent_on"]) == 0, f"v0.45 SHIFT + STEP = accent mode: a drum pad plays 127 ({vel}); again = off")
-    # NOTE: SELECT = the channel of NOTE's track
+    # NOTE: ALT + SELECT = the channel of NOTE's track (v0.49b: SELECT alone = which track)
     tap("NOTE")
     kt = g("kb_track") % 8
     c0 = g("m_chan", kt)
-    run("turn SELECT +1\nwait 150")
+    run("press ALT\nwait 100\nturn SELECT +1\nwait 150\nrelease ALT\nwait 100")
     c1 = g("m_chan", kt)
-    run("turn SELECT -1\nwait 150")
+    run("press ALT\nwait 100\nturn SELECT -1\nwait 150\nrelease ALT\nwait 100")
     check(g("kb_track") % 8 == kt and (c1 or kt + 1) == (c0 or kt + 1) % 16 + 1 and g("m_chan", kt) == ((c0 or kt + 1)),
-          f"v0.45 NOTE: SELECT = the channel of NOTE's track ({c0} -> {c1} -> back), the track unchanged")
-    # song mode: PATTERN/SONG twice = the song editor; SHIFT + PATTERN/SONG = song mode on / off
-    so = g("song_on")
-    run("tap PATSONG\nwait 150\ntap PATSONG\nwait 150")
+          f"v0.49b NOTE: ALT + SELECT = the channel of NOTE's track ({c0} -> {c1} -> back), the track unchanged")
+    # song mode: PATTERN/SONG = the song editor; SHIFT + PATTERN/SONG = song mode on / off
+    so, cp0 = g("song_on"), g("cur_pat")
+    to_step(); tap("PATSONG")
     se = byte(S["song_edit"])
     sc0 = g("song_cur")
     run("tap P3.9\nwait 150")
@@ -558,8 +582,12 @@ try:
     run("combo SHIFT PATSONG\nwait 150")
     s1 = g("song_on")
     run("combo SHIFT PATSONG\nwait 150")
-    check(se == 1 and mode() == 0 and s1 == (0 if so else 1) and g("song_on") == so, f"v0.45 PATTERN/SONG again = the song editor ({se}); SHIFT + it = song mode on / off ({so} -> {s1} -> back)")
+    check(se == 1 and mode() == 0 and s1 == (0 if so else 1) and g("song_on") == so, f"v0.51 PATTERN/SONG = the song editor ({se}); SHIFT + it = song mode on / off ({so} -> {s1} -> back)")
     to_step()
+    if g("cur_pat") != cp0:                         # (song mode on, stopped, goes to the song's first pattern: back to his)
+        first = g("cur_pat"); to_perform()
+        run(f"combo ALT P{3 - cp0 // 8}.{8 + cp0 % 8}\nwait 200"); to_step()
+        check(g("cur_pat") == cp0, f"the song took pattern {first + 1}; back on pattern {cp0 + 1}")
     # the triad row in a 5-note scale (Hirajoshi, scale 16): pads 1-5 its chords, pad 6 = I up, pads 7-8 dark
     to_chord()
     sc0 = g("key_scale")
