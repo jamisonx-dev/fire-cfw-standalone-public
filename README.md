@@ -8,7 +8,9 @@
 
 - patterns, assignments, and settings saved internally to the device memory
 
-- completely standalone. give it power and you are immediately at the sequencer, ready to go, no boot animations or waiting
+- completely standalone. give it power and you are immediately at the sequencer, ready to go, no boot animations or waiting.
+
+- you don't even need the fire controller anymore to use it: https://jamisonx-dev.github.io/fire-cfw-standalone-public/emulator/
 
 *step sequencer with 32 tracks*
 
