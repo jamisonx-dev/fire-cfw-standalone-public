@@ -10,6 +10,7 @@
 !/.github/
 !/tools/
 !/page-editor/
+!/emulator/
 !/.nojekyll
 
 # the installer's scripts are tracked; its binaries ship only in the release zip, and backups never leave the PC
