@@ -48,7 +48,9 @@ def load_names():
 class Fire:
     def __init__(self, log=None):
         out = next((n for n in mido.get_output_names() if ("FLAME seq" in n or "ORC FW seq" in n or "FL STUDIO FIRE" in n)), None)
+        out = out or next((n for n in mido.get_output_names() if n.rsplit(' ', 1)[0] == 'FLAME'), None)   # Windows: port 1 is just "FLAME <n>"
         inn = next((n for n in mido.get_input_names() if ("FLAME seq" in n or "ORC FW seq" in n or "FL STUDIO FIRE" in n)), None)
+        inn = inn or next((n for n in mido.get_input_names() if n.rsplit(' ', 1)[0] == 'FLAME'), None)   # Windows: port 1 is just "FLAME <n>"
         if not out or not inn:
             sys.exit("no ORC FW port: is the Fire plugged in and on our firmware?")
         self.o, self.i = mido.open_output(out), mido.open_input(inn)

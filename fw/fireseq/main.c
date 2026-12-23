@@ -83,7 +83,7 @@
 __attribute__((used)) static const char BUILD_TAG[] = "ORCBUILD=" BUILD_ID_STR;
 /* The release name BROWSER > About shows (v0.35, 2026-11-12: a tester's photo of that page says which build they run).
    Bump it with every release; the build id above changes by itself. */
-#define FW_VERSION "v0.49c"
+#define FW_VERSION "v0.50"
 #include <math.h>
 #include <stddef.h>
 

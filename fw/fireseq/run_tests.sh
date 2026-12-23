@@ -32,6 +32,7 @@ c hostm_test   -O2 -Wall -Wextra -I. -fsanitize=bounds -fsanitize-undefined-trap
 c daw_test     -O2 -Wall -Wextra -I. -fsanitize=bounds -fsanitize-undefined-trap-on-error daw_test.c daw.c
 c paint_test   -O2 -Wall -Wextra -I. -fsanitize=bounds -fsanitize-undefined-trap-on-error paint_test.c paint.c
 c keys_test    -O2 -Wall -Wextra -I. -fsanitize=bounds -fsanitize-undefined-trap-on-error keys_test.c keys.c
+c tinymem_test -O2 -Wall -Wextra -fsanitize=bounds,undefined -fsanitize-undefined-trap-on-error tinymem_test.c
 # the owner's REAL save areas (read off the Fire): the oldest formats, and his patterns as v0.28 saved them (v2 records).
 # They are personal dumps, not in this repo: without them this step is skipped (read one off your own Fire with
 # dfu-util -a 0 -s 0x08020000:131072 -U <file>, in update mode, and put it there to run it).
@@ -46,10 +47,12 @@ if gcc -O2 -Wall -fsanitize=bounds,undefined -fsanitize-undefined-trap-on-error 
     run compact_test "$T/compact_test" "$HOME/fire_fw/full_chip_before_v030_20261026.bin"
 else printf '%-14s FAIL  (does not build: %s)\n' compact_test "$(head -1 "$T/cp.err")"; fail=1; fi
 run wiring_test   python3 -B wiring_test.py
+run timing_test   python3 -B timing_test.py
 run menu_render   python3 -B menu_render.py "$T/menu_png"
 run host_vu_test  python3 -B host_vu_test.py
 if [ "$1" = "--mut" ]; then
     run wiring_mut  python3 -B wiring_mutate.py .
+    run timing_mut  python3 -B timing_test.py --mut
     run steps_mut   python3 -B steps_mutate.py .
     run vel_mut     python3 -B ctl_mutate_v040.py .
     run fl_mut      python3 -B fl_mutate.py .

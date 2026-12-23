@@ -141,8 +141,9 @@ running Fire to switch to update mode by itself; on a Mac you do the button comb
 **Upgrading from an earlier version:** run Install again. It sees your saved patterns and asks: **K** keeps them (the
 new firmware loads them), **F** erases them, **C** stops. Either way they are in the backup it just made.
 
-The installer itself is unchanged since v0.39 (v0.39m, v0.47, v0.49, v0.49a, v0.49b and v0.49c swap the firmware file inside it; since v0.47 the zip
-also holds `USER GUIDE.md`). How it was tested for
+The installer itself is unchanged since v0.39 (v0.39m, v0.47, v0.49, v0.49a, v0.49b, v0.49c and v0.50 swap the firmware file inside it; since v0.47 the zip
+also holds `USER GUIDE.md`), except that since v0.50 the macOS / Linux script only ever talks to the Fire's own update-mode ID.
+How it was tested for
 v0.39 (2026-11-13, on the author's Fire, from that release's files):
 - **Windows 10:** install keeping patterns (found the Fire by itself, as "FLAME" and as v0.29b's "ORC FW seq"); restore
   Akai's original (the chip read back byte for byte equal to the original); a fresh install on Akai's firmware (the
@@ -162,6 +163,21 @@ The [page editor](https://jamisonx-dev.github.io/fire-cfw-standalone-public/page
 knobs, SELECT and mute buttons of the 8 UNIVERSAL pages and stores them on the Fire. Open it in Chrome or Edge on a computer
 with the Fire plugged in; there is nothing to install. It can fill a block of pads at once, learn from other MIDI gear, and
 save pages as files to share. More in [page-editor/README.md](page-editor/README.md).
+
+## What's new in v0.50 (2026-12-23, since v0.49c)
+
+The new controls are [Sunghyun23](https://github.com/Sunghyun23)'s work
+([pull request 8](https://github.com/jamisonx-dev/fire-cfw-standalone-public/pull/8)). Thank you!
+
+- **Step timing:** hold a lit step and turn **knob 4** to play it early or late, in 1/128ths of a step, up to half a step
+  either way. Hold SHIFT as well for bigger jumps.
+- **Row timing:** hold a row's mute button and turn knob 4 to move every hit of that track in this pattern together.
+- **Audition:** push SELECT on the step grid to hear a step's note as you change it. Off at power-up.
+- **Note Map:** BROWSER > Note Map sets the drum tracks' notes chromatically or in a major scale from a root you pick.
+- **Moved controls:** a step's gate, TIE and SLIDE are on knob 4 of **page 2** (hold the step, KNOB MODE), and switching a
+  track between notes and CC now needs **SHIFT** with the mute button and knob 4.
+- Patterns and settings carry over as they are. Every control is in the
+  [user guide](fw/fireseq/USER_GUIDE.md#step-editing-quick-reference).
 
 ## What's new in v0.49c (2026-12-14, since v0.49b)
 
@@ -294,9 +310,22 @@ the last crash. Then say what you were doing. Any language is fine.
 | [`fw/DEVELOPER.md`](fw/DEVELOPER.md) | Building, flashing, recovery, code layout, storage format, tests |
 | [`fw/VELOCITY_NOTES.md`](fw/VELOCITY_NOTES.md) | The unsolved pad-velocity investigation: what was tried, best next leads |
 
+## Status (2026-12-23)
+
+- **This release: v0.50** (`ORCBUILD=a26f44c4`), built from this repo's source. The image is identical to the one
+  running on the author's Fire except for its build id, and every test suite passes on this repo's files.
+- **Checked on the author's Fire:** steps moved early and late, and a whole row moved, timed from the notes it sends:
+  within 1 ms on a PC and 2.5 ms on a Raspberry Pi, one hit per loop, also across the loop's end; undo; audition; moved
+  steps kept through a restart. Patterns and settings read back identical across the v0.49c -> v0.50 update (674 steps).
+- **Soak:** 1 hour with the sequencer playing and the controls pressed by a script (every mode, step and row timing,
+  audition, a host-mode round in each of 25 cycles): no crash, no misread, the Fire never dropped off USB, longest
+  main-loop pass 4.0 ms. Every step read back identical after it.
+- **Not tested for this release:** the author's installer run on macOS; DAW mode and moved steps while following an
+  external clock, on the Fire itself (their test suites pass); FL Studio (or other Fire software) on the third port.
+
 ## Status (2026-12-14)
 
-- **This release: v0.49c** (`ORCBUILD=5bf7afde`), built from this repo's source. The image is identical to the one
+- **That release: v0.49c** (`ORCBUILD=5bf7afde`), built from this repo's source. The image is identical to the one
   running on the author's Fire except for its build id, and every test suite passes on this repo's files.
 - **Checked on the author's Fire:** in the song editor, STEP goes to the steps and STEP again to the track levels (read
   back off the running Fire). Patterns and settings read back identical across the v0.49b -> v0.49c update.
