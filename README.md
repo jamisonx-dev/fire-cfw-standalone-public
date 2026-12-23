@@ -2,13 +2,6 @@
 
 -*even better than what I wanted this thing to be in the first place* - 
 
-**Unreleased STEP controls** ([user guide](fw/fireseq/USER_GUIDE.md#step-editing-quick-reference) · [test results](fw/fireseq/STEP_EDIT_TESTS.md))
-
-Hold a step and turn knob 4 for timing. Gate, TIE and SLIDE move to page 2.
-Hold a row button and turn knob 4 to move the whole track in this pattern.
-Use SHIFT with the row button for note/CC selection. Push SELECT on the step grid
-to audition edits. BROWSER > Note Map assigns drum notes from a chosen root.
-
 **The Akai Fire is now a standalone sequencer/controller/control surface, and includes:**
 
 - internal clock with clock out and external sync
@@ -32,7 +25,7 @@ to audition edits. BROWSER > Note Map assigns drum notes from a chosen root.
 *melodic mode* 
 (press NOTE) 
 - the pads mimic the layout of bass guitar fretboard in standard tuning. the root note is set in chord mode's tiny piano display (see below). 
-- turn the SELECT encoder to flip through midi channel it outputs on, SHIFT+turn SELECT encoder to flip through which of the 8 melodic tracks it is sending to.
+- turn the SHIFT+SELECT encoder to flip through midi channel it outputs on, turn SELECT encoder normally to flip through which of the 8 melodic tracks it is sending to.
 
 *chord mode* 
 (press NOTE twice)
@@ -45,8 +38,6 @@ to audition edits. BROWSER > Note Map assigns drum notes from a chosen root.
 - 8 sixteen pad drum grids (four grids x 2 pages), each assignable to whatever midi channels and note ranges
 - pressing the top MUTE button puts you into 16 levels, wherein the last pad you pressed is mapped to increasing velocities across its 4x4 pad grid. press again to get out. 
 - mapping works the same as chord mode (ALT+press one of the associated pads)
-- tapping DRUM gives TAP TEMPO
-
 
 - automatically assigns notes played to the next empty sequencer track if record is enabled (this includes incoming midi)
 
@@ -61,12 +52,13 @@ to audition edits. BROWSER > Note Map assigns drum notes from a chosen root.
 - freely variable length for each 
 - scroll through the list with PAT+ & PAT-. if the sequencer is playing, it will switch patterns at the end of the bar, regardless of how many steps are left. hold SHIFT and press PAT + or - to copy your current pattern to a new one.
 
-*mute/solo/pattern-select mode(?)* 
+*performance mode* 
+(press PERFORM)
 - the left 32 pads represent each of the 32 tracks 
 - each of the 32 pads on the right correspond to the 32 patterns. 
 - mute/solo the tracks at as you please via the pads on the left, with timing options of immediately, on beat, or next bar available via the last MUTE button. 
 - jump to any pattern (immediately with ALT or at the end of the bar) or string patterns together (hold PATTERN/SONG and press the pads you want to chain together, up to 16)
-- I'm full open for a name change to something better here, but it's good fun no matter what it gets called
+- send your chained patterns to song mode by pressing the SELECT encoder at the end
 
 *song mode* 
 - place however many patterns together along the top row, up to 16
@@ -75,20 +67,29 @@ to audition edits. BROWSER > Note Map assigns drum notes from a chosen root.
 - the pads along the bottom right are 8 save slots available for your songs. SHIFT+PATTERN/SONG turns song mode on and off
 
 *fader mode*
-(press PERFORMANCE) 
+(press PERFORM twice) 
 - reimagines the pad grid as a near-endless display of horizontal faders that can be scrolled through with the SELECT encoder 
 - 16-step resolution on the pads and full resolution on the 4 encoders, which match the faders displayed at all times 
 - send cc values to whatever cc number and channel you tell them. 
 - add as many as you please, recolor, etc
 
 *universal control surface mode* 
-(press PERFORMANCE twice) 
+(press DRUM twice) 
 - provides an initially blank slate that allows easy mapping of each of the fire's 64 pads and 4 MUTE buttons to whatever midi signal, whatever value, toggle/momentary, up to 8 pages deep with 4 banks of mappable knobs + the select encoder on each and every page 
 - choose between absolute and two kinds of relative for each encoder's behavior 
-- there's enough mappable space here to be whatever you need it to be at a given time across however many things you need it to be for, and it saves automatically just like everything else
+- there's enough mappable space here to be whatever you need it to be at a given time across however many things you need it to be for, and it saves automatically just like everything else. Now has a web editor to make it easier to map 🎉
+
+*paint mode*
+(BROWSER menu->PAINT mode)
+- opens up to a canvas for you to paint, with 4 save slots (hold one of the MUTE buttons to save there)
+- press SHIFT to bring up the colors, then pick one, release SHIFT, and paint pads
+- change the colors of things in the main modes by pressing the appropriate mode button while in paint mode, picking a color, and pressing what you want to be that color
 
 *yadda yadda*
-- a second midi port for daw/hardware control through MCU/HUI
+
+- this thing just went through a slight reorg, so forgive me if I've missed something here
+
+- a second midi port for daw/hardware control through MCU/HUI and a third that's the original fire
 
 - user's guide (auto-generated by Claude) 
 
@@ -100,20 +101,17 @@ to audition edits. BROWSER > Note Map assigns drum notes from a chosen root.
 
 - original Akai/FL firmware functionality available by holding BROWSER while plugging it in. The default boot mode for this can be adjusted in the menu.
 
-Some possible defaults in here (displaying the line markers in the seq, for example) may be confusing, but everything can be turned off/adjusted in the menu. 
+Some possible defaults in here may be confusing, but everything to change stuff is in the menu and PAINT mode has been extended to allow you to get things looking right color-wise.
 
 The device will show up to other things as FLAME. I tried to settle on a more esoteric name but eventually bowed to the immense weight of obviousness. I still have mixed feelings.
 
 
-*A note here about some of the things one might find in addition*
-
-My personal copy of this firmware gets updated pretty often at this point and some of the features I put in for myself will leak into the public release. An example is ORC mode, a menu option specific to the ORC project that allows the fire to be taken over and used as a remote, kind of like how FL Studio works with the original firmware. Poke around some and you will find neat things, such as a paint mode.
 
 *Regarding my ORC project and its connection to this*
 
-While both are standalone projects, the fire was initially decoded on its original firmware and used as a kind of screen/controller to interact with the ORC, a dedicated live instrument/ecosystem/problem-solver built for Linux that is designed to be used without a display. That complete decoding and handler for the original fire firmware is available in my profile here, as are a few other potentially useful resources along these lines. If you do make your own ORC device, the old behavior is available through the ORC mode in the menu. It still feels like the prototype it is/was, but it allows the use of two sequencers in tandem plus a bunch of specific control modes for the chord engine,synths, etc.
+While both are standalone projects, the fire was initially decoded on its original firmware and used as a kind of screen/controller to interact with the ORC, a dedicated live instrument/ecosystem/problem-solver built for Linux that is designed to be used without a display. That complete decoding and handler for the original fire firmware is available in my profile here, as are a few other potentially useful resources along these lines. If you do make your own ORC device, the old behavior is available through host mode (press PATTERN/SONG twice while hooked to a host). It still feels like the prototype it is/was, but it allows the use of two sequencers in tandem plus a bunch of specific control modes for the chord engine,synths, etc.
 
-**I am genuinely proud of this and I hope that other people will find this helpful in some way.**
+**I am genuinely proud of this and I hope that other people will find it helpful in some way.**
 
 
 Everything after this was generated by Claude. I may go in and make edits where needed, but it has otherwise not been touched by human hands.
