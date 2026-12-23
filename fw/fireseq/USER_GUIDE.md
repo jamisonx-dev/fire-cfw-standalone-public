@@ -676,7 +676,8 @@ survive the save area's clean-up. The colours go through host mode's brightness 
 general MIDI controller. PERFORM again goes on to the DAW page (if the host defined one), else to FADERS; STEP / NOTE /
 DRUM leave it, and PERFORM brings you back to it (v0.49b). PERFORM's yellow light blinks.
 The sequencer keeps running underneath. Everything is **stored on the Fire**, so it works with no Pi (e.g. through the
-Kenton USB host). The ORC's web page sets pages up (host commands 10-15); the Fire can edit them too.
+Kenton USB host). The [page editor](../../page-editor/README.md) sets pages up from Chrome or Edge on any computer, and so does the ORC's web page
+(host commands 10-15); the Fire can edit them too.
 
 - **8 pages**, GRID < > (the screen shows `Univ P3/8` and the page's name; v0.49: a page change shows the page's
   number big for a moment, with its name). A page never set up is empty: nothing
@@ -701,7 +702,7 @@ Kenton USB host). The ORC's web page sets pages up (host commands 10-15); the Fi
   toggle / press, program change, a SHIFT assignment too). Green = set up, bright = held / latched / toggled on.
   A page that doesn't use them: they stay dark and do nothing.
 
-**Editing on the Fire** (hold ALT; the web page is the main way, this is for quick changes):
+**Editing on the Fire** (hold ALT; the page editor is the main way, this is for quick changes):
 
 | Do | Gets |
 |---|---|

@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>FLAME page editor</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#141517; --panel:#1d1f22; --device:#0c0d0e; --line:#34373c; --field:#282b30;
+  --text:#eceae6; --soft:#a9aaad; --ember:#ff7a3d; --good:#6fd39a; --bad:#ff8d80; --warn:#f3c063;
+  --cond:"Bahnschrift","DIN Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+main{max-width:1320px;margin:0 auto;padding:20px 20px 48px}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--field);border:1px solid var(--line);border-radius:6px;padding:7px 13px;cursor:pointer}
+button:hover:not(:disabled){border-color:#6b6f77}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--ember);border-color:var(--ember);color:#1b0d05;font-weight:600}
+:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+input,select{background:var(--field);border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-width:0}
+h1{font:600 24px/1.1 var(--cond);margin:0}
+h2{font:600 18px/1.2 var(--cond);margin:0 0 4px}
+.soft{color:var(--soft)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:16px}
+#status{flex:1 1 320px;color:var(--soft)}
+#status.good{color:var(--good)} #status.bad{color:var(--bad)} #status.warn{color:var(--warn)}
+
+.pages{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.pages button{display:flex;flex-direction:column;align-items:flex-start;padding:7px 10px;text-align:left;min-width:0}
+.pages b{font:600 16px/1.1 var(--cond)}
+.pages span{font-size:13px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.pages [aria-pressed=true]{border-color:var(--ember);box-shadow:inset 0 0 0 1px var(--ember)}
+.pages .changed b::after{content:" \25CF";font-size:12px;color:var(--warn)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:12px 0}
+.bar .grow{flex:1}
+.bar label{display:flex;align-items:center;gap:7px}
+#name{width:11ch}
+.seg{display:inline-flex}
+.seg button{border-radius:0;margin-left:-1px}
+.seg button:first-child{border-radius:6px 0 0 6px;margin-left:0}
+.seg button:last-child{border-radius:0 6px 6px 0}
+.seg [aria-pressed=true]{background:var(--text);color:#141517;border-color:var(--text)}
+
+.scroll{overflow-x:auto}
+.device{min-width:920px;background:var(--device);border:1px solid var(--line);border-radius:12px;padding:16px;
+  display:grid;grid-template-columns:62px minmax(0,1fr);gap:14px 12px;user-select:none;touch-action:pan-x pan-y}
+.banks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.bank>div:first-child,.sel>div:first-child{font-size:13px;color:var(--soft);margin-bottom:4px}
+.bank .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.knob{padding:6px 0 5px;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border-color:transparent;width:100%;min-height:58px}
+.knob i{width:26px;height:26px;border-radius:50%;border:2px solid #4a4d53;background:#1c1e21;position:relative}
+.knob i::after{content:"";position:absolute;left:50%;top:2px;width:2px;height:8px;margin-left:-1px;background:#5c6067}
+.knob.set i{border-color:var(--ember)} .knob.set i::after{background:var(--ember)}
+.knob span{font:500 12px/1 var(--cond);white-space:nowrap}
+.mutes{display:grid;grid-template-rows:repeat(4,1fr);gap:6px}
+.pads{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:6px}
+.pad{--c:80,84,92;aspect-ratio:1;padding:0;border-radius:5px;border:1px solid #2b2d31;background:#1a1b1e;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 13px/1 var(--cond);overflow:hidden}
+.pad small{font:500 11px/1 var(--cond);opacity:.85}
+.pad.set{background:rgba(var(--c),.42);border-color:rgba(var(--c),.95)}
+.mutes .pad{aspect-ratio:auto}
+.sel-on{outline:2px solid #fff;outline-offset:1px}
+.hit{background:#fff!important;color:#000}
+.knob.hit i{background:#fff}
+
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px;margin-top:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:12px 0}
+.fields label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--soft)}
+.fields input,.fields select{color:var(--text);font-size:15px;width:100%}
+.sw{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.sw button{width:28px;height:28px;padding:0;border-radius:5px;background:rgb(var(--c));border:1px solid #0008}
+.sw [aria-pressed=true]{outline:2px solid #fff;outline-offset:2px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.learning{background:var(--warn)!important;color:#201500;border-color:var(--warn)!important}
+#preview{min-height:1.5em;margin:0 0 12px}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;max-width:460px;padding:20px}
+dialog::backdrop{background:#000a}
+dialog p{margin:6px 0 18px}
+details{margin-top:20px;max-width:75ch} summary{cursor:pointer}
+@media (max-width:760px){main{padding:14px 12px 40px}.pages{grid-template-columns:repeat(4,minmax(0,1fr))}.tools{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:no-preference){.pad,.knob i{transition:background .12s}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>FLAME page editor</h1>
+  <div id="status" role="status">Not connected. You can still build pages here and save them as files.</div>
+  <select id="ports" aria-label="MIDI port to try" hidden></select>
+  <button id="connect" class="primary">Connect to the Fire</button>
+  <button id="reload" title="Drop this page's changes and read it from the Fire again">Reload from Fire</button>
+  <button id="sendall">Send all changes</button>
+  <button id="send" class="primary">Send page to Fire</button>
+</header>
+
+<div class="pages" id="pages" role="group" aria-label="UNIVERSAL pages"></div>
+
+<div class="bar">
+  <label>Page name <input id="name" maxlength="8" spellcheck="false" autocomplete="off" placeholder="none"></label>
+  <div class="seg" role="group" aria-label="Layer">
+    <button id="layer0" title="What a pad does">Normal</button>
+    <button id="layer1" title="What a pad does while SHIFT is held">With SHIFT held</button>
+  </div>
+  <button id="undo">Undo</button><button id="redo">Redo</button>
+  <span class="grow"></span>
+  <button id="open">Open file</button>
+  <button id="save">Save page</button>
+  <button id="saveall">Save all 8</button>
+</div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+
+<div class="scroll"><div class="device" id="device">
+  <div class="sel"><div>Select</div><div id="selknob"></div></div>
+  <div class="banks" id="banks"></div>
+  <div class="mutes" id="mutes"></div>
+  <div class="pads" id="pads"></div>
+</div></div>
+
+<div class="tools">
+  <section class="panel" aria-labelledby="edTitle">
+    <h2 id="edTitle"></h2>
+    <div class="soft" id="edHelp"></div>
+    <div id="edBody">
+      <div class="fields">
+        <label>Sends <select id="fType"></select></label>
+        <label id="lCh">Channel <input id="fCh" inputmode="numeric" autocomplete="off"></label>
+        <label id="lNum"><span id="nNum">Number</span> <input id="fNum" autocomplete="off"></label>
+        <label id="lOn"><span id="nOn">On value</span> <input id="fOn" inputmode="numeric" autocomplete="off"></label>
+        <label id="lOff">Off value <input id="fOff" inputmode="numeric" autocomplete="off"></label>
+      </div>
+      <div class="sw" id="fCol" role="group" aria-label="Pad colour"></div>
+      <div class="acts">
+        <button id="learn">Learn from other gear</button>
+        <button id="copy">Copy</button><button id="paste">Paste</button><button id="clear">Clear</button>
+      </div>
+    </div>
+  </section>
+  <section class="panel" aria-labelledby="fillTitle">
+    <h2 id="fillTitle">Fill the selection</h2>
+    <div class="soft">Set up a whole block in one go: drag across pads, or click one and SHIFT-click another.</div>
+    <div class="fields">
+      <label>With <select id="gKind"></select></label>
+      <label id="glStart"><span id="gnStart">First</span> <input id="gStart" value="20" autocomplete="off"></label>
+      <label id="glStep">Count by <input id="gStep" value="1" inputmode="numeric" autocomplete="off"></label>
+      <label>Channel <input id="gCh" value="1" inputmode="numeric" autocomplete="off"></label>
+      <label id="glScale">Scale <select id="gScale"></select></label>
+      <label id="glRow">Each row up <select id="gRow"></select></label>
+      <label id="glOrder">Start from <select id="gOrder"><option value="top">Top left, going down</option><option value="bottom">Bottom left, going up</option></select></label>
+      <label id="glCol">Colour <select id="gCol"></select></label>
+    </div>
+    <p id="preview" class="soft"></p>
+    <button id="fill">Fill</button>
+  </section>
+</div>
+
+<details>
+  <summary>Help</summary>
+  <p>Plug in the Fire running FLAME v0.31 or newer and use Chrome or Edge on a computer. Your browser asks for permission to use MIDI devices with system-exclusive messages: that is how pages are read and written.</p>
+  <p>On the Fire, tap PERFORM until the screen says <b>Univ</b>, then use GRID &lt; &gt; to change page. Pages are stored on the Fire and keep working on any computer.</p>
+  <p>If the Fire isn't found, close any DAW or MIDI program using it (on Windows only one program may be able to use it at a time), and make sure it isn't started in FL Studio mode.</p>
+  <p>Mute buttons, SELECT and relative knobs need FLAME v0.49 or newer.</p>
+  <p>Keys: arrows move, SHIFT + arrows extend, Ctrl + A selects all pads, Ctrl + C / V copy and paste, Delete clears, Ctrl + Z undoes.</p>
+  <p>Nothing leaves your computer: this page has no internet access.</p>
+</details>
+</main>
+
+<dialog id="dlg"><h2 id="dlgT"></h2><p id="dlgB"></p><div class="acts"><button id="dlgY" class="primary"></button><button id="dlgN">Cancel</button></div></dialog>
+
+<script>
+/* ==== CORE (no DOM: tests/test_core.js runs everything up to "END CORE") ==== */
+const PAGES = 8, HDR = 9, ENT = 6, PADS = 64, BTNS = 4, KNOBS = 17, SEL_SLOT = 16, BTN_T = 81, GREY = 16;
+const MAX_LEN = HDR + ENT * (PADS * 2 + KNOBS + BTNS * 2), BUDGET = 4096, CHUNK = 24;
+const PAD_TYPES = ['note', 'note_latch', 'cc_hold', 'cc_toggle', 'cc_press', 'pc'];
+const KNOB_TYPES = ['cc', 'pb', 'rel64', 'rel2c'];
+const COLOURS = ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'mint', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'white', 'grey'];
+const RGB = [[7,0,0],[7,2,0],[7,4,0],[6,6,0],[3,7,0],[0,7,0],[0,7,3],[0,6,5],[0,5,7],[0,3,7],[0,0,7],[3,0,7],[5,0,7],[7,0,6],[7,2,4],[6,6,6],[3,3,3]]
+  .map(c => c.map(v => v * 36));
+const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const SCALES = { Major: [0,2,4,5,7,9,11], Minor: [0,2,3,5,7,8,10], Dorian: [0,2,3,5,7,9,10], Phrygian: [0,1,3,5,7,8,10],
+  Lydian: [0,2,4,6,7,9,11], Mixolydian: [0,2,4,5,7,9,10], 'Harmonic minor': [0,2,3,5,7,8,11],
+  'Major pentatonic': [0,2,4,7,9], 'Minor pentatonic': [0,3,5,7,10], Blues: [0,3,5,6,7,10], Chromatic: [0,1,2,3,4,5,6,7,8,9,10,11] };
+
+const noteName = n => NOTES[n % 12] + (Math.floor(n / 12) - 1);           /* C4 = 60, as on the Fire's screen */
+function parseNote(s) {                                                    /* "60" or "C4" / "Eb3" -> 0-127, else null */
+  s = String(s).trim();
+  if (/^\d+$/.test(s)) return +s <= 127 ? +s : null;
+  const m = /^([A-Ga-g])([#b]?)(-?\d)$/.exec(s);
+  if (!m) return null;
+  const n = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1].toUpperCase()] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + (+m[3] + 1) * 12;
+  return n >= 0 && n <= 127 ? n : null;
+}
+
+class PageError extends Error {}
+const int = (v, what, lo, hi) => {
+  if (typeof v !== 'number' || !Number.isInteger(v)) throw new PageError(`${what} must be a whole number`);
+  if (v < lo || v > hi) throw new PageError(`${what} must be ${lo} to ${hi}, not ${v}`);
+  return v;
+};
+const split14 = n => [(n >> 7) & 127, n & 127], join14 = (h, l) => ((h & 127) << 7) | (l & 127);
+const pageSum = b => b.reduce((a, x) => a + x, 0) & 0x3FFF;
+const emptyPage = () => ({ name: '', pads: [], knobs: [] });
+const sameBytes = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+/* page = {name, pads:[{pad 0-63 (64-67 = mute buttons), layer 0/1, type, channel 1-16, number, on, off, colour}],
+   knobs:[{slot 0-15 (bank * 4 + knob), 16 = SELECT, type, channel 1-16, cc, start}]}: the ORC's page file format */
+function encodePage(page) {
+  if (!page || typeof page !== 'object' || Array.isArray(page)) throw new PageError('This is not a page');
+  const name = page.name == null ? '' : String(page.name);
+  if (name.length > 8 || !/^[\x20-\x7e]*$/.test(name)) throw new PageError('A page name is up to 8 plain letters, digits or signs');
+  const pads = page.pads || [], knobs = page.knobs || [];
+  if (!Array.isArray(pads) || !Array.isArray(knobs)) throw new PageError('Pads and knobs must be lists');
+  const seen = new Set(), ents = [];
+  const once = (k, where) => { if (seen.has(k)) throw new PageError(`${where} is set twice`); seen.add(k); };
+  for (const p of pads) {
+    if (!p || typeof p !== 'object') throw new PageError('Each pad must be an object');
+    const pad = int(p.pad, 'Pad', 0, PADS + BTNS - 1), layer = int(p.layer ?? 0, 'Layer', 0, 1);
+    const w = (pad < PADS ? `Pad ${pad + 1}` : `Mute button ${pad - PADS + 1}`) + (layer ? ' with SHIFT' : '');
+    const t = PAD_TYPES.indexOf(p.type);
+    if (t < 0) throw new PageError(`${w}: unknown type`);
+    once(`p${pad}.${layer}`, w);
+    ents.push([(pad < PADS ? 0 : 1000) + pad * 2 + layer, [pad < PADS ? pad : BTN_T + pad - PADS,
+      layer | int(p.colour ?? GREY, w + ' colour', 0, GREY) << 1, (t + 1) << 4 | (int(p.channel ?? 1, w + ' channel', 1, 16) - 1),
+      int(p.number ?? 0, w + ' number', 0, 127), int(p.on ?? 127, w + ' on value', 0, 127), int(p.off ?? 0, w + ' off value', 0, 127)]]);
+  }
+  for (const k of knobs) {
+    if (!k || typeof k !== 'object') throw new PageError('Each knob must be an object');
+    const slot = int(k.slot, 'Knob', 0, KNOBS - 1), w = slot === SEL_SLOT ? 'SELECT' : `Knob ${slot % 4 + 1} of bank ${(slot >> 2) + 1}`;
+    const t = KNOB_TYPES.indexOf(k.type);
+    if (t < 0) throw new PageError(`${w}: unknown type`);
+    once(`k${slot}`, w);
+    ents.push([500 + slot, [PADS + slot, t + 1, int(k.channel ?? 1, w + ' channel', 1, 16) - 1, int(k.cc ?? 0, w + ' CC', 0, 127),
+      int(k.start ?? (k.type === 'pb' ? 64 : 0), w + ' start value', 0, 127), 0]]);
+  }
+  ents.sort((a, b) => a[0] - b[0]);
+  return [1, ...[...name.padEnd(8)].map(c => c.charCodeAt(0)), ...ents.flatMap(e => e[1])];
+}
+function decodePage(b) {
+  if (b.length < HDR || b.length > MAX_LEN || (b.length - HDR) % ENT || b[0] !== 1) throw new PageError('The Fire sent a page this editor does not understand');
+  const out = { name: String.fromCharCode(...b.slice(1, HDR)).trimEnd(), pads: [], knobs: [] };
+  for (let o = HDR; o < b.length; o += ENT) {
+    const [t, x, y, num, on, off] = b.slice(o, o + ENT);
+    if (t < PADS || t >= BTN_T) out.pads.push({ pad: t < PADS ? t : PADS + t - BTN_T, layer: x & 1, type: PAD_TYPES[(y >> 4) - 1], channel: (y & 15) + 1, number: num, on, off, colour: x >> 1 });
+    else out.knobs.push({ slot: t - PADS, type: KNOB_TYPES[x - 1], channel: y + 1, cc: num, start: on });
+  }
+  encodePage(out);                                                         /* throws if any field is out of range */
+  return out;
+}
+const needs049 = p => p.pads.some(x => x.pad >= PADS) || p.knobs.some(k => k.slot === SEL_SLOT || k.type.startsWith('rel'));
+
+/* a file: one page, or {pages:[{slot 1-8, ...page}]} -> {pages:[[index or null, page]]} (each checked) */
+function parseFile(text) {
+  let d; try { d = JSON.parse(text); } catch { throw new PageError('This file is not a FLAME page file'); }
+  const clean = p => { const q = decodePage(encodePage(p)); return q; };
+  if (d && Array.isArray(d.pages)) {
+    const used = new Set();
+    return { set: true, pages: d.pages.map(p => { const i = int(p && p.slot, 'Page number', 1, PAGES) - 1; if (used.has(i)) throw new PageError(`Page ${i + 1} is in the file twice`); used.add(i); return [i, clean(p)]; }) };
+  }
+  if (!d || typeof d !== 'object' || !(d.pads || d.knobs)) throw new PageError('This file is not a FLAME page file');
+  return { set: false, pages: [[null, clean(d)]] };
+}
+
+/* what each selected pad gets. sel = pad numbers; returns {items:[[pad, number]], skipped} */
+function fillPlan(sel, o) {
+  const grid = sel.filter(p => p < PADS), rest = sel.filter(p => p >= PADS).sort((a, b) => a - b), items = [];
+  const rows = [...new Set(grid.map(p => p >> 4))].sort((a, b) => o.order === 'bottom' ? b - a : a - b);
+  let skipped = 0;
+  const put = (p, n) => { if (n >= 0 && n <= 127) items.push([p, n]); else skipped++; };
+  if (o.scale) {
+    const sc = SCALES[o.scale], left = Math.min(...grid.map(p => p & 15)), width = grid.length ? Math.max(...grid.map(p => p & 15)) - left + 1 : 0;
+    const up = o.row === 'octave' ? sc.length : o.row === 'next' ? width : +o.row;
+    for (const p of grid) {
+      const i = Math.abs((p >> 4) - rows[0]) * up + (p & 15) - left;
+      put(p, o.start + 12 * Math.floor(i / sc.length) + sc[i % sc.length]);
+    }
+    skipped += rest.length;
+  } else {
+    const seq = rows.flatMap(r => grid.filter(p => p >> 4 === r).sort((a, b) => a - b)).concat(rest);
+    seq.forEach((p, i) => put(p, o.start + i * o.step));
+  }
+  return { items, skipped };
+}
+
+/* ---- talking to the Fire ---- */
+const ORC = [0xF0, 0x7D, 0x4F, 0x52, 0x43];
+const RESULTS = { 1: 'the Fire refused the request', 2: 'the Fire is busy, try again in a moment', 3: 'the Fire lost track of the transfer, send again',
+  4: 'the page arrived damaged, send again', 5: 'the Fire found the page invalid', 6: 'there is no room: all 8 pages together are over the limit of 4096 bytes',
+  7: 'the Fire needs to tidy its storage, which it only does while stopped. Press STOP on the Fire and send again', 8: 'the Fire could not write its storage' };
+class FireError extends Error { constructor(m, code) { super(m); this.code = code; } }
+
+class FlameLink {
+  constructor(send, t = {}) {
+    this.send = send; this.want = null; this.tail = Promise.resolve();
+    this.T = { reply: 2500, begin: 4000, busy: 3000, wait: 50, ...t };
+  }
+  receive(d) {                                                             /* every message from the Fire's port */
+    if (d.length < 7 || !ORC.every((x, i) => d[i] === x)) return false;
+    if (this.want && this.want.test(d)) this.want.done(d);
+    return true;
+  }
+  ask(frame, ms, test) {
+    return new Promise((ok, no) => {
+      const end = f => v => { clearTimeout(tm); if (this.want === w) this.want = null; f(v); };
+      const w = { test: d => d[5] === frame[0] && (!test || test(d)), done: null };
+      const tm = setTimeout(() => end(no)(new FireError('the Fire stopped answering')), ms);
+      w.done = end(ok); this.want = w;
+      try { this.send([...ORC, ...frame, 0xF7]); } catch (e) { end(no)(new FireError('the Fire was disconnected')); }
+    });
+  }
+  async askWrite(frame, ms, test) {                                        /* retries "busy"; any other refusal throws */
+    const t0 = Date.now();
+    for (;;) {
+      const d = await this.ask(frame, ms, x => x.length >= 10 && (!test || test(x)));
+      if (d[6] === 0) return join14(d[8], d[9]);
+      if (d[6] !== 2 || Date.now() - t0 > this.T.busy) throw new FireError(RESULTS[d[6]] || `the Fire answered with error ${d[6]}`, d[6]);
+      await new Promise(r => setTimeout(r, this.T.wait));
+    }
+  }
+  lock(fn) { const p = this.tail.then(fn); this.tail = p.catch(() => {}); return p; }   /* one transfer at a time */
+  hello(ms = 700) { return this.lock(async () => (await this.ask([0x00], ms))[6]); }
+  list() {
+    return this.lock(async () => {
+      const d = (await this.ask([0x14], this.T.reply)).slice(1), n = d[5], pages = [];
+      if (d.length < 13 + 12 * n) throw new FireError('the Fire sent a short page list');
+      for (let p = 0; p < n; p++) { const q = d.slice(13 + 12 * p); pages.push({ len: join14(q[0], q[1]), sum: join14(q[2], q[3]) }); }
+      return { pages, budget: join14(d[6], d[7]), used: join14(d[8], d[9]) };
+    });
+  }
+  read(page) { return this.lock(() => this._read(page)); }
+  async _read(page) {
+    for (let tries = 0; tries < 3; tries++) {
+      const got = []; let total = null;
+      while (total === null || got.length < total) {
+        const o = got.length;
+        const d = await this.ask([0x13, page, ...split14(o)], this.T.reply, x => x.length >= 13 && x[7] === page && (x[6] !== 0 || join14(x[10], x[11]) === o));
+        if (d[6]) throw new FireError(RESULTS[d[6]] || `the Fire answered with error ${d[6]}`, d[6]);
+        const len = join14(d[8], d[9]), data = d.slice(12, -1);
+        if (total !== null && len !== total) { total = -1; break; }        /* edited on the Fire meanwhile: start over */
+        total = len;
+        if (!data.length && got.length < total) throw new FireError('the Fire sent an incomplete page');
+        got.push(...data);
+      }
+      if (total >= 0) return got.slice(0, total);
+    }
+    throw new FireError('the page kept changing on the Fire');
+  }
+  write(page, b) {                                                         /* write, then read back and compare */
+    return this.lock(async () => {
+      await this.askWrite([0x10, page, ...split14(b.length)], this.T.begin, d => d[7] === page);
+      for (let o = 0; o < b.length; o += CHUNK) {
+        const part = b.slice(o, o + CHUNK), done = await this.askWrite([0x11, ...split14(o), ...part], this.T.reply);
+        if (done !== o + part.length) throw new FireError('the Fire lost track of the transfer, send again');
+      }
+      await this.askWrite([0x12, ...split14(pageSum(b))], this.T.begin);
+      if (!sameBytes(await this._read(page), b)) throw new FireError('the Fire saved something different from what was sent, send again');
+    });
+  }
+}
+/* ==== END CORE ==== */
+
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const PAD_LABEL = { '': 'Nothing', note: 'Note', note_latch: 'Note, latching', cc_hold: 'CC while held', cc_toggle: 'CC on / off', cc_press: 'CC on press only', pc: 'Program change' };
+const KNOB_LABEL = { '': 'Nothing', cc: 'CC', pb: 'Pitch bend', rel64: 'Relative CC (64 \u00b1)', rel2c: "Relative CC (2's complement)" };
+const BANKS = ['Channel', 'Mixer', 'User 1', 'User 2'];
+
+/* ---- state: pages[i] = {name, it:{ "p<pad>.<layer>" | "k<slot>": entry }} ---- */
+const toState = p => { const it = {}; for (const x of p.pads) it[`p${x.pad}.${x.layer}`] = x; for (const x of p.knobs) it['k' + x.slot] = x; return { name: p.name, it }; };
+const toPage = s => ({ name: s.name, pads: Object.keys(s.it).filter(k => k[0] === 'p').map(k => s.it[k]), knobs: Object.keys(s.it).filter(k => k[0] === 'k').map(k => s.it[k]) });
+const bytesOf = i => encodePage(toPage(S.pages[i]));
+const S = { pages: Array.from({ length: PAGES }, () => toState(emptyPage())), touched: Array(PAGES).fill(false), fire: Array(PAGES).fill(null),
+  cur: 0, layer: 0, sel: new Set(['p0']), anchor: 'p0', undo: [], redo: [], clip: null, busy: false };
+const M = { access: null, link: null, out: null, inp: null, version: 0, connecting: false, learn: null };
+const BLANK = encodePage(emptyPage());
+const changed = i => S.fire[i] ? !sameBytes(bytesOf(i), S.fire[i]) : (S.touched[i] || !sameBytes(bytesOf(i), BLANK));
+
+const STORE = 'flame-page-editor';
+function keep() { try { localStorage.setItem(STORE, JSON.stringify({ pages: S.pages.map((s, i) => ({ slot: i + 1, ...toPage(s) })), touched: S.touched })); } catch {} }
+function restore() { try { const t = localStorage.getItem(STORE); if (!t) return; for (const [i, p] of parseFile(t).pages) S.pages[i] = toState(p); S.touched = JSON.parse(t).touched.map(Boolean).slice(0, PAGES); } catch {} }
+
+const snap = () => ({ pages: structuredClone(S.pages), touched: [...S.touched] });
+function edit(fn, page = S.cur) {
+  const before = snap(); fn();
+  if (JSON.stringify(before.pages) === JSON.stringify(S.pages)) return render();
+  if (page !== null) S.touched[page] = true;
+  S.undo.push(before); if (S.undo.length > 200) S.undo.shift(); S.redo = [];
+  keep(); render();
+}
+function step(from, to) { if (!from.length || S.busy) return; to.push(snap()); const s = from.pop(); S.pages = s.pages; S.touched = s.touched; keep(); render(); }
+
+/* ---- status ---- */
+function say(msg, kind = '') { $('status').textContent = msg; $('status').className = kind; }
+function confirmBox(title, body, yes) {
+  $('dlgT').textContent = title; $('dlgB').textContent = body; $('dlgY').textContent = yes;
+  return new Promise(r => { const d = $('dlg'); d.returnValue = ''; d.onclose = () => r(d.returnValue === 'y'); $('dlgY').onclick = () => d.close('y'); $('dlgN').onclick = () => d.close(''); d.showModal(); });
+}
+
+/* ---- selection ---- */
+const keyOf = t => t[0] === 'k' ? t : `${t}.${S.layer}`;
+const isKnob = () => [...S.sel][0]?.[0] === 'k';
+const selPads = () => [...S.sel].filter(t => t[0] === 'p').map(t => +t.slice(1)).sort((a, b) => a - b);
+const ordered = () => [...S.sel].sort((a, b) => +a.slice(1) - +b.slice(1));
+function range(a, b) {
+  if (a[0] !== b[0]) return [b];
+  const x = +a.slice(1), y = +b.slice(1);
+  if (a[0] === 'p' && x < PADS && y < PADS) {
+    const [r0, r1] = [x >> 4, y >> 4].sort((m, n) => m - n), [c0, c1] = [x & 15, y & 15].sort((m, n) => m - n), out = [];
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) out.push('p' + (r * 16 + c));
+    return out;
+  }
+  if (a[0] === 'p' && (x < PADS) !== (y < PADS)) return [b];
+  const out = []; for (let i = Math.min(x, y); i <= Math.max(x, y); i++) out.push(a[0] + i);
+  return out;
+}
+function pick(t, how) {
+  stopLearn();
+  if (how === 'range') S.sel = new Set(range(S.anchor, t));
+  else if (how === 'toggle' && isKnob() === (t[0] === 'k')) { S.sel.has(t) && S.sel.size > 1 ? S.sel.delete(t) : S.sel.add(t); S.anchor = t; }
+  else { S.sel = new Set([t]); S.anchor = t; }
+  render();
+}
+
+/* ---- the Fire's picture (built once, then only updated) ---- */
+const cells = {};
+let dragging = false;
+function cell(t, cls) {
+  const b = el('button', { className: cls, type: 'button' });
+  if (cls === 'knob') b.append(el('i'), el('span')); else b.append(el('span'), el('small'));
+  b.onpointerdown = e => { if (e.button) return; if (b.hasPointerCapture?.(e.pointerId)) b.releasePointerCapture(e.pointerId);
+    dragging = e.pointerType !== 'touch' && !e.ctrlKey && !e.metaKey; pick(t, e.shiftKey ? 'range' : e.ctrlKey || e.metaKey ? 'toggle' : ''); };
+  b.onpointerenter = e => { if (dragging && e.buttons & 1) pick(t, 'range'); };
+  b.onclick = e => { if (e.detail === 0) pick(t, e.shiftKey ? 'range' : e.ctrlKey || e.metaKey ? 'toggle' : ''); };
+  return cells[t] = b;
+}
+addEventListener('pointerup', () => dragging = false);
+for (let i = 0; i < PADS; i++) $('pads').append(cell('p' + i, 'pad'));
+for (let i = 0; i < BTNS; i++) $('mutes').append(cell('p' + (PADS + i), 'pad'));
+BANKS.forEach((n, b) => { const row = el('div', { className: 'row' }); for (let k = 0; k < 4; k++) row.append(cell('k' + (b * 4 + k), 'knob')); $('banks').append(el('div', { className: 'bank' }, el('div', { textContent: n }), row)); });
+$('selknob').append(cell('k16', 'knob'));
+const tabs = S.pages.map((_, i) => { const b = el('button', { type: 'button' }, el('b', { textContent: 'Page ' + (i + 1) }), el('span')); b.onclick = () => { stopLearn(); S.cur = i; render(); }; $('pages').append(b); return b; });
+
+const spot = t => { const n = +t.slice(1); return t[0] === 'k' ? (n === SEL_SLOT ? 'SELECT' : `${BANKS[n >> 2]} knob ${n % 4 + 1}`) : n >= PADS ? `Mute button ${n - PADS + 1}` : `Pad row ${(n >> 4) + 1}, column ${(n & 15) + 1}`; };
+const what = x => !x ? '' : 'cc' in x ? (x.type === 'pb' ? 'Bend' : (x.type === 'cc' ? 'CC ' : 'Rel ') + x.cc) : x.type.startsWith('note') ? noteName(x.number) : x.type === 'pc' ? 'PC ' + x.number : 'CC ' + x.number;
+
+function render() {
+  const pg = S.pages[S.cur];
+  tabs.forEach((b, i) => { b.setAttribute('aria-pressed', i === S.cur); const ch = changed(i); b.classList.toggle('changed', ch); b.title = ch ? 'Has changes that are not on the Fire' : ''; const n = Object.keys(S.pages[i].it).length; b.lastChild.textContent = S.pages[i].name || (n ? `${n} set` : 'empty'); });
+  if (document.activeElement !== $('name')) $('name').value = pg.name;
+  $('layer0').setAttribute('aria-pressed', S.layer === 0); $('layer1').setAttribute('aria-pressed', S.layer === 1);
+  for (const t in cells) {
+    const b = cells[t], x = pg.it[keyOf(t)], n = +t.slice(1);
+    b.classList.toggle('set', !!x); b.classList.toggle('sel-on', S.sel.has(t)); b.setAttribute('aria-pressed', S.sel.has(t));
+    b.setAttribute('aria-label', `${spot(t)}: ${x ? what(x) + ', channel ' + x.channel : 'nothing'}`);
+    if (t[0] === 'k') { b.lastChild.textContent = what(x) || '\u00b7'; continue; }
+    const base = pg.it[t + '.0'];                                          /* the Fire shows the normal layer's colour */
+    if (x) b.style.setProperty('--c', (n >= PADS ? RGB[5] : RGB[base ? base.colour : GREY]).join());
+    b.firstChild.textContent = what(x); b.lastChild.textContent = x ? 'ch ' + x.channel : '';
+  }
+  renderEditor(); renderFill();
+  const on = !!M.link, n = S.pages.filter((_, i) => changed(i)).length;
+  $('undo').disabled = !S.undo.length || S.busy; $('redo').disabled = !S.redo.length || S.busy;
+  $('send').disabled = !on || S.busy; $('sendall').disabled = !on || S.busy || !n; $('reload').disabled = !on || S.busy;
+  $('connect').hidden = on; for (const b of ['reload', 'sendall', 'send']) $(b).hidden = !on; $('connect').disabled = M.connecting;
+}
+
+/* ---- editor for the selection ---- */
+const field = (id, xs, f) => { const vs = new Set(xs.map(f)); $(id).value = vs.size === 1 ? [...vs][0] : ''; $(id).placeholder = vs.size > 1 ? 'mixed' : ''; };
+function options(id, map) { const s = $(id), sig = Object.keys(map).join(); if (s.dataset.sig === sig) return; s.dataset.sig = sig; s.replaceChildren(el('option', { value: '?', textContent: 'Mixed', hidden: true }), ...Object.entries(map).map(([value, textContent]) => el('option', { value, textContent }))); }
+COLOURS.forEach((c, i) => { const b = el('button', { type: 'button', title: c, ariaLabel: c }); b.style.setProperty('--c', RGB[i].join()); b.onclick = () => change(x => x.colour = i); $('fCol').append(b); });
+COLOURS.forEach((c, i) => $('gCol').append(el('option', { value: i, textContent: c })));
+
+function renderEditor() {
+  const it = S.pages[S.cur].it, ts = ordered(), all = ts.map(t => it[keyOf(t)]), xs = all.filter(Boolean), knob = isKnob();
+  $('edTitle').textContent = ts.length === 1 ? spot(ts[0]) : `${ts.length} ${knob ? 'knobs' : 'pads'} selected`;
+  options('fType', knob ? KNOB_LABEL : PAD_LABEL);
+  const types = new Set(all.map(x => x ? x.type : ''));
+  $('fType').value = types.size === 1 ? [...types][0] : '?';
+  const has = f => xs.some(f), note = xs.length && xs.every(x => x.type.startsWith('note')) && !knob;
+  $('lCh').hidden = !xs.length; $('lNum').hidden = !has(x => x.type !== 'pb');
+  $('lOn').hidden = knob ? !has(x => x.type === 'cc' || x.type === 'pb') : !has(x => x.type !== 'pc');
+  $('lOff').hidden = knob || !has(x => x.type === 'cc_hold' || x.type === 'cc_toggle');
+  $('nNum').textContent = knob ? 'CC number' : note ? 'Note' : has(x => x.type.startsWith('note')) ? 'Number' : has(x => x.type === 'pc') ? 'Program (0-127)' : 'CC number';
+  $('nOn').textContent = knob ? 'Start value' : note ? 'Velocity' : 'On value';
+  field('fCh', xs, x => x.channel); field('fNum', knob ? xs.filter(x => x.type !== 'pb') : xs, x => knob ? x.cc : note ? noteName(x.number) : x.number);
+  field('fOn', xs, x => knob ? x.start : x.on); field('fOff', xs, x => x.off);
+  const showCol = !knob && S.layer === 0 && ts.some(t => +t.slice(1) < PADS) && xs.length;
+  $('fCol').hidden = !showCol;
+  const cols = new Set(xs.map(x => x.colour)); [...$('fCol').children].forEach((b, i) => b.setAttribute('aria-pressed', cols.size === 1 && cols.has(i)));
+  $('edHelp').textContent = !knob && S.layer === 1 ? 'What it does while SHIFT is held. With nothing set, SHIFT plays the normal one.' : ts.some(t => t === 'k16' || +t.slice(1) >= PADS) ? 'Needs FLAME v0.49 or newer.' : '';
+  $('learn').textContent = M.learn ? (S.sel.size > 1 ? `Waiting for control ${M.learn.i + 1} of ${M.learn.ts.length}. Stop` : 'Move a control on your gear. Stop') : 'Learn from other gear';
+  $('learn').classList.toggle('learning', !!M.learn);
+  $('paste').disabled = !S.clip || S.clip.knob !== knob; $('copy').disabled = $('clear').disabled = !xs.length;
+}
+const blank = (t, type) => t[0] === 'k' ? { slot: +t.slice(1), type, channel: 1, cc: 1, start: type === 'pb' ? 64 : 0 }
+  : { pad: +t.slice(1), layer: S.layer, type, channel: 1, number: type.startsWith('note') ? 60 : type === 'pc' ? 0 : 20, on: type.startsWith('note') ? 100 : 127, off: 0, colour: S.layer ? GREY : 8 };
+const change = fn => edit(() => { for (const t of S.sel) { const x = S.pages[S.cur].it[keyOf(t)]; if (x) fn(x); } });
+$('fType').onchange = e => { const type = e.target.value; edit(() => { for (const t of S.sel) { const it = S.pages[S.cur].it, k = keyOf(t); if (!type) delete it[k]; else if (it[k]) { if (type === 'pb' && it[k].type !== 'pb') it[k].start = 64; it[k].type = type; } else it[k] = blank(t, type); } }); };
+function numField(id, lo, hi, parse, set) {
+  const go = v => { if (v === null || v < lo || v > hi) { if ($(id).value.trim()) say(`Use a value from ${lo} to ${hi}.`, 'bad'); return render(); } change(x => set(x, v)); };
+  $(id).onchange = () => go(parse($(id).value));
+  $(id).onkeydown = e => { const d = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (!d) return; e.preventDefault(); const v = parse($(id).value); if (v !== null) go(Math.max(lo, Math.min(hi, v + d))); };
+}
+const plain = s => /^\s*\d+\s*$/.test(s) ? +s : null;
+numField('fCh', 1, 16, plain, (x, v) => x.channel = v);
+numField('fNum', 0, 127, parseNote, (x, v) => 'cc' in x ? x.cc = v : x.number = v);
+numField('fOn', 0, 127, plain, (x, v) => 'cc' in x ? x.start = v : x.on = v);
+numField('fOff', 0, 127, plain, (x, v) => x.off = v);
+$('name').oninput = e => { const v = e.target.value.replace(/[^\x20-\x7e]/g, ''); if (v !== e.target.value) e.target.value = v; edit(() => S.pages[S.cur].name = v.trimEnd()); };
+$('name').onblur = render;
+
+const clearSel = () => edit(() => { for (const t of S.sel) delete S.pages[S.cur].it[keyOf(t)]; });
+function copy() {
+  const ts = ordered(), it = S.pages[S.cur].it, list = ts.map(t => [+t.slice(1), it[keyOf(t)]]).filter(x => x[1]);
+  if (list.length) { S.clip = structuredClone({ knob: isKnob(), list }); say(`Copied ${list.length} ${isKnob() ? 'knob' : 'pad'}${list.length > 1 ? 's' : ''}.`); render(); }
+}
+function paste() {
+  if (!S.clip || S.clip.knob !== isKnob()) return;
+  const { knob, list } = S.clip, put = (n, x) => { const y = structuredClone(x); if (knob) { y.slot = n; S.pages[S.cur].it['k' + n] = y; } else { y.pad = n; y.layer = S.layer; S.pages[S.cur].it[`p${n}.${S.layer}`] = y; } };
+  edit(() => {
+    if (list.length === 1) { for (const t of S.sel) put(+t.slice(1), list[0][1]); return; }
+    const to = +ordered()[0].slice(1), grid = !knob && list.every(([n]) => n < PADS) && to < PADS;
+    if (grid) { const r0 = Math.min(...list.map(([n]) => n >> 4)), c0 = Math.min(...list.map(([n]) => n & 15));
+      for (const [n, x] of list) { const r = (n >> 4) - r0 + (to >> 4), c = (n & 15) - c0 + (to & 15); if (r < 4 && c < 16) put(r * 16 + c, x); } }
+    else { const lo = list[0][0], end = knob ? SEL_SLOT : to < PADS ? PADS : PADS + BTNS; for (const [n, x] of list) if (n - lo + to < end) put(n - lo + to, x); }
+  });
+}
+$('copy').onclick = copy; $('paste').onclick = paste; $('clear').onclick = clearSel;
+
+/* ---- fill ---- */
+const FILL_PAD = { cc_hold: 'CCs, while held', cc_toggle: 'CCs, on / off', note: 'Notes, counting up', scale: 'Notes in a scale', pc: 'Program changes' };
+const FILL_KNOB = { cc: 'CCs', rel64: 'Relative CCs (64 \u00b1)', rel2c: "Relative CCs (2's complement)" };
+for (const s in SCALES) $('gScale').append(el('option', { value: s, textContent: s }));
+for (const [v, t] of [['octave', 'An octave'], ['3', '3 notes of the scale'], ['4', '4 notes of the scale'], ['5', '5 notes of the scale'], ['next', 'Carries on from the row below']]) $('gRow').append(el('option', { value: v, textContent: t }));
+$('gCol').value = 8;
+function fillSpec() {
+  const kind = $('gKind').value, notes = kind === 'note' || kind === 'scale', start = notes ? parseNote($('gStart').value) : plain($('gStart').value);
+  const stepV = /^\s*-?\d+\s*$/.test($('gStep').value) ? +$('gStep').value : null, ch = plain($('gCh').value);
+  if (start === null || start > 127) return { err: notes ? 'First note: a name such as C2, or 0 to 127.' : 'First number: 0 to 127.' };
+  if (ch === null || ch < 1 || ch > 16) return { err: 'Channel: 1 to 16.' };
+  if (kind !== 'scale' && !stepV) return { err: 'Count by: a whole number other than 0.' };
+  const nums = isKnob() ? ordered().map(t => +t.slice(1)) : selPads();
+  const plan = isKnob() ? { items: nums.map((n, i) => [n, start + i * stepV]).filter(x => x[1] >= 0 && x[1] <= 127) }
+    : fillPlan(nums, { start, step: stepV, scale: kind === 'scale' ? $('gScale').value : null, row: $('gRow').value, order: kind === 'scale' ? 'bottom' : $('gOrder').value });
+  return { kind, ch, start, notes, items: plan.items, skipped: nums.length - plan.items.length };
+}
+let fillWas = '';
+function renderFill() {
+  const knob = isKnob(), s = $('gKind');
+  if (s.dataset.k !== String(knob)) { s.dataset.k = knob; s.replaceChildren(...Object.entries(knob ? FILL_KNOB : FILL_PAD).map(([value, textContent]) => el('option', { value, textContent }))); }
+  const kind = s.value, notes = kind === 'note' || kind === 'scale', group = notes ? 'n' : kind === 'pc' ? 'p' : 'c';
+  if (fillWas !== group) { fillWas = group; $('gStart').value = notes ? 'C2' : kind === 'pc' ? '0' : '20'; $('gOrder').value = notes ? 'bottom' : 'top'; }
+  $('gnStart').textContent = kind === 'scale' ? 'Root note, bottom left' : notes ? 'First note' : kind === 'pc' ? 'First program' : 'First CC';
+  $('glScale').hidden = $('glRow').hidden = kind !== 'scale'; $('glStep').hidden = kind === 'scale';
+  $('glOrder').hidden = knob || kind === 'scale'; $('glCol').hidden = knob || S.layer === 1;
+  const f = fillSpec(), name = n => f.notes ? noteName(n) : f.kind === 'pc' ? 'program ' + n : 'CC ' + n;
+  $('fill').disabled = !!f.err || !f.items.length;
+  if (f.err) return $('preview').textContent = f.err;
+  const v = f.items.map(x => x[1]), lo = Math.min(...v), hi = Math.max(...v);
+  $('preview').textContent = !f.items.length ? 'Nothing in the selection can be filled this way.' :
+    `Fills ${f.items.length} ${knob ? 'knob' : 'pad'}${f.items.length > 1 ? 's' : ''}: ${name(lo)}${hi > lo ? ' to ' + name(hi) : ''} on channel ${f.ch}.` + (f.skipped ? ` Leaves ${f.skipped} as ${f.skipped > 1 ? 'they are' : 'it is'}.` : '');
+}
+for (const id of ['gKind', 'gStart', 'gStep', 'gCh', 'gScale', 'gRow', 'gOrder', 'gCol']) $(id).oninput = renderFill;
+$('fill').onclick = () => {
+  const f = fillSpec(); if (f.err) return;
+  edit(() => {
+    for (const [n, v] of f.items) {
+      const t = (isKnob() ? 'k' : 'p') + n, x = blank(t, f.kind === 'scale' ? 'note' : f.kind); x.channel = f.ch;
+      if (isKnob()) x.cc = v; else { x.number = v; if (!S.layer) x.colour = f.kind === 'scale' && $('gScale').value !== 'Chromatic' && (v - f.start) % 12 === 0 ? (+$('gCol').value === 15 ? 2 : 15) : +$('gCol').value; }
+      S.pages[S.cur].it[keyOf(t)] = x;
+    }
+  });
+};
+
+/* ---- files ---- */
+function download(name, obj) {
+  const a = el('a', { download: name, href: URL.createObjectURL(new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' })) });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); say(`Saved ${name}.`, 'good');
+}
+$('save').onclick = () => { const p = toPage(S.pages[S.cur]); download(`flame-${(p.name || 'page-' + (S.cur + 1)).replace(/[^\w-]+/g, '-').toLowerCase()}.json`, p); };
+$('saveall').onclick = () => download('flame-all-pages.json', { pages: S.pages.map((s, i) => ({ slot: i + 1, ...toPage(s) })) });
+$('open').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    if (f.size > 1e6) throw new PageError('This file is not a FLAME page file');
+    const r = parseFile(await f.text());
+    edit(() => { for (const [i, p] of r.pages) { S.pages[i ?? S.cur] = toState(p); S.touched[i ?? S.cur] = true; } }, null);
+    say(r.set ? `Opened ${r.pages.length} pages from ${f.name}.` : `Opened ${f.name} into page ${S.cur + 1}.`, 'good');
+  } catch (x) { say(`${f.name} was not opened. ${x.message}.`, 'bad'); }
+};
+
+/* ---- the Fire ---- */
+const isFlame = n => /flame|orc fw/i.test(n || '') && !/daw|fl studio|midi(in|out)[2-9]/i.test(n || '');
+const exact = n => /^(flame( seq)?|orc fw seq)$/i.test(n || '');              /* before e.g. a network copy of the port */
+const VER_MIN = 3;
+const WRONG = /firefox/i.test(navigator.userAgent) ? 'Firefox' : !navigator.requestMIDIAccess ? 'This browser' : '';
+const wrongMsg = `${WRONG} can't connect this page to the Fire. Open the same page in Chrome or Edge on a computer. You can still build pages here and save them as files.`;
+async function tryPort(out) {                                              /* says hello; the input that answers is its partner */
+  await out.open();
+  const ins = [...M.access.inputs.values()].filter(i => i.state === 'connected'), link = new FlameLink(b => out.send(b)); let from = null;
+  const hear = i => e => { if (e.data[5] === 0 && link.want) from = i; link.receive([...e.data]); };
+  const near = ins.filter(i => isFlame(i.name)), use = near.length ? near : ins, fns = use.map(i => [i, hear(i)]);
+  await Promise.all(fns.map(([i, f]) => { i.addEventListener('midimessage', f); return i.open().catch(() => {}); }));
+  try { return { link, inp: null, version: await link.hello(), get from() { return from; } }; }
+  finally { fns.forEach(([i, f]) => i.removeEventListener('midimessage', f)); }
+}
+async function connect(chosen) {
+  if (M.connecting || M.link) return;
+  M.connecting = true; render();
+  try {
+    if (WRONG) throw new FireError(wrongMsg);
+    if (!M.access) {
+      say('Asking for permission to use MIDI devices\u2026');
+      try { M.access = await navigator.requestMIDIAccess({ sysex: true }); }
+      catch { throw new FireError('The browser refused MIDI access. Allow MIDI devices for this page in its site settings, then connect again.'); }
+      M.access.onstatechange = onPorts;
+    }
+    say('Looking for the Fire\u2026');
+    const outs = [...M.access.outputs.values()].filter(o => o.state === 'connected'), tries = chosen ? outs.filter(o => o.id === chosen) : outs.filter(o => isFlame(o.name)).sort((a, b) => exact(b.name) - exact(a.name));
+    let hit = null, err = null;
+    for (const o of tries) { try { const r = await tryPort(o); if (r.from) { hit = { ...r, inp: r.from, out: o }; break; } } catch (e) { err = e; } }
+    if (!hit) {
+      $('ports').replaceChildren(el('option', { value: '', textContent: 'Try another port' }), ...outs.map(o => el('option', { value: o.id, textContent: o.name || o.id }))); $('ports').hidden = !outs.length;
+      throw new FireError(!tries.length ? 'No Fire running FLAME was found. Plug it in, or pick its port.' : err instanceof FireError ? `"${tries[0].name}" is there but did not answer. Another program may be using it, or it is not running FLAME.` : `"${tries[0].name}" could not be opened. Close any other program using it, then connect again.`);
+    }
+    if (hit.version < VER_MIN) throw new FireError('This Fire runs an older firmware without UNIVERSAL pages. Update it to FLAME v0.31 or newer.');
+    Object.assign(M, { link: hit.link, inp: hit.inp, out: hit.out, version: hit.version });
+    M.inp.onmidimessage = fromFire; $('ports').hidden = true;
+    S.fire.fill(null); await readAll();
+  } catch (e) { drop(); say(e.message, 'bad'); }
+  finally { M.connecting = false; render(); }
+}
+function drop() { if (M.inp) M.inp.onmidimessage = null; M.link = M.inp = M.out = null; S.fire.fill(null); }
+function onPorts(e) {
+  if (M.out && (e.port.id === M.out.id || e.port.id === M.inp.id) && e.port.state === 'disconnected') { drop(); say('The Fire was unplugged. Your changes are still here.', 'warn'); render(); }
+  else if (!M.link && !M.connecting && e.port.type === 'output' && e.port.state === 'connected' && isFlame(e.port.name)) setTimeout(() => connect(), 1000);
+}
+const take = (i, b) => { S.fire[i] = b; S.pages[i] = toState(decodePage(b)); S.touched[i] = false; };
+async function readAll() {
+  const mine = [];
+  for (let i = 0; i < PAGES; i++) {
+    say(`Reading page ${i + 1} of ${PAGES}\u2026`);
+    const b = await M.link.read(i), had = S.touched[i] && !sameBytes(bytesOf(i), b);
+    if (had) { S.fire[i] = b; mine.push(i + 1); } else take(i, b);
+  }
+  S.undo = []; S.redo = []; keep();
+  say(mine.length ? `Connected. Page ${mine.join(', ')} here differs from the Fire: send it, or reload to get the Fire's version.` : 'Connected. These are the pages on your Fire.', mine.length ? 'warn' : 'good');
+}
+async function work(fn) {
+  if (!M.link || S.busy) return; S.busy = true; render();
+  try { await fn(); } catch (e) { say(e instanceof FireError ? `Not finished: ${e.message}.` : `Something went wrong: ${e.message}`, 'bad'); }
+  finally { S.busy = false; render(); }
+}
+async function sendPages(list) {
+  await work(async () => {
+    const jobs = list.map(i => ({ i, b: bytesOf(i) })), info = await M.link.list();
+    const moved = jobs.filter(({ i }) => S.fire[i] && (info.pages[i].len !== S.fire[i].length || info.pages[i].sum !== pageSum(S.fire[i]))).map(j => j.i + 1);
+    if (moved.length && !await confirmBox('Changed on the Fire', `Page ${moved.join(', ')} was edited on the Fire after it was read here. Sending replaces those edits.`, 'Replace them')) return say('Nothing was sent.', 'warn');
+    const total = info.used + jobs.reduce((a, j) => a + j.b.length - info.pages[j.i].len, 0);
+    if (total > info.budget) throw new FireError(`all 8 pages together would take ${total} bytes and the Fire has room for ${info.budget}. Clear some pads and send again`);
+    jobs.sort((x, y) => (x.b.length - info.pages[x.i].len) - (y.b.length - info.pages[y.i].len));     /* pages that shrink make room first */
+    for (const { i, b } of jobs) {
+      say(`Sending page ${i + 1}\u2026`);
+      try { await M.link.write(i, b); }
+      catch (e) {
+        if (e.code === 5 && needs049(decodePage(b))) throw new FireError(`page ${i + 1} uses mute buttons, SELECT or relative knobs, which need FLAME v0.49 or newer`);
+        throw new FireError(`page ${i + 1}: ${e.message}`, e.code);
+      }
+      S.fire[i] = b; S.touched[i] = !sameBytes(bytesOf(i), b);             /* edited here while it was being sent: still changed */
+    }
+    keep(); say(jobs.length === 1 ? `Page ${jobs[0].i + 1} is on the Fire and checked.` : `${jobs.length} pages are on the Fire and checked.`, 'good');
+  });
+}
+$('connect').onclick = () => connect();
+$('ports').onchange = e => { if (e.target.value) connect(e.target.value); };
+$('send').onclick = () => sendPages([S.cur]);
+$('sendall').onclick = () => sendPages(S.pages.map((_, i) => i).filter(changed));
+$('reload').onclick = () => work(async () => {
+  const i = S.cur;
+  if (changed(i) && !await confirmBox('Drop your changes?', `Page ${i + 1} goes back to what is on the Fire. You can undo this.`, 'Reload page')) return;
+  const b = await M.link.read(i); edit(() => take(i, b), null); say(`Page ${i + 1} was read from the Fire.`, 'good');
+});
+
+/* light up whatever is played on the Fire */
+function flash(t) { const b = cells[t]; b.classList.add('hit'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('hit'), 160); }
+function fromFire(e) {
+  const d = [...e.data]; if (d[0] === 0xF0) return M.link && M.link.receive(d);
+  const kind = d[0] & 0xF0, ch = (d[0] & 15) + 1; if (d[0] >= 0xF0 || kind === 0x80 || (kind === 0x90 && !d[2])) return;
+  for (const [k, x] of Object.entries(S.pages[S.cur].it)) {
+    if (x.channel !== ch || (k[0] === 'p' && x.layer !== S.layer)) continue;
+    const same = 'cc' in x ? (x.type === 'pb' ? kind === 0xE0 : kind === 0xB0 && x.cc === d[1])
+      : x.number === d[1] && (x.type.startsWith('note') ? kind === 0x90 : x.type === 'pc' ? kind === 0xC0 : kind === 0xB0);
+    if (same) flash(k.split('.')[0]);
+  }
+}
+
+/* ---- learn: selected pads / knobs take what other gear sends, one after another ---- */
+function stopLearn() { if (!M.learn) return; for (const [i, f] of M.learn.on) i.removeEventListener('midimessage', f); M.learn = null; }
+$('learn').onclick = async () => {
+  if (M.learn) { stopLearn(); return render(); }
+  try { if (!navigator.requestMIDIAccess) throw 0; if (!M.access) { M.access = await navigator.requestMIDIAccess({ sysex: true }); M.access.onstatechange = onPorts; } }
+  catch { return say('This browser cannot use MIDI devices, or MIDI access was refused.', 'bad'); }
+  const ins = [...M.access.inputs.values()].filter(i => i.state === 'connected' && !/flame|orc fw/i.test(i.name || ''));
+  if (!ins.length) return say('No other MIDI gear is connected to this computer.', 'warn');
+  M.learn = { ts: ordered(), i: 0, last: '', on: ins.map(i => [i, onLearn]) };
+  ins.forEach(i => i.addEventListener('midimessage', onLearn)); ins.forEach(i => i.open().catch(() => {}));
+  render();
+};
+function onLearn(e) {
+  const L = M.learn, d = e.data; if (!L || d[0] >= 0xF0) return;
+  const kind = d[0] & 0xF0, ch = (d[0] & 15) + 1, t = L.ts[L.i], knob = t[0] === 'k';
+  const type = kind === 0xB0 ? 'cc' : kind === 0x90 && d[2] ? 'note' : kind === 0xC0 ? 'pc' : kind === 0xE0 ? 'pb' : null;
+  if (!type || (knob ? type !== 'cc' && type !== 'pb' : type === 'pb')) return;
+  const id = [type, ch, type === 'pb' ? 0 : d[1]].join(); if (id === L.last) return; L.last = id;      /* a turned knob sends many */
+  edit(() => {
+    const it = S.pages[S.cur].it, k = keyOf(t), old = it[k];
+    const want = knob ? (type === 'cc' && old && old.type !== 'pb' ? old.type : type) : type === 'cc' ? (old && old.type.startsWith('cc') ? old.type : 'cc_hold') : type === 'note' && old && old.type.startsWith('note') ? old.type : type;
+    const x = blank(t, want); if (old) { if (!knob) x.colour = old.colour; if (old.type === want) Object.assign(x, old); }
+    x.channel = ch; if (knob) { if (type === 'cc') x.cc = d[1]; } else x.number = d[1];
+    it[k] = x;
+  });
+  flash(t); if (++L.i >= L.ts.length) { stopLearn(); say('Learned.', 'good'); }
+  render();
+}
+
+/* ---- keys and buttons ---- */
+$('layer0').onclick = () => { stopLearn(); S.layer = 0; render(); }; $('layer1').onclick = () => { stopLearn(); S.layer = 1; render(); };
+$('undo').onclick = () => step(S.undo, S.redo); $('redo').onclick = () => step(S.redo, S.undo);
+addEventListener('keydown', e => {
+  if (/INPUT|SELECT/.test(e.target.tagName) || $('dlg').open) return;
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? step(S.redo, S.undo) : step(S.undo, S.redo); }
+  else if (mod && k === 'y') { e.preventDefault(); step(S.redo, S.undo); }
+  else if (mod && k === 'c' && !String(getSelection())) copy();
+  else if (mod && k === 'v') paste();
+  else if (mod && k === 'a') { e.preventDefault(); stopLearn(); S.sel = new Set(range('p0', 'p63')); S.anchor = 'p0'; render(); }
+  else if (k === 'delete' || k === 'backspace') { e.preventDefault(); clearSel(); }
+  else if (k.startsWith('arrow') && e.target.closest('.device')) {
+    const t = Object.keys(cells).find(c => cells[c] === e.target), n = +t.slice(1), d = { arrowleft: -1, arrowright: 1, arrowup: -16, arrowdown: 16 }[k];
+    let m = n + d;
+    if (t[0] === 'k') m = Math.abs(d) === 1 && m >= 0 && m <= 16 ? m : n;
+    else if (n >= PADS) m = Math.max(PADS, Math.min(PADS + 3, n + (d === 16 ? 1 : d === -16 ? -1 : 0)));
+    else if (m < 0 || m >= PADS || (Math.abs(d) === 1 && m >> 4 !== n >> 4)) m = n;
+    e.preventDefault(); pick(t[0] + m, e.shiftKey ? 'range' : ''); cells[t[0] + m].focus();
+  }
+});
+
+restore(); render(); if (WRONG) say(wrongMsg, 'warn');
+if (!WRONG) navigator.permissions?.query({ name: 'midi', sysex: true }).then(p => { if (p.state === 'granted') connect(); }).catch(() => {});
+</script>
+</body>
+</html>

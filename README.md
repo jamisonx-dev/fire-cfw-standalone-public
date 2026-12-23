@@ -156,6 +156,13 @@ v0.39 (2026-11-13, on the author's Fire, from that release's files):
 
 The scripts are in [`installer/`](installer/) if you want to read them first (plain text).
 
+## Setting up UNIVERSAL pages on a computer
+
+The [page editor](https://jamisonx-dev.github.io/fire-cfw-standalone-public/page-editor/) is a web page that maps the pads,
+knobs, SELECT and mute buttons of the 8 UNIVERSAL pages and stores them on the Fire. Open it in Chrome or Edge on a computer
+with the Fire plugged in; there is nothing to install. It can fill a block of pads at once, learn from other MIDI gear, and
+save pages as files to share. More in [page-editor/README.md](page-editor/README.md).
+
 ## What's new in v0.49c (2026-12-14, since v0.49b)
 
 - **STEP works in the song editor** ([issue 7](https://github.com/jamisonx-dev/fire-cfw-standalone-public/issues/7)):
