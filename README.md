@@ -63,6 +63,7 @@
 - send your chained patterns to song mode by pressing the SELECT encoder at the end
 
 *song mode* 
+(press PATTERN/SONG)
 - place however many patterns together along the top row, up to 16
 - each of those is freely and easily switchable to another pattern via the two rows below it. 
 - bottom left pad row controls how many bars a pattern plays for (up to 8)
