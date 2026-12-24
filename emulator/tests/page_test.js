@@ -1,7 +1,8 @@
 // The page's controls, in a browser: serve this folder, open index.html, then in the console:
 //   await (0, eval)(await (await fetch("tests/page_test.js")).text())
-// It clears what this browser has saved for the page.
+// It ERASES what this browser has saved for the page, so it only runs on a copy served from this computer.
 (async () => {
+  if (!["localhost", "127.0.0.1"].includes(location.hostname)) return "REFUSED: this test erases saved patterns; run it on a local copy, not on " + location.hostname;
   const out = [], check = (c, w) => out.push((c ? "ok    " : "FAIL  ") + w), $ = i => document.getElementById(i), nap = ms => new Promise(r => setTimeout(r, ms));
   window.confirm = () => true; const F = () => rig[0];
   const key = (t, code, k = "") => (document.activeElement && document.activeElement !== document.body ? document.body : document.body).dispatchEvent(new KeyboardEvent(t, { code, key: k, bubbles: true, cancelable: true }));
@@ -10,6 +11,7 @@
   const pad = (f, r, c) => f.els[(7 - ((r * 16 + c) >> 3)) * 8 + (r * 16 + c) % 8][0], K = (r, c) => +pad(F(), r, c).dataset.k, held = () => [...F().down.keys()].sort((a, b) => a - b).join();
   const btn = t => [...document.querySelectorAll("#kmode button")].find(b => b.dataset.m === t).click();
   if (rig.length > 1) while (rig.length > 1) rig[1].rm.click();
+  for (const n of [2, 3, 4]) localStorage.removeItem("flame-emulator-flash-" + n);
   [...document.querySelectorAll(".name button")].find(b => b.textContent === "Erase everything").click(); await nap(700);
   // keyboard
   btn("padL"); key("keydown", "Digit1"); key("keydown", "Comma"); check(held() === [K(0, 0), K(3, 7)].sort((a, b) => a - b).join(), "keys 1 and , hold the corners of pads 1-8"); key("keyup", "Digit1"); key("keyup", "Comma"); check(held() === "", "and let go");
@@ -37,7 +39,7 @@
   $("teach").click(); teach(pad(F(), 1, 1), [0x99, 40, 90], [0x89, 40, 0]); teach(F().knobs[0], [0xB0, 20, 50], [0xB0, 20, 51], [0xB0, 20, 52], [0xB0, 20, 53]); teach(F().knobs[1], ...Array(4).fill([0xB0, 21, 65])); teach(F().knobs[2], ...Array(4).fill([0xB0, 22, 1])); teach(F().els[66][0], [0xB0, 64, 127]); $("teach").click();
   send(0x99, 40, 90); check(held() === "" + K(1, 1), "a MIDI note works the pad it was given"); send(0x99, 40, 0); check(held() === "", "note off lets go");
   const turned = (k, ...m) => { const a = F().rot[k]; for (const x of m) send(...x); return Math.round((F().rot[k] - a) / 5.6); };
-  check(turned(0, [0xB0, 20, 60], [0xB0, 20, 64], [0xB0, 20, 62]) === 2, "a position knob: 60, 64, 62 = 2 steps right"); check(turned(1, [0xB0, 21, 66], [0xB0, 21, 63]) === 1, "a 64-centred step knob: +2, -1"); check(turned(2, [0xB0, 22, 127], [0xB0, 22, 126]) === -3, "a two's complement step knob: -1, -2");
+  check(turned(0, [0xB0, 20, 54], [0xB0, 20, 58], [0xB0, 20, 56]) === 3, "a position knob goes on from where it was assigned: 53 to 54, 58, 56 = 3 steps right"); check(turned(1, [0xB0, 21, 66], [0xB0, 21, 63]) === 1, "a 64-centred step knob: +2, -1"); check(turned(2, [0xB0, 22, 127], [0xB0, 22, 126]) === -3, "a two's complement step knob: -1, -2");
   heard.length = 0; send(0xB0, 64, 127); send(0xB0, 64, 0); await nap(700); check(heard.some(h => h[2] === 36), "a pedal given PLAY starts the beat"); 
   $("mout").value = "o"; $("mout").onchange(); await nap(600); check(sent.some(b => b[0] === 0x99), "notes go out to the chosen MIDI output"); $("mout").value = ""; $("mout").onchange(); tap("Escape"); await nap(150);
   $("teach").click(); ptr(pad(F(), 1, 1), "pointerdown"); tap("Delete"); $("teach").click(); send(0x99, 40, 90); check(held() === "", "Delete forgets a control's MIDI"); send(0x89, 40, 0);
