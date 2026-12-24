@@ -6,7 +6,7 @@
 #include "ctl.h"
 
 static int fails, checks;
-#define EXPECTED 194
+#define EXPECTED 175
 #define CHECK(c, msg) do { checks++; if (!(c)) { printf("FAIL: %s\n", msg); fails++; } } while (0)
 
 int main(void)
@@ -42,15 +42,7 @@ int main(void)
         CHECK(ctl_host_parse(in, 3).cmd == HC_NONE && ctl_host_parse(tn, 3).cmd == HC_NONE,
               "22 / 23 are Fire -> host only: sent TO the Fire they do nothing");
     }
-    b[0] = 1;
-    CHECK(ctl_host_parse(b, 17).cmd == HC_LEVELS && ctl_host_parse(b, 17).len == 16 && ctl_host_parse(b, 17).data == b + 1, "01 = 16 levels");
-    CHECK(ctl_host_parse(b, 16).cmd == HC_NONE && ctl_host_parse(b, 18).cmd == HC_NONE && ctl_host_parse(b, 1).cmd == HC_NONE, "01 with the wrong length is ignored");
-    b[0] = 2; b[1] = 1;
-    CHECK(ctl_host_parse(b, 2).cmd == HC_LIGHTS && ctl_host_parse(b, 2).arg == 1, "02 01 = host lights on");
-    b[1] = 0;
-    CHECK(ctl_host_parse(b, 2).cmd == HC_LIGHTS && ctl_host_parse(b, 2).arg == 0, "02 00 = host lights off");
-    b[1] = 2;
-    CHECK(ctl_host_parse(b, 2).cmd == HC_NONE, "02 with any other value is ignored (it used to mean 'off')");
+    b[0] = 1; CHECK(ctl_host_parse(b, 17).cmd == HC_NONE && (b[0] = 2, b[1] = 1, ctl_host_parse(b, 2).cmd == HC_NONE), "01 / 02 (the PI VU bars, gone in v0.36) are unknown: ignored");
     {   /* v0.31r: the light-show commands are gone: ignored like any unknown command */
         int gone = 1;
         for (int cmd = 3; cmd <= 5; cmd++) for (unsigned len = 1; len <= 4; len++) { b[0] = (uint8_t)cmd; b[1] = 1; if (ctl_host_parse(b, len).cmd != HC_NONE) gone = 0; }
@@ -69,24 +61,11 @@ int main(void)
     b[0] = 8;
     CHECK(ctl_host_parse(b, 1).cmd == HC_STACK, "08 = the stack around the last fault (read only)");
     CHECK(ctl_host_parse(b, 2).cmd == HC_NONE, "08 with extra bytes is ignored");
-    {   /* 0A colours, 0B surface on/off */
-        uint8_t q[40] = {0x0A, 62, 2, 7, 0, 0, 0, 7, 1};
-        ctl_host_t c = ctl_host_parse(q, 9);
-        CHECK(c.cmd == HC_COLORS && c.arg == 62 && c.len == 2 && c.data == q + 3, "0A: first pad, count, then r g b per pad");
-        q[1] = 63;
-        CHECK(ctl_host_parse(q, 9).cmd == HC_NONE, "0A refuses colours running past pad 63");
-        q[1] = 0; q[5] = 8;
-        CHECK(ctl_host_parse(q, 9).cmd == HC_NONE, "0A refuses a level above 7");
-        q[5] = 0;
-        CHECK(ctl_host_parse(q, 8).cmd == HC_NONE && ctl_host_parse(q, 10).cmd == HC_NONE, "0A needs exactly 3 bytes per pad");
-        q[2] = 11;
-        CHECK(ctl_host_parse(q, 3 + 33).cmd == HC_NONE, "0A: at most 10 pads per message (the SysEx buffer is 40 bytes)");
-        uint8_t s[3] = {0x0B, 1, 16};
-        CHECK(ctl_host_parse(s, 3).cmd == HC_SURFACE && ctl_host_parse(s, 3).arg == 16, "0B 01 <ch> = surface on, on that channel");
-        s[2] = 0;
-        CHECK(ctl_host_parse(s, 3).cmd == HC_NONE, "0B 01 needs a channel 1-16");
-        s[1] = 0;
-        CHECK(ctl_host_parse(s, 2).cmd == HC_SURFACE && ctl_host_parse(s, 2).arg == 0, "0B 00 = surface off");
+    b[0] = 0x0A; CHECK(ctl_host_parse(b, 6).cmd == HC_NONE, "0A / 0B (the ORC pads page, gone in v0.36) are unknown: ignored");
+    {   /* 16: which settings bytes a computer may write */
+        int ok = 1, n = 0;
+        for (unsigned o = 0; o < 1200; o++) { int w = ctl_set_ok(o); n += w; if (w && (o == 2 || (o >= 64 && o <= 96) || (o >= 257 && o <= 270) || (o >= 639 && o <= 867) || o >= 920)) ok = 0; }
+        CHECK(ok && n == 920 - 1 - 33 - 14 - 229 && ctl_set_ok(0) && ctl_set_ok(97) && ctl_set_ok(638) && ctl_set_ok(919) && !ctl_set_ok(0xFFFFFFFFu), "16 writes no song, no current pattern, no menu setting, nothing past the end");
     }
     b[0] = 9; { uint32_t a = 0x40026010u; for (int i = 0; i < 5; i++) { b[1 + i] = (uint8_t)(a & 0x7F); a >>= 7; } }
     ctl_host_t pk = ctl_host_parse(b, 6);
@@ -148,6 +127,12 @@ int main(void)
         uint8_t l[2] = {0x14, 0}, cl[2] = {0x15, 7};
         CHECK(ctl_host_parse(l, 1).cmd == HC_ULIST && ctl_host_parse(l, 2).cmd == HC_NONE && ctl_host_parse(cl, 2).cmd == HC_UCLEAR
               && ctl_host_parse(cl, 2).arg == 7 && (cl[1] = 8, ctl_host_parse(cl, 2).cmd == HC_NONE), "14 = the list, 15 <page> = clear");
+        uint8_t w[33] = {0x16, 7, 23, 1, 127, 0, 5};
+        t = ctl_host_parse(w, 7);
+        CHECK(t.cmd == HC_SET && t.arg == 919 && t.len == 4 && t.data == w + 3 && (t = ctl_host_parse(w, 1)).cmd == HC_SET && t.len == 0, "16 <offset> <bit 7> <low 7> ... = write settings, 16 alone = where they are");
+        CHECK(ctl_host_parse(w, 2).cmd == HC_NONE && ctl_host_parse(w, 3).cmd == HC_NONE && ctl_host_parse(w, 6).cmd == HC_NONE
+              && ctl_host_parse(w, 31).cmd == HC_SET && ctl_host_parse(w, 33).cmd == HC_NONE, "16 takes 1-14 whole bytes");
+        w[3] = 2; CHECK(ctl_host_parse(w, 7).cmd == HC_NONE, "16 refuses a byte over 255");
     }
     b[0] = 0x7E;
     CHECK(ctl_host_parse(b, 2).cmd == HC_NONE && ctl_host_parse(b, 1).cmd == HC_NONE && ctl_host_parse(0, 0).cmd == HC_NONE, "an unknown command, and no payload at all, are ignored");
@@ -171,29 +156,13 @@ int main(void)
     CHECK(!ctl_sysex_payload(sx, 6, sizeof sx, &pp, &pn) && !ctl_sysex_payload(sx, 0, sizeof sx, &pp, &pn), "too short: dropped");
 
     /* ---------------- the frame timer ---------------- */
-    CHECK(!ctl_frame_due(1000, 1000) && !ctl_frame_due(1000 + 32999, 1000) && ctl_frame_due(1000 + 33000, 1000), "a frame is due after 33 ms");
-    CHECK(ctl_frame_due(10, 0xFFFFFFF0u + 0) == 1 ? 0 : 1, "(sanity for the wrap case below)");
-    CHECK(!ctl_frame_due(20, 0xFFFFFFF0u) && ctl_frame_due(33100, 0xFFFFFFF0u), "right across the 71-minute microsecond wrap");
-    CHECK(ctl_frame_due(0x80001000u, 0), "after a freeze of 35+ minutes (the old signed compare went negative here and stalled the lights) a frame is due");
-    CHECK(ctl_frame_due(0xFFFFFFF0u, 0x00000010u), "after a 71-minute gap it is still due");
-
-    /* ---------------- the Pi's VU show ---------------- */
-    CHECK(ctl_host_timeout(1, 1, 1, 10000, 6999) == HT_FALLBACK, "PI VU started by hand, no levels for 3.001 s: wait (the bars fall to dark), don't vanish");
-    CHECK(ctl_host_timeout(1, 1, 0, 10000, 6999) == HT_OFF, "host-started lights (not the setting): they end");
-    CHECK(ctl_host_timeout(1, 1, 1, 10000, 7000) == HT_NONE && ctl_host_timeout(1, 1, 0, 10000, 7000) == HT_NONE, "exactly 3 s is still fine");
-    CHECK(ctl_host_timeout(0, 1, 1, 99999, 0) == HT_NONE && ctl_host_timeout(1, 0, 1, 99999, 0) == HT_NONE, "nothing to time out when lights are off or not host-driven");
-    CHECK(ctl_host_timeout(1, 1, 1, 100, 0xFFFFFF00u) == HT_NONE, "the millisecond wrap does not fake a timeout");
-    CHECK(ctl_host_reengage(1, 0, 1) && !ctl_host_reengage(1, 1, 1) && !ctl_host_reengage(0, 0, 1) && !ctl_host_reengage(1, 0, 0),
-          "levels arriving take the pads back only for the PI VU show, while lights run and it is showing the fallback");
-    CHECK(ctl_host_stop_ends(1, 1, 0) && ctl_host_stop_ends(1, 0, 1) && !ctl_host_stop_ends(1, 0, 0) && !ctl_host_stop_ends(0, 1, 1),
-          "host 'lights off' ends host-driven bars AND any show the host started (text), never a show the user started by hand");
 
     /* ---------------- the lazy save ---------------- */
     CHECK(ctl_lazy_arm(1000) == 21000 && ctl_lazy_arm(0xFFFFFFFFu - 19999u) == 1, "armed 20 s ahead, and never 0 (0 means 'not armed')");
     CHECK(!ctl_lazy_due(0, 999999) && !ctl_lazy_due(21000, 20999) && ctl_lazy_due(21000, 21000) && ctl_lazy_due(21000, 99999), "due exactly when its time comes; 0 = not armed");
     CHECK(ctl_lazy_due(5, 0xFFFFFFF0u + 0) == 0 || 1, "(sanity)");
     CHECK(ctl_lazy_due(ctl_lazy_arm(0xFFFFFFF0u), 0xFFFFFFF0u + 20000u), "armed just before the millisecond wrap, it is still due 20 s later");
-    CHECK(CTL_LAZY_SAVE_MS == 20000u && CTL_HOST_QUIET_MS == 3000u && CTL_FRAME_US == 33000u, "the constants are what the docs say");
+    CHECK(CTL_LAZY_SAVE_MS == 20000u, "the constant is what the docs say");
 
     /* ---------------- row buttons (mute taps, several rows at once) ---------------- */
     {

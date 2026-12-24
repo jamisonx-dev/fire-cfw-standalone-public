@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 const core = html.slice(html.indexOf('/* ==== CORE'), html.indexOf('/* ==== END CORE'));
-const C = new Function(core + '; return {encodePage,decodePage,parseFile,fillPlan,FlameLink,FireError,PageError,noteName,parseNote,pageSum,emptyPage,PAD_TYPES,KNOB_TYPES,MAX_LEN,needs049};')();
+const C = new Function(core + '; return {encodePage,decodePage,parseFile,fillPlan,FlameLink,FireError,PageError,noteName,parseNote,pageSum,emptyPage,PAD_TYPES,KNOB_TYPES,MAX_LEN,needs049,decodeSettings,setSetting,canSet,makeBackup,BUILDS};')();
 const { FakeFire } = require('./fake_fire.js');
 let seed = 7; const rnd = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff, Math.floor(seed / 65536) % n);
 let n = 0; const T = async (name, f) => { await f(); n++; console.log('ok ', name); };
@@ -44,6 +44,32 @@ const fails = async (p, re) => { let e = null; try { await p; } catch (x) { e = 
     f = new FakeFire({ busyEvery: 1 }); await fails(link(f).write(0, b), /busy/);
     f = new FakeFire(); const l = link(f); for (let i = 0; i < 4; i++) await l.write(i, b); await fails(l.write(4, b), /no room/);
   });
+  await T('the settings are read, and backed up to a file that opens again', async () => {
+    const b = FakeFire.blank(); b[0] = 0x2C; b[1] = 1; b[919] = 200;     /* 300 BPM: both bytes, and a last byte over 127 */
+    const f = new FakeFire({ settings: b }), l = link(f), r = await l.settings();
+    assert.deepEqual(r, { version: 'v0.51', build: 'cb2cf728', bytes: b }); assert(f.log.every(c => c === 9), 'only reads');
+    const page = C.decodePage(C.encodePage(rndPage(40))), pages = Array.from({ length: 8 }, () => page), d = C.parseFile(JSON.stringify(C.makeBackup(r, pages)));
+    assert.deepEqual(d.settings.bytes, b); assert.equal(d.settings.data.tempo, 300); assert.deepEqual(d.pages.map(p => p[1]), pages);
+    const bad = C.makeBackup(r, pages); bad.settings.raw = bad.settings.raw.slice(2); assert.throws(() => C.parseFile(JSON.stringify(bad)), C.PageError);
+  });
+  await T('an unknown build is refused before its memory is read', async () => { const f = new FakeFire({ build: '12345678' }); await fails(link(f).settings(), /does not know/); assert.equal(f.log.length, C.BUILDS.length * 5); });
+  await T('changed settings are written, read back and compared; the rest is left alone', async () => {
+    const f = new FakeFire({ version: 12, build: '12345678' }), l = link(f), was = await l.settings(null, 12); let b = was.bytes;
+    for (const [p, v] of [['tempo', 299], ['tracks.31.colour', 7], ['tracks.20.volume', 3], ['slots.7', [60, 64, 67, 71]]]) b = C.setSetting(b, p, v);
+    const want = b.flatMap((v, o) => v !== was.bytes[o] ? [[o, v]] : []), r = await l.saveSettings([...want, [2, 9], [640, 9]], 12);
+    assert.equal(r.bad, 0); assert.deepEqual(r.bytes, b); assert.equal(C.decodeSettings(r.bytes).tempo, 299); assert.deepEqual(C.decodeSettings(r.bytes).slots[7], [60, 64, 67, 71]);
+    f.stuck = true; assert.equal((await l.saveSettings([[0, 100]], 12)).bad, 1);
+  });
+  await T('a new Fire\'s settings are its defaults', () => {
+    const d = C.decodeSettings(FakeFire.blank()), t = n => d.tracks.find(x => x.name === n);
+    assert.equal(d.tracks.map(x => x.name).join(' ').slice(-31), 'T23 T24 M1 M2 M3 M4 M5 M6 M7 M8'.slice(-31)); assert.equal(d.tracks.length, 32);
+    assert.deepEqual([t('T1').number, t('T16').number, t('T17').number, t('T1').channel, t('T17').channel, t('M8').channel, t('T1').volume], [36, 63, 60, 10, 10, 8, 127]);
+    assert.deepEqual(d.knobs.STEP.map(k => k.cc ?? k.does), ['swing', 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]); assert.deepEqual(d.knobs.DRUM, d.knobs.STEP);
+    assert.deepEqual(d.groups.map(g => g.channel), [10, 1, 2, 3, 4, 5, 6, 7]); assert.equal(d.key + ' ' + d.scale, 'C Major');
+    assert.deepEqual(d.keyboards.map(k => k.track + ' ' + k.octave), ['M2 5', 'M3 4', 'M4 3', 'M5 2']); assert.equal(d.faders.length, 16);
+    assert.equal(C.decodeSettings(FakeFire.blank().slice(0, 868)).partColours, null);
+    for (const x of [[], Array(920).fill(0), Array(920).fill(255)]) assert.throws(() => C.decodeSettings(x), C.PageError);
+  });
   if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(vec.map(p => ({ page: p, bytes: C.encodePage(p) }))));
-  console.log(`${n} OK`); if (n !== 9) process.exit(1);
+  console.log(`${n} OK`); if (n !== 12) process.exit(1);
 })().catch(e => { console.error('FAILED', e); process.exit(1); });

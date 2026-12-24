@@ -82,7 +82,7 @@
 __attribute__((used)) static const char BUILD_TAG[] = "ORCBUILD=" BUILD_ID_STR;
 /* The release name BROWSER > About shows (v0.35, 2026-11-12: a tester's photo of that page says which build they run).
    Bump it with every release; the build id above changes by itself. */
-#define FW_VERSION "v0.51"
+#define FW_VERSION "v0.51a"
 #include <math.h>
 #include <stddef.h>
 
@@ -400,6 +400,8 @@ _Static_assert(TRACKS == ST_TRACKS && DTRACKS == ST_MEL_FIRST && DTRACKS + MTRAC
                && PATTERNS == ST_PATTERNS && MAXSTEPS == ST_MAXSTEPS, "steps.h sizes");
 _Static_assert(ST_REC_HDR + ST_POOL <= S2_MAX_RECORD, "a pattern must fit one save record");
 _Static_assert(sizeof(global_t) == 920,"global_t changed size: only APPEND fields (older saves zero-fill)");
+_Static_assert(offsetof(global_t, cur_pat) == 2 && offsetof(global_t, song_on) == 64 && offsetof(global_t, kb_track) == 97 && offsetof(global_t, lt_init) == 257
+               && offsetof(global_t, pat_col) == 271 && offsetof(global_t, song_cur) == 639 && offsetof(global_t, trk_col) == 868 && CTL_G_END == 920, "ctl_set_ok's ranges");
 static global_t G;
 /* v0.39s: a checksum of what the newest global record holds (skip identical saves); was a 568-byte copy of it. FNV-1a
    over every byte (padding included, as memcmp compared): a change it misses is a 1 in 4 billion chance, and costs
@@ -645,7 +647,7 @@ static bool save_forced_run;                        /* the running save was a fo
 static uint32_t save_lazy_due;                      /* settings changed while stopped: saved when this is due (0 = none) */
 static uint8_t saves_global;                        /* settings records written since boot (mod 128; host status 07) */
 
-/* the PI VU bars + the BROWSER menu (state; the code is below, after the text helpers) */
+/* the BROWSER menu (state; the code is below, after the text helpers) */
 /* v0.36: the PI VU bars are gone (the owner 2026-11-12, to make room for DAW mode; orc1-firevu was already off). The
    G.lt_* save bytes stay where they are (the save layout never changes) and are simply unused. */
 static bool menu_on, menu_edit;
@@ -2027,14 +2029,7 @@ static void fmt_int(char *o, int v) { char t[12]; int n = 0; if (v < 0) { *o++ =
 static char *cat(char *o, const char *str) { while (*str) *o++ = *str++; *o = 0; return o; }
 static char *cat_int(char *o, int v) { fmt_int(o, v); return o + strlen(o); }
 
-/* ---------- the PI VU bars + the BROWSER menu ----------
-   PI VU: the pads show the Pi's audio as 16 bars instead of the steps. They start by hand (menu: Start Pi VU) or when
-   the host asks (02 01); nothing starts them by itself. The first touch of any pad, button or knob only ends them (it is
-   not also an edit); SHIFT, ALT, PLAY, STOP and BROWSER (the menu) work as usual. Started by hand, they wait through a
-   quiet Pi (the bars fall to dark, then come back with the levels); started by the host, its silence ends them.
-   v0.31r: the light SHOWS that used to live here are gone (lights.h).
-   A frame is drawn 2 columns at a time, only when the next step is not about to be due (the rule a
-   flash write follows), and committed to the LEDs when all 16 columns are done. */
+/* ---------- the BROWSER menu ---------- */
 
 static void saver_start(void);                      /* (save / load section, below) */
 static bool save_paint_only;                        /* v0.38b: this run writes paintings (v0.39: and the crash record) only:
@@ -4416,20 +4411,22 @@ static void crash_load(crash_info_t *ci)
 static uint8_t sx[40];
 static unsigned sx_len;
 static bool sx_on;
+static void g_fix(void);
 
 /* Host protocol (the Pi -> the Fire). SysEx, the non-commercial id 7D, then "ORC" and a command:
      F0 7D 4F 52 43 <cmd> <data...> F7
      00                hello: the Fire answers F0 7D 4F 52 43 00 <version> F7 (so a host can find it)
-     01 / 02           (the PI VU bars' levels / on-off until v0.35: accepted and ignored since v0.36)
+     01 / 02           (the PI VU bars until v0.35: ignored like any unknown command)
      03 / 04 / 05      (light speed / a show / scrolling text until v0.31: ignored like any unknown command)
      06 [1]            the last crash on record (cause, PC, LR, stage ...: crash.h); 06 01 also clears it
      0D <0-31>         queue a pattern (song mode: a slot) for the next bar, like PATTERN up / down (v0.30, ctl.h)
      0E <0|1>          bar messages (0F, Fire -> host) off / on; off at power-on (v0.30, ctl.h)
      10-15             UNIVERSAL pages (v0.31): write (begin / chunk / commit), read, list, clear (ctl.h, uni.h, USER_GUIDE)
+     16                the settings (v0.51a): where they are, and write bytes of them
      1A-1E             (the Pi's DAW page, v0.31d-v0.50: gone in v0.51, ignored)
    Anything else is ignored. 07-0C: USER_GUIDE "The host protocol". Version 2 = v0.30 (0D / 0E / 0F), 3 = v0.31 (10-15),
    5 = v0.31d (1A-1E; 4 was the rolled-back v0.32's 18 / 19 and is never used). */
-#define HOST_VERSION 11                             /* 11 = v0.51: 1A-1E gone; 10 = v0.49b: host mode's presses / colours / screen on port 3 (Akai's protocol), 22 / 23 gone; 9 = v0.34: the short LED slot (about 200 brightness steps), + 25; 8 = v0.33: + 21-24 ORC mode (hostm.h); 7 = v0.31r: + 20 remote input; 03 / 04 / 05 (light shows) gone */
+#define HOST_VERSION 12                             /* 12 = v0.51a: + 16 settings; 11 = v0.51: 1A-1E gone; 10 = v0.49b: host mode's presses / colours / screen on port 3 (Akai's protocol), 22 / 23 gone; 9 = v0.34: the short LED slot (about 200 brightness steps), + 25; 8 = v0.33: + 21-24 ORC mode (hostm.h); 7 = v0.31r: + 20 remote input; 03 / 04 / 05 (light shows) gone */
 #ifdef CRASH_TEST
 static void __attribute__((noinline)) bench_smash(void)   /* overruns its own buffer: the canary must catch it */
 {
@@ -4474,9 +4471,6 @@ static void __attribute__((noinline)) host_cmd(const uint8_t *p, unsigned n)
             tud_midi_stream_write(0, R, sizeof R);
         }
         break;
-    case HC_LEVELS:                                 /* 01 / 02: the PI VU bars (gone in v0.36): ignored */
-    case HC_LIGHTS:
-        break;
     /* 03 / 04 / 05 (light speed, a show, scrolling text) are gone since v0.31r: ignored like any unknown command */
     case HC_CRASH:                                  /* the last crash on record (06), and clear it (06 01) */
         if (tud_midi_mounted()) {
@@ -4507,9 +4501,6 @@ static void __attribute__((noinline)) host_cmd(const uint8_t *p, unsigned n)
             msg[16] = 0; msg[17] = 0xF7;            /* (spare byte, 0) */
             tud_midi_stream_write(0, msg, sizeof msg);
         }
-        break;
-    case HC_COLORS:                                 /* 0A / 0B: the ORC pads page is gone (v0.36): ignored */
-    case HC_SURFACE:
         break;
     case HC_STACK:                                  /* the stack around the last fault (08) */
         if (tud_midi_mounted()) {
@@ -4597,6 +4588,19 @@ static void __attribute__((noinline)) host_cmd(const uint8_t *p, unsigned n)
             if (n) uni_patched_read(b, bl, uni_ps, UNI_SLOTS, h.arg, UNI_ALL, off, m + 12, n);
             m[12 + n] = 0xF7;
             tud_midi_stream_write(0, m, 13 + n);
+        }
+        break;
+    case HC_SET:                                    /* 16 (v0.51a): write settings bytes; answered with where the settings are, to read them (09) */
+        if (h.len) all_notes_off();                 /* a tied note must not hang on its old channel */
+        for (unsigned i = 0; i < h.len; i += 2)
+            if (ctl_set_ok((unsigned)h.arg + i / 2)) ((uint8_t *)&G)[(unsigned)h.arg + i / 2] = (uint8_t)(h.data[i] << 7 | h.data[i + 1]);
+        if (h.len) { g_fix(); edited_global(); dirty = true; }
+        if (tud_midi_mounted()) {
+            uint8_t msg[17] = {0xF0, 0x7D, 0x4F, 0x52, 0x43, 0x16};
+            crash_pack32((uint32_t)&G, msg + 6);
+            crash_pack32(sizeof G, msg + 11);
+            msg[16] = 0xF7;
+            tud_midi_stream_write(0, msg, sizeof msg);
         }
         break;
     case HC_ULIST:                                  /* 14: every page's length, checksum and name, the budget */
@@ -5054,6 +5058,7 @@ static void set_defaults(void)
     memset(&G, 0, sizeof G);
     steps_clear_all();
     G.bpm = 120; G.swing = 50;
+    G.mark_off = 1;                                 /* v0.51a: a new Fire starts without beat marks; saved settings keep theirs */
     faders_default();
     for (int s = 0; s < 16; s += 4) steps_set(0, 0, s, LV_NORMAL, 0);
     steps_set(0, 1, 4, LV_NORMAL, 0); steps_set(0, 1, 12, LV_NORMAL, 0);
@@ -5065,6 +5070,27 @@ static bool area_blank(void)
     const uint32_t *w = (const uint32_t *)store_area;
     for (uint32_t i = 0; i < S2_AREA_SIZE / 4; i++) if (w[i] != 0xFFFFFFFFu) return false;
     return true;
+}
+
+/* Every setting that could reach past an array or stop the clock, put back in range: after loading a save, and after a host
+   wrote settings (16). */
+static void g_fix(void)
+{
+    if (G.bpm < 40 || G.bpm > 300) G.bpm = 120;
+    if (G.swing < 50 || G.swing > 75) G.swing = 50;
+    G.cur_pat %= PATTERNS;
+    for (int t = 0; t < TRACKS; t++) if (*trk_lvl_p(t) > 127) *trk_lvl_p(t) = 0;   /* v0.23: a junk byte plays at full volume */
+    for (int i = 0; i < 4; i++) G.cc_trk[i] &= (uint8_t)(i == 2 ? 0x00 : 0xFF);  /* v0.29: tracks 16-23 (melodic) are never CC tracks */
+    for (int g = 0; g < 4; g++) G.grid_layout[g] = 0;   /* v0.29b: no group maps any more (MPC pads -> the remote, 16 levels -> the row button) */
+    if (!G.fad_init) faders_default();          /* a save from before v0.13 */
+    G.autosave_off &= 1;
+    if (G.fad_n > MAXFADERS) G.fad_n = MAXFADERS;
+    for (int i = 0; i < MAXFADERS; i++) {
+        if (G.fad_ch[i] < 1 || G.fad_ch[i] > 16) G.fad_ch[i] = 1;
+        G.fad_cc[i] &= 127; G.fad_col[i] &= 15; G.fad_val[i] &= 127;
+    }
+    G.uni_page &= UNI_PAGES - 1; G.uni_bank &= 3; G.knob_bank &= 3;
+    for (int i = 0; i < KC_N - 1; i++) G.kbx_bank[i] &= 3;
 }
 
 static void load_state(void)
@@ -5106,19 +5132,7 @@ static void load_state(void)
             converted = true;
         }
         if (converted) { save_due = ms_ticks + 3000; save_force = true; }   /* write them in the new format soon (AUTOSAVE or not) */
-        if (G.bpm < 40 || G.bpm > 300) G.bpm = 120;
-        if (G.swing < 50 || G.swing > 75) G.swing = 50;
-        G.cur_pat %= PATTERNS;
-        for (int t = 0; t < TRACKS; t++) if (*trk_lvl_p(t) > 127) *trk_lvl_p(t) = 0;   /* v0.23: a junk byte plays at full volume */
-        for (int i = 0; i < 4; i++) G.cc_trk[i] &= (uint8_t)(i == 2 ? 0x00 : 0xFF);  /* v0.29: tracks 16-23 (melodic) are never CC tracks */
-        for (int g = 0; g < 4; g++) G.grid_layout[g] = 0;   /* v0.29b: no group maps any more (MPC pads -> the remote, 16 levels -> the row button) */
-        if (!G.fad_init) faders_default();          /* a save from before v0.13 */
-        G.autosave_off &= 1;
-        if (G.fad_n > MAXFADERS) G.fad_n = MAXFADERS;
-        for (int i = 0; i < MAXFADERS; i++) {
-            if (G.fad_ch[i] < 1 || G.fad_ch[i] > 16) G.fad_ch[i] = 1;
-            G.fad_cc[i] &= 127; G.fad_col[i] &= 15; G.fad_val[i] &= 127;
-        }
+        g_fix();
         return;
     }
     if (area_blank()) return;                       /* first run: defaults, nothing written yet */

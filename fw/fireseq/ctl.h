@@ -2,8 +2,6 @@
  * main.c is bare-metal and cannot be imported, and the 2026-10-13 review found every one of these rules wrong or
  * untested. ctl_test.c checks each; main.c just calls them.
  *   - parsing a host-protocol SysEx (7D 'ORC' <cmd> ...)
- *   - the light-frame timer (unsigned: it must survive a long freeze and the 71-minute us wrap)
- *   - the PI VU bars' behaviour when the Pi stops sending, host "stop"
  *   - the lazy save of settings changed while stopped */
 #ifndef CTL_H
 #define CTL_H
@@ -11,10 +9,9 @@
 
 
 /* ---- host protocol (the Pi -> the Fire): F0 7D 'O' 'R' 'C' <cmd> <data...> F7 ---- */
-enum { HC_NONE = -1, HC_HELLO = 0, HC_LEVELS = 1, HC_LIGHTS = 2, HC_CRASH = 6, HC_STATUS = 7, HC_STACK = 8, HC_PEEK = 9, HC_COLORS = 10, HC_SURFACE = 11,
+enum { HC_NONE = -1, HC_HELLO = 0, HC_CRASH = 6, HC_STATUS = 7, HC_STACK = 8, HC_PEEK = 9,
        HC_QUEUE = 13, HC_BARS = 14,
-       HC_UBEGIN = 16, HC_UCHUNK = 17, HC_UCOMMIT = 18, HC_UREAD = 19, HC_ULIST = 20, HC_UCLEAR = 21,
-       HC_DAWN = 26, HC_DAWROW = 27, HC_DAWLVL = 28,
+       HC_UBEGIN = 16, HC_UCHUNK = 17, HC_UCOMMIT = 18, HC_UREAD = 19, HC_ULIST = 20, HC_UCLEAR = 21, HC_SET = 22,
        HC_INPUT = 32,
        HC_HOSTM = 33, HC_GAMMA = 36, HC_FINEW = 37 };   /* v0.33 ORC mode (hostm.h): 21 <0|1|2> off / on / still here; 24 <10-30> pad curve (22 / 23 are Fire -> host). v0.31r 20: remote input (remote.h): arg = sub-command, data/len = its bytes */
 /* The DAW fader page (v0.31d, see "the DAW fader page" below):
@@ -35,10 +32,11 @@ ctl_host_t ctl_host_parse(const uint8_t *p, unsigned n);
 /* 09 <address: 5 x 7 bits, low first> = read one 32-bit word (debugging, read only). Allowed: our flash, RAM, the
  * peripherals and the core's system registers, word-aligned. 1 = allowed (a bad address would bus-fault the Fire). */
 int ctl_peek_ok(uint32_t addr);
-/* SURFACE (v0.19), the ORC drawing its own controls on the pads:
- *   0A <first pad 0-63> <count 1-10> <r g b> x count   pad colours, each 0-7 (data = the triples, arg = first, len = count)
- *   0B 00 / 0B 01 <channel 1-16>                        surface mode off / on (arg = 0 or the channel) */
-#define CTL_SURF_MAX 10
+/* 16 (v0.51a), the settings from a computer: may byte `off` of the settings (main.c global_t) be written? Not the current
+ * pattern (2), the songs (64-96, 639-863: their slots are pattern numbers) with the STEP banks' views (864-867), or the menu's
+ * own settings (257-270). (A junk song slot sent the sequencer to a pattern that isn't there: found by fuzzing.) */
+#define CTL_G_END 920
+int ctl_set_ok(unsigned off);
 /* SCENES (v0.30, for the ORC's scenes):
  *   0D <n 0-31>   queue pattern n for the next bar, exactly like PATTERN up / down and the pattern picker (in song mode
  *                 n is a song SLOT and the song jumps there at the bar); while stopped it switches at once, like the
@@ -58,22 +56,6 @@ int ctl_bar_msg(uint8_t *out, uint32_t g, int page, int pat, int slot);
 /* A whole SysEx as collected (F0 ... F7, `len` bytes, buffer of `cap`): 1 + the payload when it is a complete ORC message
  * that fits the buffer, 0 otherwise (a message that filled the buffer was cut short and is dropped, never half-used). */
 int ctl_sysex_payload(const uint8_t *sx, unsigned len, unsigned cap, const uint8_t **p, unsigned *n);
-
-/* ---- the light-frame timer (microseconds, unsigned: right across the 71-minute wrap and after a long freeze) ---- */
-#define CTL_FRAME_US 33000u
-int ctl_frame_due(uint32_t now_us, uint32_t last_us);
-
-/* ---- the Pi's VU show ---- */
-#define CTL_HOST_QUIET_MS 3000u
-enum { HT_NONE = 0, HT_FALLBACK = 1, HT_OFF = 2 };
-/* The host has stopped sending levels: when the show was picked as PI VU, fall back to another show and wait for it;
- * a host-started show (not the setting) ends. */
-int ctl_host_timeout(int lt_on, int lt_host, int show_is_host, uint32_t now_ms, uint32_t host_ms);
-/* A levels frame arrived: should the PI VU bars take the pads back (the show IS PI VU, lights are on, currently a fallback)? */
-int ctl_host_reengage(int lt_on, int lt_host, int show_is_host);
-/* Host "lights off" (02 00): does it end the running show? (host-driven bars, or any show the host started) */
-int ctl_host_stop_ends(int lt_on, int lt_host, int by_host);
-
 
 /* ---- settings changed while stopped (tempo, swing, ...): saved this long after the LAST such change (and at STOP) ---- */
 #define CTL_LAZY_SAVE_MS 20000u

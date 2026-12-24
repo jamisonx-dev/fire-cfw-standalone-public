@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
-<title>FLAME page editor</title>
+<title>FLAME editor</title>
 <style>
 :root{
   color-scheme:dark;
@@ -83,6 +83,25 @@ dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);bo
 dialog::backdrop{background:#000a}
 dialog p{margin:6px 0 18px}
 details{margin-top:20px;max-width:75ch} summary{cursor:pointer}
+#views{margin-bottom:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;align-items:start}
+.cards .wide{grid-column:1/-1}
+#form{border:0;margin:0;padding:0;min-width:0}
+.cards td input:not([type=checkbox]),.cards td select{padding:4px 6px;font-size:14px}
+.cards td input:not([type=checkbox]){width:7ch} .cards td input.notes{width:22ch}
+.cards input[type=checkbox]{width:17px;height:17px;margin:0;vertical-align:middle;accent-color:var(--ember)}
+.cards .mod{border-color:var(--warn)!important;box-shadow:inset 0 0 0 1px var(--warn)}
+.cards input[type=checkbox].mod{outline:2px solid var(--warn);outline-offset:1px}
+.cards td button{padding:3px 9px;font-size:14px}
+.pair{display:inline-flex;gap:6px;align-items:center}
+.cards h3{font:600 15px/1.2 var(--cond);margin:14px 0 4px}
+.cards .soft{font-size:14px}
+.cards table{border-collapse:collapse;width:100%;margin-top:8px;font-size:14px;font-variant-numeric:tabular-nums}
+.cards th{font-weight:500;color:var(--soft);text-align:left}
+.cards th,.cards td{padding:3px 10px 3px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+.twocol{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:0 28px}
+.chip{display:inline-block;width:13px;height:13px;border-radius:3px;background:rgb(var(--c));border:1px solid #0008;vertical-align:-2px;margin-right:6px}
+.chips{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:14px}
 @media (max-width:760px){main{padding:14px 12px 40px}.pages{grid-template-columns:repeat(4,minmax(0,1fr))}.tools{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:no-preference){.pad,.knob i{transition:background .12s}}
 </style>
@@ -90,7 +109,7 @@ details{margin-top:20px;max-width:75ch} summary{cursor:pointer}
 <body>
 <main>
 <header>
-  <h1>FLAME page editor</h1>
+  <h1>FLAME editor</h1>
   <div id="status" role="status">Not connected. You can still build pages here and save them as files.</div>
   <select id="ports" aria-label="MIDI port to try" hidden></select>
   <button id="connect" class="primary">Connect to the Fire</button>
@@ -99,6 +118,12 @@ details{margin-top:20px;max-width:75ch} summary{cursor:pointer}
   <button id="send" class="primary">Send page to Fire</button>
 </header>
 
+<div class="seg" id="views" role="group" aria-label="What to show">
+  <button id="view0">UNIVERSAL pages</button>
+  <button id="view1">Everything else</button>
+</div>
+
+<div id="vPages">
 <div class="pages" id="pages" role="group" aria-label="UNIVERSAL pages"></div>
 
 <div class="bar">
@@ -158,6 +183,20 @@ details{margin-top:20px;max-width:75ch} summary{cursor:pointer}
     <button id="fill">Fill</button>
   </section>
 </div>
+</div>
+
+<div id="vAll" hidden>
+  <div class="bar">
+    <button id="put" class="primary">Send changes to the Fire</button>
+    <button id="undo2">Undo</button><button id="redo2">Redo</button>
+    <span class="soft" id="setFrom"></span>
+    <span class="grow"></span>
+    <button id="readall">Read from the Fire</button>
+    <button id="backup">Back up the Fire to a file</button>
+    <button id="open2">Open a backup</button>
+  </div>
+  <fieldset id="form" aria-label="Settings"><div class="cards" id="cards"></div></fieldset>
+</div>
 
 <details>
   <summary>Help</summary>
@@ -165,6 +204,9 @@ details{margin-top:20px;max-width:75ch} summary{cursor:pointer}
   <p>On the Fire, press DRUM twice (v0.50 and older: tap PERFORM until the screen says <b>Univ</b>), then use GRID &lt; &gt; to change page. Pages are stored on the Fire and keep working on any computer.</p>
   <p>If the Fire isn't found, close any DAW or MIDI program using it (on Windows only one program may be able to use it at a time), and make sure it isn't started in FL Studio mode.</p>
   <p>Mute buttons, SELECT and relative knobs need FLAME v0.49 or newer.</p>
+  <p><b>Everything else</b> is the Fire's tracks, knobs, faders, drum pads, chords and colours. Change what you like, then press <b>Send changes to the Fire</b>. Only what you changed is sent, and it is read back and checked. This needs FLAME v0.51a or newer; v0.49 to v0.51 can only be read.</p>
+  <p>Notes can be typed as names (C3, F#2, Eb4) or numbers. Changed fields have a yellow edge until they are on the Fire.</p>
+  <p>A backup file holds those settings and the 8 pages, but not the patterns or songs. To put one back: open it, send the settings here, then send the pages with <b>Send all changes</b> under UNIVERSAL pages.</p>
   <p>Keys: arrows move, SHIFT + arrows extend, Ctrl + A selects all pads, Ctrl + C / V copy and paste, Delete clears, Ctrl + Z undoes.</p>
   <p>Nothing leaves your computer: this page has no internet access.</p>
 </details>
@@ -259,11 +301,152 @@ function parseFile(text) {
   const clean = p => { const q = decodePage(encodePage(p)); return q; };
   if (d && Array.isArray(d.pages)) {
     const used = new Set();
-    return { set: true, pages: d.pages.map(p => { const i = int(p && p.slot, 'Page number', 1, PAGES) - 1; if (used.has(i)) throw new PageError(`Page ${i + 1} is in the file twice`); used.add(i); return [i, clean(p)]; }) };
+    let settings = null;
+    if (d.settings) { const bytes = fromHex(d.settings.raw); settings = { bytes, version: String(d.firmware || ''), build: String(d.build || ''), data: decodeSettings(bytes) }; }
+    return { set: true, settings, pages: d.pages.map(p => { const i = int(p && p.slot, 'Page number', 1, PAGES) - 1; if (used.has(i)) throw new PageError(`Page ${i + 1} is in the file twice`); used.add(i); return [i, clean(p)]; }) };
   }
   if (!d || typeof d !== 'object' || !(d.pads || d.knobs)) throw new PageError('This file is not a FLAME page file');
   return { set: false, pages: [[null, clean(d)]] };
 }
+
+/* ---- the rest of the Fire: its settings, read from RAM (host command 09 reads one word; the save area is off limits to it).
+   From v0.51a (hello version 12) the Fire says where they are and takes changes (16). For the versions before that, which can
+   only be read, this table says where: the build tag is checked first. */
+const SET_VER = 12;
+const BUILDS = [                                                           /* [tag address, settings address, bytes, {build id: version}] */
+  [0x0801EC98, 0x2000BCB4, 920, { cb2cf728: 'v0.51', '7407de78': 'v0.51' }],
+  [0x0801ED00, 0x2000BCBC, 868, { a26f44c4: 'v0.50', '7d874338': 'v0.50' }],
+  [0x0801EE90, 0x2000B79C, 868, { '5bf7afde': 'v0.49c', '266fc2e7': 'v0.49c', '56f82469': 'v0.49b', '86d4332b': 'v0.49b' }],
+  [0x0801EF2C, 0x2000B794, 868, { '94acfd82': 'v0.49a', dc404132: 'v0.49a' }],
+  [0x0801EEAC, 0x2000B724, 868, { '8ab696cc': 'v0.49', '22b20fcb': 'v0.49' }],
+];
+/* offsets in the firmware's global_t (main.c). Fields are only ever appended, so they hold for every version above */
+const AT = { bpm: 0, pat: 2, swing: 3, clock: 4, mutes: 6, note: 8, chan: 24, lock: 40, kbTrack: 97, kbBase: 98, gridCh: 99, gridBase: 103,
+  mChan: 111, mMute: 119, fadInit: 127, fadN: 128, fadCc: 129, fadCh: 161, fadCol: 193, patCol: 271, fn: 304, ch: 320, abs: 336, lvl: 355,
+  xNote: 379, xChan: 387, xMute: 395, xLock: 396, xLvl: 404, ccTrk: 412, bxFn: 420, bxCh: 468, bxAbs: 516, bxInit: 564, root: 567, scale: 568,
+  crowTrk: 571, crowOct: 575, slot: 579, choke: 603, padVel: 619, markOff: 352, markCol: 353, markSpace: 354, slot4: 620, gridCh2: 631, gridBase2: 635, trkCol: 868, uiCol: 900 };
+const DEF_NOTE = [36,38,42,46,39,37,41,45,48,49,51,56,54,70,75,63], DEF_XNOTE = [60,61,62,64,65,66,67,68];
+const DEF_GROUP_CH = [10,1,2,3,4,5,6,7], DEF_ROW_OCT = [5,4,3,2], DEF_TRK_COL = [0,2,5,9,13,7,3,11];
+const FIRE_SCALES = ['Minor', 'Major', 'Dorian', 'Phrygian', 'Mixolydian', 'Melodic minor', 'Harmonic minor', 'Bebop Dorian', 'Blues', 'Minor pentatonic',
+  'Hungarian minor', 'Ukrainian Dorian', 'Marva', 'Todi', 'Whole tone', 'Hirajoshi'];
+const PARTS = ['Root', 'Scale', 'Other keys', 'Octave', 'Inversion', 'Piano', 'Slots', 'Major', 'Minor', 'Diminished'];
+const KNOB_VIEWS = ['STEP', 'NOTE', 'DRUM'];
+
+function decodeSettings(b) {
+  if (!Array.isArray(b) || b.length < 868 || b.length > 4096 || b.some(x => !Number.isInteger(x) || x < 0 || x > 255)) throw new PageError('These are not FLAME settings');
+  const u16 = o => b[o] | b[o + 1] << 8, bit = (o, i) => b[o + (i >> 3)] >> (i & 7) & 1, s8 = v => v > 127 ? v - 256 : v;
+  const or = (v, d, lo = 1, hi = 127) => v >= lo && v <= hi ? v : d, colours = b.length >= 920;
+  if (u16(AT.bpm) < 20 || u16(AT.bpm) > 400 || b[AT.pat] > 31 || b[AT.fadInit] !== 1 || b[AT.fadN] > 32) throw new PageError('These are not FLAME settings');
+  const tracks = Array.from({ length: 32 }, (_, i) => {                    /* in the Fire's order: T1-T24, M1-M8 */
+    const mel = i >= 24, x = i >= 16 && !mel, n = mel ? i - 24 : x ? i - 16 : i, t = mel ? 16 + n : x ? 24 + n : n;   /* t = the firmware's own number */
+    const lv = b[x ? AT.xLvl + n : AT.lvl + t], choke = b[AT.choke + (i >> 1)] >> (i & 1) * 4 & 15;
+    return { name: mel ? 'M' + (n + 1) : 'T' + (i + 1), sends: mel ? 'melody' : bit(AT.ccTrk, t) ? 'cc' : 'note',
+      channel: mel ? or(b[AT.mChan + n], n + 1, 1, 16) : or(b[(x ? AT.xChan : AT.chan) + n], 10, 1, 16),
+      number: mel ? null : x ? or(b[AT.xNote + n], DEF_XNOTE[n]) : or(b[AT.note + n], DEF_NOTE[n]),
+      volume: lv === 0 || lv > 127 ? 127 : lv - 1, lockCc: b[x ? AT.xLock + n : AT.lock + t] || null, choke: choke || null,
+      muted: !!(mel ? b[AT.mMute] >> n & 1 : x ? b[AT.xMute] >> n & 1 : u16(AT.mutes) >> n & 1),
+      colour: colours ? (b[AT.trkCol + t] ? b[AT.trkCol + t] - 1 & 15 : DEF_TRK_COL[t % 8]) : null };
+  });
+  const knobs = {};
+  KNOB_VIEWS.forEach((v, c) => {                                           /* before they are first set up, NOTE and DRUM are the STEP banks */
+    const own = c && b[AT.bxInit], [f, h, a] = own ? [AT.bxFn, AT.bxCh, AT.bxAbs].map(o => o + (c - 1) * 16) : [AT.fn, AT.ch, AT.abs];
+    knobs[v] = Array.from({ length: 16 }, (_, k) => {
+      const fn = or(b[f + k], k ? 16 + k : 128, 1, 130);
+      return fn > 127 ? { does: ['swing', 'tempo', 'pad velocity'][fn - 128] } : { does: 'cc', cc: fn, channel: or(b[h + k], 1, 1, 16), absolute: !!b[a + k] };
+    });
+  });
+  const kb = b[AT.kbTrack] % 8, chanOf = m => tracks[24 + m].channel;
+  return {
+    tempo: u16(AT.bpm), swing: b[AT.swing], clockOut: !!b[AT.clock], padVelocity: b[AT.padVel] || 100, beatMarks: { on: !b[AT.markOff], colour: MARK_COLOURS[b[AT.markCol]] ?? 'blue', every: MARK_EVERY[b[AT.markSpace]] ?? 'beat' }, tracks, knobs,
+    faders: Array.from({ length: b[AT.fadN] }, (_, i) => ({ cc: b[AT.fadCc + i], channel: b[AT.fadCh + i], colour: b[AT.fadCol + i] & 15 })),
+    groups: Array.from({ length: 8 }, (_, g) => ({ channel: or(b[g < 4 ? AT.gridCh + g : AT.gridCh2 + g - 4], DEF_GROUP_CH[g], 1, 16),
+      first: or(b[g < 4 ? AT.gridBase + g : AT.gridBase2 + g - 4], 36, 1, 112), colour: colours && b[AT.uiCol + 10 + g] ? b[AT.uiCol + 10 + g] - 1 & 15 : null })),
+    key: NOTES[b[AT.root] % 12], scale: FIRE_SCALES[b[AT.scale] ? (b[AT.scale] - 1) % 16 : 1],
+    note: { track: 'M' + (kb + 1), channel: chanOf(kb), lowest: or(b[AT.kbBase], 48, 1, 96) },
+    keyboards: Array.from({ length: 4 }, (_, r) => { const m = b[AT.crowTrk + r] ? (b[AT.crowTrk + r] - 1) % 8 : (kb + 1 + r) % 8; return { track: 'M' + (m + 1), channel: chanOf(m), octave: Math.min(8, b[AT.crowOct + r] ? b[AT.crowOct + r] - 1 : DEF_ROW_OCT[r]) }; }),
+    slots: Array.from({ length: 8 }, (_, i) => {
+      const o = AT.slot + i * 3, r = b[o] - 1; if (r < 0 || r > 127) return [];
+      return [r, ...[b[o + 1], b[o + 2], b[AT.slot4 + i]].map(s8).filter(v => v && r + v >= 0 && r + v <= 127).map(v => r + v)];
+    }),
+    patternColours: Array.from({ length: 32 }, (_, i) => b[AT.patCol + i] ? b[AT.patCol + i] - 1 & 15 : i % 16),
+    partColours: colours ? PARTS.map((name, i) => ({ name, colour: b[AT.uiCol + i] ? b[AT.uiCol + i] - 1 & 15 : null })) : null,
+  };
+}
+/* the bytes a computer may write (firmware ctl_set_ok): not the current pattern, the songs, or the menu's own settings */
+const canSet = o => o < 920 && !(o === 2 || (o >= 64 && o < 97) || (o >= 257 && o < 271) || (o >= 639 && o < 868));
+const MARK_COLOURS = ['blue', 'white', 'red', 'green', 'yellow', 'purple', 'cyan'], MARK_EVERY = ['beat', 'bar', 'beat and bar'];
+const SENDS = ['note', 'cc'], KNOB_DOES = ['cc', 'swing', 'tempo', 'pad velocity'];
+/* change one setting: b = the settings' bytes, path as in decodeSettings' result (faders.add / faders.remove besides), v = the value there. Returns new bytes */
+function setSetting(b, path, v) {
+  b = [...b];
+  const [what, a, c, d] = path.split('.'), i = +a, put = (o, x) => { if (o >= b.length) throw new PageError('This Fire\'s firmware does not have that setting'); b[o] = x; };
+  const num = (lo, hi) => int(v, 'This', lo, hi), hue = () => int(v, 'The colour', 0, 15) + 1, bit = (o, n, on) => put(o, on ? b[o] | 1 << n : b[o] & ~(1 << n));
+  const inList = (list, x) => { const n = list.indexOf(x); if (n < 0) throw new PageError('That is not one of the choices'); return n; };
+  if (what === 'tempo') { num(40, 300); put(AT.bpm, v & 255); put(AT.bpm + 1, v >> 8); }
+  else if (what === 'swing') put(AT.swing, num(50, 75));
+  else if (what === 'clockOut') put(AT.clock, v ? 1 : 0);
+  else if (what === 'padVelocity') put(AT.padVel, num(1, 127));
+  else if (what === 'beatMarks' && a === 'on') put(AT.markOff, v ? 0 : 1);
+  else if (what === 'beatMarks' && a === 'colour') put(AT.markCol, inList(MARK_COLOURS, v));
+  else if (what === 'beatMarks' && a === 'every') put(AT.markSpace, inList(MARK_EVERY, v));
+  else if (what === 'key') put(AT.root, inList(NOTES, v));
+  else if (what === 'scale') put(AT.scale, inList(FIRE_SCALES, v) + 1);
+  else if (what === 'note' && a === 'track') put(AT.kbTrack, int(+String(v).slice(1), 'The track', 1, 8) - 1);
+  else if (what === 'note' && a === 'lowest') put(AT.kbBase, num(1, 96));
+  else if (what === 'tracks') {
+    const mel = i >= 24, x = i >= 16 && !mel, n = mel ? i - 24 : x ? i - 16 : i, t = mel ? 16 + n : x ? 24 + n : n;
+    if (c === 'channel') put((mel ? AT.mChan : x ? AT.xChan : AT.chan) + n, num(1, 16));
+    else if (c === 'volume') put(x ? AT.xLvl + n : AT.lvl + t, num(0, 127) === 127 ? 0 : v + 1);
+    else if (c === 'lockCc') put(x ? AT.xLock + n : AT.lock + t, v === null ? 0 : num(1, 127));
+    else if (c === 'choke') { const o = AT.choke + (i >> 1), sh = (i & 1) * 4; put(o, b[o] & ~(15 << sh) | (v === null ? 0 : num(1, 8)) << sh); }
+    else if (c === 'muted') mel ? bit(AT.mMute, n, v) : x ? bit(AT.xMute, n, v) : bit(AT.mutes + (n >> 3), n & 7, v);
+    else if (c === 'colour') put(AT.trkCol + t, hue());
+    else if (c === 'number' && !mel) put((x ? AT.xNote : AT.note) + n, num(1, 127));
+    else if (c === 'sends' && !mel) bit(AT.ccTrk + (t >> 3), t & 7, inList(SENDS, v));
+    else throw new PageError('Unknown setting');
+  } else if (what === 'knobs') {
+    const m = inList(KNOB_VIEWS, a), k = +c;
+    if (m && !b[AT.bxInit]) { for (let j = 0; j < 3; j++) for (let q = 0; q < 16; q++) { b[AT.bxFn + j * 16 + q] = b[AT.fn + q]; b[AT.bxCh + j * 16 + q] = b[AT.ch + q]; b[AT.bxAbs + j * 16 + q] = b[AT.abs + q]; } b[AT.bxInit] = 1; }
+    const at = m ? [AT.bxFn, AT.bxCh, AT.bxAbs].map(o => o + (m - 1) * 16 + k) : [AT.fn + k, AT.ch + k, AT.abs + k];
+    if (d === 'does') { const n = inList(KNOB_DOES, v); put(at[0], n ? 127 + n : 16 + k); }
+    else if (d === 'cc') put(at[0], num(1, 127));
+    else if (d === 'channel') put(at[1], num(1, 16));
+    else if (d === 'absolute') put(at[2], v ? 1 : 0);
+    else throw new PageError('Unknown setting');
+  } else if (what === 'faders') {
+    const n = b[AT.fadN], rows = [AT.fadCc, AT.fadCh, AT.fadCol, AT.fadCol + 32];                  /* (the last = the faders' levels) */
+    if (a === 'add') { if (n >= 32) throw new PageError('32 faders is the most the Fire has'); put(AT.fadCc + n, 7); put(AT.fadCh + n, n ? b[AT.fadCh + n - 1] % 16 + 1 : 1); put(AT.fadCol + n, n % 16); put(AT.fadCol + 32 + n, 100); put(AT.fadN, n + 1); }
+    else if (a === 'remove') { int(v, 'The fader', 0, n - 1); for (const r of rows) for (let q = v; q < n - 1; q++) b[r + q] = b[r + q + 1]; put(AT.fadN, n - 1); }
+    else if (c === 'cc') put(AT.fadCc + i, num(0, 127));
+    else if (c === 'channel') put(AT.fadCh + i, num(1, 16));
+    else if (c === 'colour') put(AT.fadCol + i, hue() - 1);
+    else throw new PageError('Unknown setting');
+  } else if (what === 'groups') {
+    if (c === 'channel') put(i < 4 ? AT.gridCh + i : AT.gridCh2 + i - 4, num(1, 16));
+    else if (c === 'first') put(i < 4 ? AT.gridBase + i : AT.gridBase2 + i - 4, num(1, 112));
+    else if (c === 'colour') put(AT.uiCol + 10 + i, v === null ? 0 : hue());
+    else throw new PageError('Unknown setting');
+  } else if (what === 'keyboards') {
+    if (c === 'track') put(AT.crowTrk + i, int(+String(v).slice(1), 'The track', 1, 8));
+    else if (c === 'octave') put(AT.crowOct + i, num(0, 8) + 1);
+    else throw new PageError('Unknown setting');
+  } else if (what === 'slots') {                                           /* up to 4 notes, lowest first, as the Fire stores them */
+    const n = [...new Set(v)].sort((x, y) => x - y); if (n.length > 4) throw new PageError('A chord slot holds up to 4 notes');
+    n.forEach(x => int(x, 'A note', 0, 127));
+    const o = AT.slot + i * 3, up = j => n.length > j ? n[j] - n[0] : 0;
+    put(o, n.length ? n[0] + 1 : 0); put(o + 1, up(1)); put(o + 2, up(2)); put(AT.slot4 + i, up(3));
+  } else if (what === 'patternColours') put(AT.patCol + i, hue());
+  else if (what === 'partColours') put(AT.uiCol + i, v === null ? 0 : hue());
+  else throw new PageError('Unknown setting');
+  return b;
+}
+/* "C3 Eb3 G3" or "48 51 55" -> notes, else null. '' = none */
+function parseNotes(t) { const n = String(t).split(/[\s,]+/).filter(Boolean).map(parseNote); return n.includes(null) ? null : n; }
+const toHex = b => b.map(x => x.toString(16).padStart(2, '0')).join('');
+function fromHex(t) { if (typeof t !== 'string' || t.length % 2 || !/^[0-9a-f]*$/i.test(t)) throw new PageError('The settings in this file are damaged'); return (t.match(/../g) || []).map(x => parseInt(x, 16)); }
+/* a backup = the "all 8 pages" file + the settings (raw = what the Fire holds, byte for byte; readable = the same in words) */
+const makeBackup = (r, pages) => ({ flame: 'backup', firmware: r.version, build: r.build, settings: { raw: toHex(r.bytes), readable: decodeSettings(r.bytes) },
+  pages: pages.map((p, i) => ({ slot: i + 1, ...p })) });
 
 /* what each selected pad gets. sel = pad numbers; returns {items:[[pad, number]], skipped} */
 function fillPlan(sel, o) {
@@ -349,6 +532,44 @@ class FlameLink {
     }
     throw new FireError('the page kept changing on the Fire');
   }
+  async _word(a) {                                                         /* one 32-bit word: flash below the save area, or RAM */
+    const at = [0, 1, 2, 3, 4].map(i => Math.floor(a / 2 ** (7 * i)) & 127);
+    const d = await this.ask([0x09, ...at], this.T.reply, x => x.length >= 17 && at.every((v, i) => x[6 + i] === v));
+    return [0, 1, 2, 3].map(i => Math.floor(d.slice(11, 16).reduce((v, x, k) => v + x * 2 ** (7 * k), 0) / 2 ** (8 * i)) & 255);
+  }
+  async _mem(a, n, tell) {
+    const o = [], from = a - a % 4;
+    for (let p = from; p < a + n; p += 4) { o.push(...await this._word(p)); if (tell) tell(Math.min(1, o.length / n)); }
+    return o.slice(a - from, a - from + n);
+  }
+  settings(tell, hello = 0) { return this.lock(() => this._settings(tell, hello)); }
+  async _where(frame) {                                                    /* 16: the Fire's settings: {at, len} (with bytes: also writes them) */
+    const d = await this.ask(frame, this.T.reply, x => x.length >= 17), n = i => d.slice(i, i + 5).reduce((v, x, k) => v + x * 2 ** (7 * k), 0);
+    return { at: n(6), len: n(11) };
+  }
+  async _settings(tell, hello) {                                           /* only reads. {version, build, bytes} */
+      if (hello >= SET_VER) {
+        const w = await this._where([0x16]); if (w.len < 920 || w.len > 4096) throw new FireError('the Fire sent something this editor does not understand');
+        return { version: 'v0.51a or newer', build: '', bytes: await this._mem(w.at, w.len, tell) };
+      }
+      for (const [tag, at, len, ids] of BUILDS) {
+        const m = /^ORCBUILD=([0-9a-f]{8})$/.exec(String.fromCharCode(...await this._mem(tag, 17)));
+        if (m && Object.hasOwn(ids, m[1])) return { version: ids[m[1]], build: m[1], bytes: await this._mem(at, len, tell) };
+      }
+      throw new FireError('this editor does not know the firmware on this Fire. It reads the settings of FLAME v0.49 and newer. The UNIVERSAL pages still work');
+  }
+  /* put these bytes on the Fire: want = [[offset, value]]. Reads everything back, checks, returns the settings as they are now */
+  saveSettings(want, hello, tell) {
+    return this.lock(async () => {
+      want = want.filter(([o]) => canSet(o)).sort((a, b) => a[0] - b[0]);
+      for (let i = 0; i < want.length;) {
+        let n = 1; while (n < 14 && i + n < want.length && want[i + n][0] === want[i][0] + n) n++;
+        await this._where([0x16, ...split14(want[i][0]), ...want.slice(i, i + n).flatMap(([, v]) => [v >> 7, v & 127])]); i += n;
+      }
+      const now = await this._settings(tell, hello), bad = want.filter(([o, v]) => now.bytes[o] !== v).length;
+      return { ...now, bad };
+    });
+  }
   write(page, b) {                                                         /* write, then read back and compare */
     return this.lock(async () => {
       await this.askWrite([0x10, page, ...split14(b.length)], this.T.begin, d => d[7] === page);
@@ -374,7 +595,7 @@ const toState = p => { const it = {}; for (const x of p.pads) it[`p${x.pad}.${x.
 const toPage = s => ({ name: s.name, pads: Object.keys(s.it).filter(k => k[0] === 'p').map(k => s.it[k]), knobs: Object.keys(s.it).filter(k => k[0] === 'k').map(k => s.it[k]) });
 const bytesOf = i => encodePage(toPage(S.pages[i]));
 const S = { pages: Array.from({ length: PAGES }, () => toState(emptyPage())), touched: Array(PAGES).fill(false), fire: Array(PAGES).fill(null),
-  cur: 0, layer: 0, sel: new Set(['p0']), anchor: 'p0', undo: [], redo: [], clip: null, busy: false };
+  cur: 0, layer: 0, view: 0, set: null, sundo: [], sredo: [], sel: new Set(['p0']), anchor: 'p0', undo: [], redo: [], clip: null, busy: false };
 const M = { access: null, link: null, out: null, inp: null, version: 0, connecting: false, learn: null };
 const BLANK = encodePage(emptyPage());
 const changed = i => S.fire[i] ? !sameBytes(bytesOf(i), S.fire[i]) : (S.touched[i] || !sameBytes(bytesOf(i), BLANK));
@@ -461,12 +682,130 @@ function render() {
     if (x) b.style.setProperty('--c', (n >= PADS ? RGB[5] : RGB[base ? base.colour : GREY]).join());
     b.firstChild.textContent = what(x); b.lastChild.textContent = x ? 'ch ' + x.channel : '';
   }
-  renderEditor(); renderFill();
+  renderEditor(); renderFill(); renderAll();
   const on = !!M.link, n = S.pages.filter((_, i) => changed(i)).length;
   $('undo').disabled = !S.undo.length || S.busy; $('redo').disabled = !S.redo.length || S.busy;
   $('send').disabled = !on || S.busy; $('sendall').disabled = !on || S.busy || !n; $('reload').disabled = !on || S.busy;
-  $('connect').hidden = on; for (const b of ['reload', 'sendall', 'send']) $(b).hidden = !on; $('connect').disabled = M.connecting;
+  $('connect').hidden = on; for (const b of ['reload', 'sendall', 'send']) $(b).hidden = !on || S.view === 1; $('connect').disabled = M.connecting;
 }
+
+/* ---- everything else on the Fire. S.set = {bytes: as edited here, fire: as last read (null = not read), data: decoded, from} ---- */
+const table = (heads, rows) => el('div', { className: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ...heads.map(h => el('th', { textContent: h, scope: 'col' })))),
+  el('tbody', {}, ...rows.map(r => el('tr', {}, ...r.map(c => el('td', {}, c instanceof Node ? c : String(c ?? ''))))))));
+const card = (title, note, wide, ...kids) => { const c = el('section', { className: 'panel' + (wide ? ' wide' : '') }, el('h2', { textContent: title })); if (note) c.append(el('div', { className: 'soft', textContent: note })); c.append(...kids); return c; };
+let fields = [];                                                           /* every control: {path, node, show(value, data)} */
+const at = (d, path) => path.split('.').reduce((o, k) => o == null ? o : o[k], d);
+function change1(path, v) {
+  try { putBytes(setSetting(S.set.bytes, path, v)); return true; } catch (e) { say(`${e.message}.`, 'bad'); return false; }
+}
+function putBytes(bytes) {
+  if (sameBytes(bytes, S.set.bytes)) return;
+  S.sundo.push(S.set.bytes); if (S.sundo.length > 200) S.sundo.shift(); S.sredo = [];
+  S.set = { ...S.set, bytes, data: decodeSettings(bytes) }; render();
+}
+function step2(from, to) { if (!from.length || S.busy || !S.set) return; to.push(S.set.bytes); const bytes = from.pop(); S.set = { ...S.set, bytes, data: decodeSettings(bytes) }; render(); }
+function bind(path, node, read, show) {
+  node.onchange = () => { const v = read(); if (v === undefined || !change1(path, v)) refresh(); };
+  fields.push({ path, node, show }); return node;
+}
+function numIn(path, label, lo, hi, none) {                                /* none = what an empty field means, if it may be empty */
+  const n = el('input', { inputMode: 'numeric', autocomplete: 'off', ariaLabel: label, title: `${lo} to ${hi}` + (none !== undefined ? ', or empty' : '') });
+  return bind(path, n, () => { const t = n.value.trim(); if (!t && none !== undefined) return none; const v = plain(t); if (v === null || v < lo || v > hi) { say(`${label}: a number from ${lo} to ${hi}.`, 'bad'); return; } return v; }, v => { n.value = v ?? ''; });
+}
+function noteIn(path, label, lo, hi, isCc = () => false) {
+  const n = el('input', { autocomplete: 'off', ariaLabel: label });
+  return bind(path, n, () => { const v = parseNote(n.value); if (v === null || v < lo || v > hi) { say(`${label}: ${noteName(lo)} to ${noteName(hi)}, or a number from ${lo} to ${hi}.`, 'bad'); return; } return v; },
+    (v, d) => { const cc = isCc(d); n.value = cc ? v : noteName(v); n.title = cc ? 'CC number' : `Note ${v}`; });
+}
+function pickIn(path, label, choices) {                                    /* choices = [[value, text]] */
+  const n = el('select', { ariaLabel: label }, ...choices.map(([, t], i) => el('option', { value: i, textContent: t })));
+  return bind(path, n, () => choices[+n.value][0], v => { n.value = choices.findIndex(c => c[0] === v); });
+}
+const tick = (path, label) => { const n = el('input', { type: 'checkbox', ariaLabel: label }); return bind(path, n, () => n.checked, v => { n.checked = !!v; }); };
+function hueIn(path, label, none) {
+  const chip = el('i', { className: 'chip' }), n = pickIn(path, label, [...(none ? [[null, 'as designed']] : []), ...COLOURS.slice(0, 16).map((c, i) => [i, c])]), f = fields[fields.length - 1], show = f.show;
+  f.show = v => { show(v); chip.style.setProperty('--c', v == null ? '40,42,46' : RGB[v].join()); };
+  return el('span', { className: 'pair' }, chip, n);
+}
+const pair = (...n) => el('span', { className: 'pair' }, ...n);
+const two = (hs, rows) => { const h = Math.ceil(rows.length / 2); return el('div', { className: 'twocol' }, table(hs, rows.slice(0, h)), table(hs, rows.slice(h))); };
+const MEL = Array.from({ length: 8 }, (_, i) => ['M' + (i + 1), 'M' + (i + 1)]);
+function buildCards(d) {
+  fields = [];
+  const cols = !!d.partColours, hues = p => cols ? [p] : [];
+  const row = (t, i) => { const p = `tracks.${i}.`, w = t.name + ' ';
+    return [t.name, t.sends === 'melody' ? 'Notes per step' : pair(pickIn(p + 'sends', w + 'sends', [['note', 'Note'], ['cc', 'CC']]), noteIn(p + 'number', w + 'number', 1, 127, x => x.tracks[i].sends === 'cc')),
+      numIn(p + 'channel', w + 'channel', 1, 16), numIn(p + 'volume', w + 'volume', 0, 127), numIn(p + 'lockCc', w + 'lock CC', 1, 127, null), numIn(p + 'choke', w + 'choke group', 1, 8, null), tick(p + 'muted', w + 'muted'), ...(cols ? [hueIn(p + 'colour', w + 'colour')] : [])]; };
+  const knob = (v, k) => { const p = `knobs.${v}.${k}.`, w = `${v} ${BANKS[k >> 2]} knob ${k % 4 + 1} `;
+    return [`${BANKS[k >> 2]} ${k % 4 + 1}`, pickIn(p + 'does', w + 'changes', [['cc', 'CC'], ['swing', 'Swing'], ['tempo', 'Tempo'], ['pad velocity', 'Pad velocity']]), numIn(p + 'cc', w + 'CC', 1, 127), numIn(p + 'channel', w + 'channel', 1, 16), pickIn(p + 'absolute', w + 'moves', [[false, 'relative'], [true, 'absolute']])]; };
+  const addF = el('button', { type: 'button', textContent: 'Add a fader', disabled: d.faders.length >= 32 }); addF.onclick = () => change1('faders.add', 1);
+  const drop = i => { const b = el('button', { type: 'button', textContent: 'Remove', ariaLabel: `Remove fader ${i + 1}` }); b.onclick = () => change1('faders.remove', i); return b; };
+  const slot = i => { const n = el('input', { className: 'notes', autocomplete: 'off', placeholder: 'empty', ariaLabel: `Chord slot ${i + 1} notes`, title: 'Up to 4 notes, like C3 Eb3 G3' });
+    return bind('slots.' + i, n, () => { const v = parseNotes(n.value); if (!v) { say(`Chord slot ${i + 1}: up to 4 notes, like C3 Eb3 G3.`, 'bad'); return; } return v; }, v => { n.value = v.map(noteName).join(' '); }); };
+  $('cards').replaceChildren(
+    card('Tracks', 'Lock CC is the controller a track\'s step locks send. Tracks with the same choke number cut each other off.', true, two(['Track', 'Sends', 'Channel', 'Volume', 'Lock CC', 'Choke', 'Muted', ...(cols ? ['Colour'] : [])], d.tracks.map(row))),
+    card('Knobs', 'Each view has its own 4 banks.', true, el('div', { className: 'twocol' }, ...KNOB_VIEWS.map(v => el('div', {}, el('h3', { textContent: v + ' mode' }), table(['Knob', 'Changes', 'CC', 'Channel', 'Moves'], Array.from({ length: 16 }, (_, k) => knob(v, k))))))),
+    card('Faders', 'PERFORM\'s faders, 32 at most.', false, ...(d.faders.length ? [table(['Fader', 'CC', 'Channel', 'Colour', ''], d.faders.map((f, i) => [i + 1, numIn(`faders.${i}.cc`, `Fader ${i + 1} CC`, 0, 127), numIn(`faders.${i}.channel`, `Fader ${i + 1} channel`, 1, 16), hueIn(`faders.${i}.colour`, `Fader ${i + 1} colour`), drop(i)]))] : []), el('p', {}, addF)),
+    card('Drum pads', '8 groups of 16 pads, counting up from pad 1.', false, table(['Group', 'Channel', 'Pad 1 plays', ...(cols ? ['Colour'] : [])], d.groups.map((g, i) => [i + 1, numIn(`groups.${i}.channel`, `Group ${i + 1} channel`, 1, 16), noteIn(`groups.${i}.first`, `Group ${i + 1} first note`, 1, 112), ...hues(cols && hueIn(`groups.${i}.colour`, `Group ${i + 1} colour`, true))]))),
+    card('Notes and chords', 'A track\'s channel is set in the track list.', false,
+      table(['Setting', 'Value'], [['Key', pair(pickIn('key', 'Key', NOTES.map(n => [n, n])), pickIn('scale', 'Scale', FIRE_SCALES.map(n => [n, n])))], ['NOTE mode plays', pickIn('note.track', 'NOTE mode track', MEL)], ['Lowest pad in NOTE mode', noteIn('note.lowest', 'Lowest pad', 1, 96)]]),
+      el('h3', { textContent: 'CHORD keyboards, top to bottom' }), table(['Row', 'Track', 'Octave'], d.keyboards.map((k, i) => [i + 1, pickIn(`keyboards.${i}.track`, `Keyboard ${i + 1} track`, MEL), numIn(`keyboards.${i}.octave`, `Keyboard ${i + 1} octave`, 0, 8)])),
+      el('h3', { textContent: 'Chord slots' }), table(['Slot', 'Notes'], d.slots.map((n, i) => [i + 1, slot(i)]))),
+    card('Playing', '', false, table(['Setting', 'Value'], [['Tempo', numIn('tempo', 'Tempo', 40, 300)], ['Swing %', numIn('swing', 'Swing', 50, 75)], ['Sends MIDI clock', tick('clockOut', 'Sends MIDI clock')], ['Pad velocity', numIn('padVelocity', 'Pad velocity', 1, 127)], ['Beat marks on the steps', tick('beatMarks.on', 'Beat marks on the steps')], ['Beat mark colour', pickIn('beatMarks.colour', 'Beat mark colour', MARK_COLOURS.map(c => [c, c]))], ['Beat marks every', pickIn('beatMarks.every', 'Beat marks every', MARK_EVERY.map(c => [c, c]))]])),
+    card('Pattern colours', '', false, two(['Pattern', 'Colour'], d.patternColours.map((c, i) => [i + 1, hueIn('patternColours.' + i, `Pattern ${i + 1} colour`)]))),
+    ...(cols ? [card('NOTE and CHORD colours', '', false, table(['Part', 'Colour'], d.partColours.map((p, i) => [p.name, hueIn(`partColours.${i}.colour`, p.name + ' colour', true)])))] : []));
+}
+/* show the values in place (the controls stay, so typing and tabbing are not interrupted) */
+function refresh() {
+  if (!S.set) return;
+  const d = S.set.data, was = S.set.fire && decodeSettings(S.set.fire);
+  for (const f of fields) {
+    const v = at(d, f.path); f.show(v, d);
+    const k = /^knobs\.\w+\.\d+/.exec(f.path); if (k && !f.path.endsWith('does')) f.node.hidden = at(d, k[0]).does !== 'cc';
+    f.node.classList.toggle('mod', !!was && JSON.stringify(at(was, f.path)) !== JSON.stringify(v));
+  }
+}
+const edits = () => S.set ? S.set.bytes.flatMap((v, o) => canSet(o) && (!S.set.fire || S.set.fire[o] !== v) ? [[o, v]] : []) : [];
+let built = '';
+function renderAll() {
+  const on = !!M.link, can = !on || M.version >= SET_VER, n = edits().length;
+  $('vPages').hidden = S.view === 1; $('vAll').hidden = S.view !== 1;
+  $('view0').setAttribute('aria-pressed', S.view === 0); $('view1').setAttribute('aria-pressed', S.view === 1);
+  if (S.view !== 1) return;
+  $('put').disabled = !on || !can || S.busy || !n; $('readall').disabled = $('backup').disabled = !on || S.busy; $('open2').disabled = S.busy;
+  $('undo2').disabled = !S.sundo.length || S.busy; $('redo2').disabled = !S.sredo.length || S.busy; $('form').disabled = S.busy || !can;
+  $('setFrom').textContent = !S.set ? (on ? '' : 'Connect to the Fire, or open a backup.') : !can ? 'This Fire can only be read. To change these here, update it to FLAME v0.51a or newer.' : S.set.from;
+  const sig = S.set ? `${S.set.data.faders.length}.${!!S.set.data.partColours}` : '';
+  if (sig !== built) { built = sig; if (S.set) buildCards(S.set.data); else $('cards').replaceChildren(); }
+  refresh();
+}
+const getSettings = what => M.link.settings(x => say(`${what}\u2026 ${Math.round(x * 100)} %`), M.version);
+const setRead = (r, from) => { S.set = { bytes: r.bytes, fire: r.bytes, data: decodeSettings(r.bytes), from }; S.sundo = []; S.sredo = []; };
+const clock = () => new Date().toLocaleTimeString();
+const show = v => { stopLearn(); S.view = v; render(); if (v === 1 && M.link && !S.set) $('readall').click(); };
+$('view0').onclick = () => show(0); $('view1').onclick = () => show(1);
+$('undo2').onclick = () => step2(S.sundo, S.sredo); $('redo2').onclick = () => step2(S.sredo, S.sundo);
+$('readall').onclick = () => work(async () => {
+  if (edits().length && !await confirmBox('Drop your changes?', 'Everything here goes back to what is on the Fire.', 'Read from the Fire')) return;
+  setRead(await getSettings('Reading the settings'), `Read at ${clock()}`); say('These are the settings on your Fire.', 'good');
+});
+$('put').onclick = () => work(async () => {
+  const now = await getSettings('Checking the Fire'), base = S.set.fire, want = edits().filter(([o, v]) => o < now.bytes.length && now.bytes[o] !== v);
+  if (base && want.some(([o]) => now.bytes[o] !== base[o]) && !await confirmBox('Changed on the Fire', 'Some of the settings you changed here were also changed on the Fire after they were read. Sending replaces those.', 'Replace them')) return say('Nothing was sent.', 'warn');
+  if (!base && want.length && !await confirmBox('Replace the settings on the Fire?', 'The settings from this file replace the ones on the Fire. Patterns, songs and UNIVERSAL pages are not touched. Back up the Fire first if you may want its settings back.', 'Replace them')) return say('Nothing was sent.', 'warn');
+  const r = await M.link.saveSettings(want, M.version, x => say(`Sending the settings\u2026 ${Math.round(x * 100)} %`));
+  setRead(r, `Sent at ${clock()}`);
+  if (r.bad) throw new FireError('the Fire did not keep everything that was sent. What is shown now is what it has');
+  say(r.bytes[262] & 1 ? 'The changes are on the Fire and checked. Its Autosave is off, so save them on the Fire to keep them.' : 'The changes are on the Fire and checked. It saves them by itself in a few seconds.', r.bytes[262] & 1 ? 'warn' : 'good');
+});
+$('backup').onclick = () => work(async () => {                             /* what is on the Fire, not the changes made here */
+  const r = await getSettings('Reading the settings'), pages = [];
+  for (let i = 0; i < PAGES; i++) { say(`Reading page ${i + 1} of ${PAGES}\u2026`); pages.push(decodePage(await M.link.read(i))); }
+  const t = new Date(), z = n => String(n).padStart(2, '0');
+  download(`flame-backup-${t.getFullYear()}-${z(t.getMonth() + 1)}-${z(t.getDate())}.json`, makeBackup(r, pages));
+});
+$('open2').onclick = () => $('file').click();
+addEventListener('beforeunload', e => { if (S.set && S.set.fire && edits().length) e.preventDefault(); });
 
 /* ---- editor for the selection ---- */
 const field = (id, xs, f) => { const vs = new Set(xs.map(f)); $(id).value = vs.size === 1 ? [...vs][0] : ''; $(id).placeholder = vs.size > 1 ? 'mixed' : ''; };
@@ -590,6 +929,11 @@ $('file').onchange = async e => {
     if (f.size > 1e6) throw new PageError('This file is not a FLAME page file');
     const r = parseFile(await f.text());
     edit(() => { for (const [i, p] of r.pages) { S.pages[i ?? S.cur] = toState(p); S.touched[i ?? S.cur] = true; } }, null);
+    if (r.settings) {                                                      /* a backup: its settings become changes to send (the songs and the menu's own settings stay the Fire's) */
+      const fire = S.set && S.set.fire, bytes = fire ? fire.map((v, o) => canSet(o) && o < r.settings.bytes.length ? r.settings.bytes[o] : v) : r.settings.bytes;
+      S.set = { bytes, fire, data: decodeSettings(bytes), from: `From the file ${f.name}` }; S.sundo = []; S.sredo = []; render();
+      return say(`Opened the backup ${f.name}. Nothing is on the Fire until you send it.`, 'good');
+    }
     say(r.set ? `Opened ${r.pages.length} pages from ${f.name}.` : `Opened ${f.name} into page ${S.cur + 1}.`, 'good');
   } catch (x) { say(`${f.name} was not opened. ${x.message}.`, 'bad'); }
 };
@@ -734,6 +1078,7 @@ $('undo').onclick = () => step(S.undo, S.redo); $('redo').onclick = () => step(S
 addEventListener('keydown', e => {
   if (/INPUT|SELECT/.test(e.target.tagName) || $('dlg').open) return;
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (S.view === 1) { if (mod && (k === 'z' || k === 'y')) { e.preventDefault(); e.shiftKey || k === 'y' ? step2(S.sredo, S.sundo) : step2(S.sundo, S.sredo); } return; }
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? step(S.redo, S.undo) : step(S.undo, S.redo); }
   else if (mod && k === 'y') { e.preventDefault(); step(S.redo, S.undo); }
   else if (mod && k === 'c' && !String(getSelection())) copy();

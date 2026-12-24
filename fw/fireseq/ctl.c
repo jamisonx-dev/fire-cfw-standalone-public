@@ -7,22 +7,9 @@ ctl_host_t ctl_host_parse(const uint8_t *p, unsigned n)
     if (!p || !n) return h;
     switch (p[0]) {
     case 0x00: if (n == 1) h.cmd = HC_HELLO; break;
-    case 0x01: if (n == 17) { h.cmd = HC_LEVELS; h.data = p + 1; h.len = 16; } break;
-    case 0x02: if (n == 2 && p[1] < 2) { h.cmd = HC_LIGHTS; h.arg = p[1]; } break;
     case 0x06: if (n == 1 || (n == 2 && p[1] < 2)) { h.cmd = HC_CRASH; h.arg = n == 2 ? p[1] : 0; } break;
     case 0x07: if (n == 1 || (n == 2 && p[1] == 1)) { h.cmd = HC_STATUS; h.arg = n == 2; } break;   /* 07 01: + reset the loop max */
     case 0x08: if (n == 1) h.cmd = HC_STACK; break;
-    case 0x0A:
-        if (n >= 3 && p[1] < 64 && p[2] >= 1 && p[2] <= CTL_SURF_MAX && p[1] + p[2] <= 64 && n == 3u + 3u * p[2]) {
-            int ok = 1;
-            for (unsigned i = 3; i < n; i++) if (p[i] > 7) ok = 0;
-            if (ok) { h.cmd = HC_COLORS; h.arg = p[1]; h.data = p + 3; h.len = p[2]; }
-        }
-        break;
-    case 0x0B:
-        if (n == 2 && p[1] == 0) { h.cmd = HC_SURFACE; h.arg = 0; }
-        else if (n == 3 && p[1] == 1 && p[2] >= 1 && p[2] <= 16) { h.cmd = HC_SURFACE; h.arg = p[2]; }
-        break;
     case 0x0D: if (n == 2 && p[1] < 32) { h.cmd = HC_QUEUE; h.arg = p[1]; } break;
     case 0x0E: if (n == 2 && p[1] < 2) { h.cmd = HC_BARS; h.arg = p[1]; } break;
     case 0x10: if (n == 4 && p[1] < 8 && p[2] < 128 && p[3] < 128) { h.cmd = HC_UBEGIN; h.arg = p[1]; h.len = (unsigned)(p[2] << 7 | p[3]); } break;
@@ -37,6 +24,14 @@ ctl_host_t ctl_host_parse(const uint8_t *p, unsigned n)
     case 0x13: if (n == 4 && p[1] < 8 && p[2] < 128 && p[3] < 128) { h.cmd = HC_UREAD; h.arg = p[1]; h.len = (unsigned)(p[2] << 7 | p[3]); } break;
     case 0x14: if (n == 1) h.cmd = HC_ULIST; break;
     case 0x15: if (n == 2 && p[1] < 8) { h.cmd = HC_UCLEAR; h.arg = p[1]; } break;
+    case 0x16:                                      /* v0.51a: 16 = where the settings are; 16 <offset hi> <lo> (<bit 7> <low 7>) x 1-14 = write them */
+        if (n == 1) h.cmd = HC_SET;
+        else if (n >= 5 && n <= 31 && (n & 1)) {
+            int ok = p[1] < 128 && p[2] < 128;
+            for (unsigned i = 3; i < n; i++) if (p[i] > ((i & 1) ? 1 : 127)) ok = 0;
+            if (ok) { h.cmd = HC_SET; h.arg = p[1] << 7 | p[2]; h.data = p + 3; h.len = n - 3; }
+        }
+        break;
     /* 1A-1C (the Pi's DAW page, v0.31d-v0.50) are gone: unknown, so ignored */
     case 0x20: if (n >= 2) { h.cmd = HC_INPUT; h.arg = p[1]; h.data = p + 2; h.len = n - 2; } break;   /* v0.31r remote input: remote.c checks the rest */
     case 0x21: if (n == 2 && p[1] <= 2) { h.cmd = HC_HOSTM; h.arg = p[1]; } break;   /* v0.33 ORC mode off / on / still here */
@@ -72,6 +67,11 @@ int ctl_bar_msg(uint8_t *out, uint32_t g, int page, int pat, int slot)
     return CTL_BAR_LEN;
 }
 
+int ctl_set_ok(unsigned o)
+{
+    return (o < CTL_G_END && !(o == 2 || (o >= 64 && o < 97) || (o >= 257 && o < 271) || (o >= 639 && o < 868)));
+}
+
 int ctl_peek_ok(uint32_t a)
 {
     if (a & 3) return 0;
@@ -93,19 +93,6 @@ int ctl_sysex_payload(const uint8_t *sx, unsigned len, unsigned cap, const uint8
     *n = len - 6;
     return 1;
 }
-
-int ctl_frame_due(uint32_t now_us, uint32_t last_us) { return (uint32_t)(now_us - last_us) >= CTL_FRAME_US; }
-
-int ctl_host_timeout(int lt_on, int lt_host, int show_is_host, uint32_t now_ms, uint32_t host_ms)
-{
-    if (!lt_on || !lt_host) return HT_NONE;
-    if ((uint32_t)(now_ms - host_ms) <= CTL_HOST_QUIET_MS) return HT_NONE;
-    return show_is_host ? HT_FALLBACK : HT_OFF;
-}
-
-int ctl_host_reengage(int lt_on, int lt_host, int show_is_host) { return lt_on && !lt_host && show_is_host; }
-
-int ctl_host_stop_ends(int lt_on, int lt_host, int by_host) { return lt_on && (lt_host || by_host); }
 
 uint32_t ctl_lazy_arm(uint32_t now_ms)
 {

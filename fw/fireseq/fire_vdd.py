@@ -42,7 +42,7 @@ def main(a):
         end = time.time() + timeout
         while time.time() < end:
             for m in i.iter_pending():
-                if m.type == "sysex" and list(m.data[:5]) == HDR + [want]:
+                if m.type == "sysex" and list(m.data[:5]) == HDR + [want] and (want != 9 or list(m.data[5:10]) == data[1:6]):   # (a peek: only the answer for OUR address, another tool may be reading too)
                     return list(m.data)
             time.sleep(0.002)
         return None

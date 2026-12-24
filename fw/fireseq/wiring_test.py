@@ -5,7 +5,7 @@ import os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = open(os.path.join(HERE, "main.c"), encoding="utf-8").read().replace("\r\n", "\n")
-EXPECTED = 314
+EXPECTED = 318
 p = f = 0
 
 
@@ -39,8 +39,8 @@ def code(s):
 
 check(not re.search(r"\blt_on\b|\blt_host\b|\blt_eat\b|lights_on\(|lights_off\(|lights_task|draw_lights_screen|menu_lights_now", code(SRC))
       and '"Pi VU"' not in SRC and '"Start Pi VU"' not in SRC and "lights.c" not in open(os.path.join(HERE, "Makefile")).read()
-      and re.search(r"case HC_LEVELS:\s*case HC_LIGHTS:\s*break;", code(body("host_cmd"))) is not None,
-      "v0.36 the PI VU bars are gone: no state, no task, no menu, no lights.c in the build; 01 / 02 are accepted and ignored")
+      and "HC_LEVELS" not in SRC and "HC_LIGHTS" not in SRC,
+      "v0.36 the PI VU bars are gone: no state, no task, no menu, no lights.c in the build; 01 / 02 are unknown (v0.51a)")
 
 check("touched_lazy()" in code(body("touched_global")) and "touched_lazy()" in code(body("touched_pattern")),
       "4.1 touched_global / touched_pattern arm the lazy save")
@@ -102,8 +102,7 @@ def case_text(label, fn="host_cmd"):
     return m.group(1) if m else ""
 
 
-check(re.search(r"case HC_COLORS:\s*case HC_SURFACE:\s*break;", code(body("host_cmd"))) is not None,
-      "v0.36 0A / 0B (an older ORC arming the pad surface) are accepted and ignored")
+check("HC_COLORS" not in SRC and "HC_SURFACE" not in SRC, "v0.36 0A / 0B (an older ORC arming the pad surface) do nothing (v0.51a: unknown to the parser)")
 # ── v0.20: the menu's structure, knob banks, beat marks ──
 _mb = re.search(r"static const mitem_t MENU\[\] = \{(.*?)\n\};", SRC, re.S).group(1)
 _items = re.findall(r'\{"([^"]*)",\s*(\d+),\s*(MK_\w+),\s*(\d+|[A-Z_]+),', _mb)
@@ -173,13 +172,19 @@ check("int kc = kctx(), b = *kc_bank(kc) & 3, f = kb_fn(kc, b, k);" in _ev and "
 _kf = code(body("kb_fn"))
 check("return (k & 3) == 0 ? KB_SWING : 16 + (k & 3);" in _kf and "return 16 + 4 * (b & 3) + (k & 3);" in _kf,
       "bank 1 out of the box = the old knobs (swing, CC 17-19); banks 2-4 = CC 20-31")
+check(code(body("load_state")).count("g_fix();") == 1 and re.search(r"if \(h\.len\) \{ g_fix\(\); edited_global\(\); dirty = true; \}", code(body("host_cmd"))) is not None,
+      "v0.51a settings from a save and from a host (16) go through the same range checks, and a write is saved and shown")
+check("if (ctl_set_ok((unsigned)h.arg + i / 2)) ((uint8_t *)&G)" in code(body("host_cmd")), "16 writes only the bytes ctl_set_ok allows")
+check(all(x in code(body("g_fix")) for x in ("G.uni_page &= UNI_PAGES - 1", "G.knob_bank &= 3", "G.kbx_bank[i] &= 3", "G.fad_n = MAXFADERS", "G.bpm = 120", "G.cur_pat %= PATTERNS")),
+      "g_fix covers what indexes an array or times the clock")
+check("G.mark_off = 1;" in code(body("set_defaults")), "a new Fire starts without beat marks (v0.51a)")
 check("!G.mark_off && (G.mark_space == 1 ? s % 16 == 0 : s % 4 == 0)" in code(body("paint")),
       "beat / bar marks follow Display: off, every beat / every bar / both")
 _ls = code(body("load_state"))
 
 # ── 2026-10-15: drum groups on the MPC's panel pads (the owner's JJOS2XL map, CC on ch 14) ──
 check(not re.search(r"\bmpcrem\b|MPCREM|MPC_PANEL_CH|paint_mpcrem|\bMR_(NONE|NOTE|CC)\b", code(SRC)) and "grid_mpc" not in code(SRC) and "MPC_PAD_CC" not in code(SRC)
-      and "G.grid_layout[g] = 0;" in code(body("load_state")),
+      and "G.grid_layout[g] = 0;" in code(body("g_fix")),
       "v0.29b: the groups' MPC-pads map is gone; an old saved map loads as notes; v0.40 the MPC remote is gone too (his map = a UNIVERSAL page)")
 check(re.search(r"if \(live\[pad\]\.cc\) \{\s*live\[pad\]\.cc = false;\s*midi_send3\(\(uint8_t\)\(0xB0 \| live\[pad\]\.chan\), live\[pad\]\.note, live\[pad\]\.off\);", _lr) is not None,
       "MPC remote: a CC pad's release sends the same CC = its off value (the MPC's 0; v0.31: a UNIVERSAL CC hold pad's own), not a note off")
@@ -331,7 +336,7 @@ check("if (!is_cc(i) && tnote(i) == note && tchan(i) == chan1 &&" in code(body("
       and "int t = drum_track_for(note, chan1);" in code(body("record_hit"))
       and "if (!is_cc(i) && track_unused(i)) t = i;" in code(body("record_hit")),
       "recorded drum hits go to note tracks (T1-T24), never to a CC track")
-check("G.cc_trk[i] &= (uint8_t)(i == 2 ? 0x00 : 0xFF)" in code(body("load_state")),
+check("G.cc_trk[i] &= (uint8_t)(i == 2 ? 0x00 : 0xFF)" in code(body("g_fix")),
       "a saved CC bit on a melodic track (16-23) is cleared at boot")
 check("lights_hit" not in code(SRC) and not os.path.exists(os.path.join(HERE, "lights.c")), "v0.31r the TRACKS show and the effects are gone from lights.c and play_step")
 check(code(body("edited_pattern")).find("undo_edited(p);") >= 0 and code(body("touched_pattern")).find("undo_edited(p);") >= 0,
@@ -442,7 +447,7 @@ _ps = code(body("play_step"))
 check(0 < _ps.find("queued_pat = -1; touched_global(); }") < _ps.find("batch_flush();") < _ps.find("if (bar_msgs && tud_midi_mounted()) {")
       and "ctl_bar_msg(bm, g, PAGE, CURPAT, song_active() ? song_slot : CTL_NO_SLOT)" in _ps,
       "v0.30 0F: sent from play_step after the bar's pattern switch and after the notes, with the pattern now playing")
-check("#define HOST_VERSION 11" in SRC, "v0.51 hello says version 11 (11: the DAW page 1A-1E gone; 10: host mode on port 3, 22 / 23 gone; 9: the short LED slot + 25; 8: 21-24 ORC mode; 7: 20 remote input, no 03-05; 6: 14-bit DAW levels; 5: the DAW page 1A-1E; 4 = the rolled-back v0.32, skipped; 3: UNIVERSAL 10-15; 2 = v0.30)")
+check("#define HOST_VERSION 12" in SRC, "v0.51a hello says version 12 (12: 16 settings; 11: the DAW page 1A-1E gone; 10: host mode on port 3, 22 / 23 gone; 9: the short LED slot + 25; 8: 21-24 ORC mode; 7: 20 remote input, no 03-05; 6: 14-bit DAW levels; 5: the DAW page 1A-1E; 4 = the rolled-back v0.32, skipped; 3: UNIVERSAL 10-15; 2 = v0.30)")
 # ── v0.31 UNIVERSAL mode (uni.c holds the rules; these prove main.c uses them) ──
 _C = code(SRC)
 _ev2 = code(body("handle_events"))

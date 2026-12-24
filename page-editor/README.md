@@ -1,7 +1,7 @@
-# FLAME page editor
+# FLAME editor
 
-Set up the 8 UNIVERSAL pages of an Akai Fire running FLAME v0.31 or newer (mute buttons, SELECT and relative knobs need
-v0.49). It is one web page with nothing to install.
+Set up an Akai Fire running FLAME from a computer: its 8 UNIVERSAL pages (v0.31 or newer; mute buttons, SELECT and relative
+knobs need v0.49) and its other settings. It is one web page with nothing to install.
 
 **Use it in Chrome or Edge on a computer.** Firefox and Safari can't connect it to the Fire.
 Either open https://jamisonx-dev.github.io/fire-cfw-standalone-public/page-editor/ or download `index.html` and open it.
@@ -13,6 +13,11 @@ Either open https://jamisonx-dev.github.io/fire-cfw-standalone-public/page-edito
 
 - **Fill the selection** sets up a whole block at once: CCs or notes counting up, a scale, program changes.
 - **Learn from other gear**: select pads or knobs, then move controls on another MIDI device; they are taken in order.
+- **Everything else** is the Fire's other settings: tracks, knobs, faders, drum pads, chords, tempo and colours. Change what you
+  like and press **Send changes to the Fire**: only the changes are sent, and they are read back and checked. This needs FLAME
+  v0.51a or newer; on v0.49 to v0.51 the settings can be read but not changed.
+- **Back up the Fire to a file** saves those settings and the 8 pages, not the patterns or songs. **Open a backup** brings
+  them back, ready to send.
 - **Save page** / **Open file** share a page as a `.json` file. `maps/` has an example (Akai MPC1000).
 
 If it doesn't find the Fire, close any DAW or other program using it.
