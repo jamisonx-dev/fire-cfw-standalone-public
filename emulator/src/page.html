@@ -5,46 +5,65 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FLAME emulator</title>
 <style>
-:root{color-scheme:dark;--bg:#141517;--panel:#1d1f22;--device:#0c0d0e;--line:#34373c;--field:#282b30;--text:#eceae6;--soft:#a9aaad;--ember:#ff7a3d;
+:root{color-scheme:dark;--bg:#141517;--panel:#1d1f22;--device:#0c0d0e;--line:#34373c;--field:#282b30;--text:#eceae6;--soft:#a9aaad;--ember:#ff7a3d;--size:100;--min:760px;--u:8px;--f:10px;--g:9px;
  --cond:"Bahnschrift","DIN Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
 main{max-width:1240px;margin:0 auto;padding:20px 16px 48px}
 h1{font:600 28px/1.1 var(--cond);margin:0}h2{font:600 20px/1.2 var(--cond);margin:0 0 8px}
-header{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;margin-bottom:14px}
+header{display:flex;flex-wrap:wrap;grid-gap:6px 16px;align-items:baseline;margin-bottom:14px}
 header p{margin:0;color:var(--soft)}
-.bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:0 0 14px}
-.bar button,.bar select{font:inherit;font-size:15px;color:var(--text);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:7px 12px;min-height:40px;max-width:230px}
-.bar button{cursor:pointer}.bar button:hover{border-color:var(--soft)}
-.bar label{display:flex;gap:8px;align-items:center;color:var(--soft);font-size:15px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;margin:0 0 2px}.bar>*{margin:0 14px 8px 0}
+.bar button,.bar select,.name button{font:inherit;font-size:15px;color:var(--text);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:7px 12px;min-height:40px;max-width:230px}
+.bar button,.name button{cursor:pointer}.bar button:hover:enabled,.name button:hover{border-color:var(--soft)}
+.bar button:disabled{opacity:.45;cursor:default}
+.bar button[aria-pressed=true]{background:var(--ember);border-color:var(--ember);color:#1a0d05}
+.bar label,.lab{display:inline-grid;grid-auto-flow:column;grid-gap:8px;align-items:center;color:var(--soft);font-size:15px}
+.bar input[type=range]{width:110px;accent-color:var(--ember)}.bar input[type=checkbox]{width:18px;height:18px;accent-color:var(--ember)}
+.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-of-type{border-radius:6px 0 0 6px}.seg button:last-of-type{border-radius:0 6px 6px 0}
 :focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+[hidden]{display:none!important}
 #msg{min-height:1.5em;margin:0 0 10px;color:var(--ember)}
-.scroll{overflow-x:auto;padding-bottom:6px}
-#fire{container-type:inline-size;min-width:760px;background:var(--device);border:1px solid var(--line);border-radius:14px;user-select:none;-webkit-user-select:none}
-.in{padding:1.6cqw;display:grid;gap:1.5cqw}
-.top{display:flex;align-items:center;justify-content:space-between;gap:1cqw}
-.col{display:flex;flex-direction:column;align-items:center;gap:.5cqw}
-.cap{font:600 max(10px,1cqw)/1.1 var(--cond);color:#b9babd;text-align:center;white-space:nowrap}
-.b{position:relative;width:5.6cqw;height:2.7cqw;border:1px solid #3a3d42;border-radius:.4cqw;background:#232529;padding:0;cursor:pointer;touch-action:none}
-.b.on,.pad.on{outline:.2cqw solid #fff;outline-offset:.1cqw}.b.latch{outline:.25cqw solid var(--ember)}
-.b i{position:absolute;inset:0;border-radius:inherit;opacity:0}
-.sm{width:3.4cqw}
-.knob{width:5cqw;height:5cqw;border-radius:50%;border:.25cqw solid #44474d;background:#1b1d20;position:relative;cursor:ns-resize;touch-action:none}
-.knob::after{content:"";position:absolute;left:calc(50% - .15cqw);top:.4cqw;width:.3cqw;height:1.4cqw;background:#d5d6d8;border-radius:1cqw}
-.nud{display:flex;gap:.4cqw}.nud button{width:2.5cqw;height:2.2cqw;min-width:20px;min-height:20px;font-size:max(10px,1cqw);line-height:1;background:none;color:var(--soft);border:1px solid #303338;border-radius:.4cqw;padding:0;cursor:pointer}
-#oled{width:23cqw;aspect-ratio:2;image-rendering:pixelated;background:#000;border:.5cqw solid #000;outline:1px solid #35383d;border-radius:.3cqw;display:block}
-.bank{display:grid;gap:.3cqw}.bank span{display:flex;align-items:center;gap:.5cqw;font:max(9px,.85cqw)/1.1 var(--cond);color:#b9babd}
-.dot{width:.8cqw;height:.8cqw;border-radius:50%;background:#2b2d31;display:inline-block}
-.grid{display:grid;grid-template-columns:7.2cqw 1fr;gap:.7cqw 1cqw}
-.row{display:grid;grid-template-columns:repeat(16,1fr);gap:.55cqw}
-.pad{aspect-ratio:.72;border:1px solid #2f3136;border-radius:.45cqw;background:#2a2c30;padding:0;cursor:pointer;touch-action:none}
-.row .pad:nth-child(4n+5){margin-left:0}
-.mute{display:flex;align-items:center;gap:.6cqw}
-.side{width:.7cqw;height:2.6cqw;border-radius:.2cqw;background:#2b2d31}
-.bot{display:flex;justify-content:space-between;gap:.8cqw}
-.bot .b{width:7.4cqw;height:3.2cqw}
-.help{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:22px 36px;margin-top:26px}
-.help ol,.help ul{margin:0;padding-left:1.2em}.help li{margin:0 0 6px}
+#rig{display:flex;flex-wrap:wrap;overflow-x:auto;padding:4px 0 6px}
+.unit{margin:0 14px 18px 0;width:calc(var(--size)*1% - 14px);min-width:var(--min)}
+.name{display:flex;flex-wrap:wrap;align-items:center;margin:0 0 2px}.name>*{margin:0 8px 6px 0!important}
+.name b{font:600 18px/1 var(--cond);margin-right:4px}.name em{font-style:normal;color:var(--ember);font-size:14px;margin-right:4px}
+.name button{font-size:14px;padding:4px 10px;min-height:34px}
+.fire{background:var(--device);border:1px solid var(--line);border-radius:14px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.many .unit.act .fire{border-color:var(--ember)}
+.in{padding:calc(1.6*var(--u));display:grid;grid-gap:calc(1.5*var(--u))}
+.top{display:flex;align-items:center;justify-content:space-between}
+.col{display:grid;justify-items:center;align-content:center;grid-gap:calc(.5*var(--u))}
+.cap{font:600 var(--f)/1.1 var(--cond);color:#b9babd;text-align:center;white-space:nowrap}
+.b{position:relative;width:calc(5.6*var(--u));height:calc(2.7*var(--u));border:1px solid #3a3d42;border-radius:calc(.4*var(--u));background:#232529;padding:0;cursor:pointer;touch-action:none}
+.b.on,.pad.on,.knob.on{outline:calc(.2*var(--u)) solid #fff;outline-offset:calc(.1*var(--u))}.b.latch,.pad.latch,.knob.latch{outline:calc(.3*var(--u)) solid var(--ember);outline-offset:calc(.1*var(--u))}
+.b i{position:absolute;top:0;left:0;right:0;bottom:0;border-radius:inherit;opacity:0}
+.sm{width:calc(3.4*var(--u))}
+.knob{width:calc(5*var(--u));height:calc(5*var(--u));border-radius:50%;border:calc(.25*var(--u)) solid #44474d;background:#1b1d20;position:relative;cursor:ns-resize;touch-action:none}
+.knob::after{content:"";position:absolute;left:calc(50% - .15*var(--u));top:calc(.4*var(--u));width:calc(.3*var(--u));height:calc(1.4*var(--u));background:#d5d6d8;border-radius:calc(1*var(--u))}
+.nud{display:grid;grid-auto-flow:column;grid-gap:calc(.4*var(--u))}.nud button{position:relative;width:calc(2.5*var(--u));height:calc(2.2*var(--u));font-size:var(--f);line-height:1;background:none;color:var(--soft);border:1px solid #303338;border-radius:calc(.4*var(--u));padding:0;cursor:pointer}
+.oled{width:calc(23*var(--u));height:calc(11.5*var(--u));image-rendering:pixelated;background:#000;border:calc(.5*var(--u)) solid #000;outline:1px solid #35383d;border-radius:calc(.3*var(--u));display:block}
+.bank{display:grid;grid-gap:calc(.3*var(--u))}.bank span{display:grid;grid-auto-flow:column;justify-content:start;align-items:center;grid-gap:calc(.5*var(--u));font:var(--g)/1.1 var(--cond);color:#b9babd}
+.dot{width:calc(.8*var(--u));height:calc(.8*var(--u));border-radius:50%;background:#2b2d31;display:inline-block}
+.grid{display:grid;grid-template-columns:calc(7.2*var(--u)) 1fr;grid-gap:calc(.7*var(--u)) calc(1*var(--u))}
+.row{display:grid;grid-template-columns:repeat(16,1fr);grid-gap:calc(.55*var(--u))}
+.pad{position:relative;height:calc(6.97*var(--u));border:1px solid #2f3136;border-radius:calc(.45*var(--u));background:#2a2c30;padding:0;cursor:pointer;touch-action:none}
+.mute{display:grid;grid-auto-flow:column;justify-content:start;align-items:center;grid-gap:calc(.6*var(--u))}
+.side{width:calc(.7*var(--u));height:calc(2.6*var(--u));border-radius:calc(.2*var(--u));background:#2b2d31}
+.bot{display:flex;justify-content:space-between}
+.bot .b{width:calc(7.4*var(--u));height:calc(3.2*var(--u))}
+.kl{display:none;position:absolute;left:50%;bottom:calc(.25*var(--u));transform:translateX(-50%);font:600 var(--g)/1 var(--cond);color:#fff;background:rgba(0,0,0,.62);border-radius:3px;padding:2px 3px;white-space:nowrap;pointer-events:none}
+.keys .act .kl:not(:empty){display:block}
+.nud .kl{bottom:auto;top:calc(100% - 3px);z-index:1}
+.teach .fire{cursor:crosshair}.teach .aim{outline:calc(.35*var(--u)) solid #5cc8ff!important;outline-offset:calc(.15*var(--u))}
+#stage.full{position:fixed;top:0;left:0;right:0;bottom:0;z-index:9;background:var(--bg);padding:8px;display:flex;flex-direction:column;overflow:auto}
+#stage.full #rig{flex:1;align-content:center;align-content:safe center;justify-content:center;justify-content:safe center;padding:0;overflow:visible}
+#stage.full .unit{margin:0 5px 10px;width:var(--fit);min-width:0}#stage.full .name,#stage.full .setup{display:none}
+#stage.full .bar{margin-bottom:6px}#stage.full #msg{margin:0;min-height:0}
+.touch .kb{display:none!important}.touch #stage{display:flex;flex-direction:column}.touch #stage:not(.full) .setup{order:1;margin-top:10px}
+.touch #stage.full .bar>*{margin:0 10px 4px 0}.touch #stage.full .bar button{min-height:34px;padding:3px 10px;font-size:14px}.touch #stage.full .bar input[type=range]{width:80px}.touch #stage.full{padding:4px 8px}
+.help{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));grid-gap:22px 36px;margin-top:26px}
+.help ol,.help ul{margin:0;padding-left:1.2em}.help li{margin:0 0 6px}.help p{margin:0 0 8px}
 kbd{font:600 13px/1 var(--cond);background:var(--field);border:1px solid var(--line);border-radius:4px;padding:2px 6px}
 table{border-collapse:collapse}td{padding:3px 14px 3px 0;vertical-align:top}
 a{color:var(--ember)}
@@ -53,190 +72,441 @@ a{color:var(--ember)}
 <body>
 <main>
 <header><h1>FLAME emulator</h1><p>Akai Fire custom firmware @@VERSION@@, running in this page. No Fire needed.</p></header>
+<div id="stage">
 <div class="bar">
  <label>Sound <input type="range" id="vol" min="0" max="100" value="60" aria-label="Sound volume"></label>
+ <div class="lab kb">Keyboard plays <span class="seg" id="kmode"><button data-m="btn">Buttons</button><button data-m="padL">Pads 1-8</button><button data-m="padR">Pads 9-16</button></span></div>
+ <button id="hold" aria-pressed="false">Hold next</button><button id="letgo" disabled>Let go</button>
+ <label><input type="checkbox" id="slide"> Slide across pads</label>
+ <label class="kb"><input type="checkbox" id="showkeys"> Show keys</label>
+ <button id="full">Full screen</button>
+</div>
+<div class="bar setup">
+ <button id="add">Add a Fire</button>
+ <label id="linkbox" hidden><input type="checkbox" id="link"> <span id="linktext"></span></label>
+ <label>Size <input type="range" id="size" min="35" max="100" value="100"></label>
  <button id="midi">Connect MIDI</button>
  <select id="mout" hidden aria-label="Send its notes to"></select><select id="min" hidden aria-label="MIDI input"></select>
- <button id="replug">Unplug and plug back in</button>
- <button id="wipe">Erase everything</button>
+ <button id="copy">Get the offline copy</button>
+ <button id="teach" aria-pressed="false">Assign keys and MIDI</button><button id="unteach" hidden>Reset all assignments</button>
 </div>
 <p id="msg" role="status"></p>
-<div class="scroll"><div id="fire"><div class="in" id="face"></div></div></div>
+<div id="rig"></div>
+</div>
+<input type="file" id="file" accept=".flame,application/json" hidden>
 <section class="help">
  <div><h2>Try this</h2><ol>
   <li>Press <b>PLAY</b>. A blank FLAME starts with a small demo beat.</li>
   <li>Click pads to switch steps on and off. Each row is a track.</li>
   <li>Hold <kbd>Shift</kbd> and click a lit pad to change how hard it hits.</li>
   <li>Hold <kbd>Shift</kbd> and scroll over <b>SELECT</b> to change the tempo.</li>
-  <li>Press <b>NOTE</b> to play notes on the pads, and again for chords.</li>
+  <li>Press <b>NOTE</b> to play notes on the pads, and again for chords. Press <kbd>`</kbd> first to play them from your keyboard.</li>
   <li>Press <b>PERFORM</b> to mute tracks and launch patterns.</li></ol></div>
  <div><h2>Holding and turning</h2><ul>
-  <li>Hold a button with its key, or <b>right-click</b> it: it stays held until you click it again.</li>
+  <li>Hold a button with its key or with a second finger.</li>
+  <li>To keep something held, press <b>Hold next</b> and then the button, or right-click it. Press it again to let go.</li>
   <li>Knobs: scroll over them, drag up or down, or use the small arrows. Up is clockwise.</li>
   <li>Click <b>SELECT</b> to push it.</li>
-  <li>Patterns are saved in this browser, the way a Fire saves them.</li></ul></div>
- <div><h2>Keys</h2><table>
-  <tr><td><kbd>Shift</kbd> <kbd>Alt</kbd></td><td>SHIFT, ALT</td></tr>
-  <tr><td><kbd>Space</kbd> <kbd>Esc</kbd> <kbd>R</kbd></td><td>PLAY, STOP, REC</td></tr>
-  <tr><td><kbd>S</kbd> <kbd>N</kbd> <kbd>D</kbd> <kbd>P</kbd> <kbd>G</kbd></td><td>STEP, NOTE, DRUM, PERFORM, PATTERN/SONG</td></tr>
-  <tr><td><kbd>B</kbd> <kbd>K</kbd></td><td>BROWSER, KNOB MODE</td></tr>
-  <tr><td><kbd>&uarr;</kbd> <kbd>&darr;</kbd> <kbd>Enter</kbd></td><td>turn and push SELECT</td></tr>
-  <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd></td><td>GRID</td></tr>
-  <tr><td><kbd>PgUp</kbd> <kbd>PgDn</kbd></td><td>PATTERN</td></tr>
-  <tr><td><kbd>1</kbd> to <kbd>4</kbd></td><td>the row buttons</td></tr></table></div>
- <div><h2>What it cannot show</h2><p style="margin:0">How the pads feel, the exact light colours, and timing on the real chip. The sounds are this page's own: a Fire makes no sound, it plays your gear over USB MIDI. Build @@BUILD@@.</p></div>
+  <li><b>Slide across pads</b> plays every pad you drag over.</li></ul></div>
+ <div><h2>Keyboard</h2>
+  <p><kbd>`</kbd> (left of 1) switches between buttons and pads. While it plays pads, <kbd>Tab</kbd> moves to the other eight columns. <b>Show keys</b> prints every key on the Fire.</p>
+  <table>
+  <tr><td>Always</td><td><kbd>Shift</kbd> <kbd>Alt</kbd>, <kbd>Space</kbd> PLAY, <kbd>Esc</kbd> STOP, <kbd>&uarr;</kbd> <kbd>&darr;</kbd> <kbd>Enter</kbd> SELECT, <kbd>&larr;</kbd> <kbd>&rarr;</kbd> GRID, <kbd>PgUp</kbd> <kbd>PgDn</kbd> PATTERN, <kbd>F1</kbd> to <kbd>F4</kbd> row buttons</td></tr>
+  <tr><td>Buttons</td><td><kbd>S</kbd> <kbd>N</kbd> <kbd>D</kbd> <kbd>P</kbd> <kbd>G</kbd> STEP, NOTE, DRUM, PERFORM, PATTERN/SONG, <kbd>R</kbd> REC, <kbd>B</kbd> BROWSER, <kbd>K</kbd> KNOB MODE, <kbd>H</kbd> hold next, <kbd>1</kbd> to <kbd>4</kbd> row buttons, <kbd>5</kbd> to <kbd>=</kbd> the four knobs</td></tr>
+  <tr><td>Pads</td><td>The four rows from <kbd>1</kbd>, <kbd>Q</kbd>, <kbd>A</kbd> and <kbd>Z</kbd>, eight keys each. The keys to their right are the knobs and buttons.</td></tr></table></div>
+ <div><h2>Your own keys and controllers</h2><ul>
+  <li><b>Assign keys and MIDI</b>, click something on the Fire, then press the key for it. Kept in this browser.</li>
+  <li>With MIDI connected (Chrome or Edge), hit a pad or turn a knob on your controller instead.</li>
+  <li>Notes you have not assigned go into the Fire as MIDI notes, as they would on USB.</li></ul></div>
+ <div><h2>More than one, saving, offline</h2><ul>
+  <li><b>Add a Fire</b> puts up to four on the page, each with its own patterns. The keyboard plays the one you touched last.</li>
+  <li><b>In time with</b> makes the others start, stop and keep time with the first. It switches on that Fire's clock out.</li>
+  <li><b>Get the offline copy</b> saves this whole page as one file. Send it to a phone or computer without internet and open it there with Chrome or Firefox.</li>
+  <li>Patterns are saved in this browser, the way a Fire saves them. <b>Save to file</b> makes a copy to keep or send to someone, and <b>Open file</b> puts it in any Fire here.</li></ul></div>
+ <div><h2>What it cannot show</h2><p>How the pads feel, the exact light colours, and timing on the real chip. The sounds are this page's own: a Fire makes no sound, it plays your gear over USB MIDI. Build @@BUILD@@.</p></div>
 </section>
 </main>
 <script>/*@@CORE@@*/</script>
 <script>
 "use strict";
-const $ = id => document.getElementById(id), KEY = "flame-emulator-flash";
+const $ = id => document.getElementById(id), KEY = "flame-emulator-flash", MAXF = 4;
 const IN = {ALT:64,PATSONG:65,PLAY:66,STOP:67,REC:68,ROW2:72,ROW3:73,ROW4:74,STEP:75,NOTE:76,DRUM:77,PERFORM:78,SHIFT:79,GRID_R:80,GRID_L:81,SELECT:82,BROWSER:83,PAT_UP:84,PAT_DN:85,KNOBMODE:86,ROW1:87};
 const Y = "255,190,40", RED = "255,60,40", GRN = "60,235,110";
-/* ---------- the face ---------- */
-const lights = [], pads = [], els = {};           // lights: [element, [[led, colour], ...]]
 const mk = (tag, cls, parent, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; parent && parent.append(e); return e; };
-function button(parent, id, label, leds, cls = "") {
-  const c = mk("div", "col", parent), b = mk("button", "b " + cls, c);
-  b.type = "button"; b.setAttribute("aria-label", label); b.dataset.k = id; b.tabIndex = -1;
-  (els[id] = els[id] || []).push(b);
-  if (leds) lights.push([mk("i", "", b), leds]);
-  if (label && cls !== "row") mk("span", "cap", c, label);
-  return b;
-}
-function knob(parent, k, label) {
-  const c = mk("div", "col", parent), e = mk("div", "knob", c);
-  e.dataset.t = k; e.title = label; mk("span", "cap", c, label);
-  const n = mk("div", "nud", c);
-  for (const [d, t] of [[-1, "◀"], [1, "▶"]]) { const b = mk("button", "", n, t); b.type = "button"; b.setAttribute("aria-label", label + (d > 0 ? " up" : " down")); b.onclick = () => turn(k, d); }
-  return e;
-}
-const face = $("face"), top_ = mk("div", "top", face);
-const kc = mk("div", "col", top_); button(kc, IN.KNOBMODE, "KNOB MODE", null, "sm");
-const bank = mk("div", "bank", top_);
-for (const [led, t] of [[229, "CHANNEL"], [230, "MIXER"], [231, "USER 1"], [216, "USER 2"]]) { const s = mk("span", "", bank), d = mk("b", "dot", s); s.append(t); lights.push([d, [[led, RED]], 1]); }
-["VOLUME", "PAN", "FILTER", "RESONANCE"].forEach((t, k) => knob(top_, k, t));
-const pc = mk("div", "col", top_); button(pc, IN.PAT_UP, "PATTERN ▲", [[227, RED]], "sm"); button(pc, IN.PAT_DN, "PATTERN ▼", [[228, RED]], "sm");
-const oled = mk("canvas", "", top_); oled.id = "oled"; oled.width = 128; oled.height = 64; oled.setAttribute("role", "img"); oled.setAttribute("aria-label", "The Fire's screen");
-button(top_, IN.BROWSER, "BROWSER", [[226, RED]], "sm"); knob(top_, 4, "SELECT");
-const gc = mk("div", "col", top_); button(gc, IN.GRID_L, "GRID ◀", [[225, RED]], "sm"); button(gc, IN.GRID_R, "GRID ▶", [[224, RED]], "sm");
-const grid = mk("div", "grid", face);
-const rowLed = [[217, 218, 219], [220, 221, 222], [223, 208, 209], [210, 211, 212]];
-for (let r = 0; r < 4; r++) {
-  const m = mk("div", "mute", grid); button(m, [87, 72, 73, 74][r], "Row " + (r + 1), [[rowLed[r][0], GRN]], "row");
-  lights.push([mk("span", "side", m), [[rowLed[r][1], RED], [rowLed[r][2], GRN]], 1]);
-  const row = mk("div", "row", grid);
-  for (let c = 0; c < 16; c++) {
-    const n = r * 16 + c, k = (7 - (n >> 3)) * 8 + n % 8, b = mk("button", "pad", row);
-    b.type = "button"; b.tabIndex = -1; b.dataset.k = k; b.setAttribute("aria-label", `Pad row ${r + 1} column ${c + 1}`); els[k] = [b];
-    pads.push([b, [0, 1, 2].map(j => { const L = 3 * c + j; return ((3 - r) * 6 + 5 - (L >> 3)) * 8 + L % 8; }), ""]);
+const say = t => { $("msg").textContent = t; };
+const store = { get(k, d) { try { const s = localStorage.getItem(k); return s === null ? d : s; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+const padIdx = (r, c) => { const n = r * 16 + c; return (7 - (n >> 3)) * 8 + n % 8; };
+const fires = []; let active = null;                // the Fires on the page; the one the keyboard and MIDI play
+window.rig = fires;                                 // (for the tests)
+
+/* ---------- one Fire's face ---------- */
+function buildFace(f, face) {
+  const kl = e => { mk("span", "kl", e); return e; };
+  function button(parent, id, label, leds, cls = "") {
+    const c = mk("div", "col", parent), b = mk("button", "b " + cls, c);
+    b.type = "button"; b.setAttribute("aria-label", label); b.dataset.k = id; b.tabIndex = -1;
+    (f.els[id] = f.els[id] || []).push(b);
+    if (leds) f.lights.push([mk("i", "", b), leds]);
+    if (label && cls !== "row") mk("span", "cap", c, label);
+    return kl(b);
   }
+  function knob(parent, k, label) {
+    const c = mk("div", "col", parent), e = mk("div", "knob", c);
+    e.dataset.t = k; e.title = label; f.knobs[k] = e; mk("span", "cap", c, label);
+    if (k === 4) { f.els[IN.SELECT] = [e]; }
+    const n = mk("div", "nud", c); f.nud[k] = [];
+    for (const [d, t] of [[-1, "◀"], [1, "▶"]]) { const b = kl(mk("button", "", n, t)); b.type = "button"; b.dataset.n = k + (d > 0 ? "+" : "-"); b.setAttribute("aria-label", label + (d > 0 ? " up" : " down")); f.nud[k].push(b); }
+  }
+  const top_ = mk("div", "top", face);
+  button(mk("div", "col", top_), IN.KNOBMODE, "KNOB MODE", null, "sm");
+  const bank = mk("div", "bank", top_);
+  for (const [led, t] of [[229, "CHANNEL"], [230, "MIXER"], [231, "USER 1"], [216, "USER 2"]]) { const s = mk("span", "", bank), d = mk("b", "dot", s); s.append(t); f.lights.push([d, [[led, RED]], 1]); }
+  ["VOLUME", "PAN", "FILTER", "RESONANCE"].forEach((t, k) => knob(top_, k, t));
+  const pc = mk("div", "col", top_); button(pc, IN.PAT_UP, "PATTERN ▲", [[227, RED]], "sm"); button(pc, IN.PAT_DN, "PATTERN ▼", [[228, RED]], "sm");
+  const oled = f.oled = mk("canvas", "oled", top_); oled.width = 128; oled.height = 64; oled.setAttribute("role", "img"); oled.setAttribute("aria-label", "The Fire's screen");
+  f.ctx = oled.getContext("2d"); f.img = f.ctx.createImageData(128, 64);
+  button(top_, IN.BROWSER, "BROWSER", [[226, RED]], "sm"); knob(top_, 4, "SELECT");
+  const gc = mk("div", "col", top_); button(gc, IN.GRID_L, "GRID ◀", [[225, RED]], "sm"); button(gc, IN.GRID_R, "GRID ▶", [[224, RED]], "sm");
+  const grid = mk("div", "grid", face);
+  const rowLed = [[217, 218, 219], [220, 221, 222], [223, 208, 209], [210, 211, 212]];
+  for (let r = 0; r < 4; r++) {
+    const m = mk("div", "mute", grid); button(m, [87, 72, 73, 74][r], "Row " + (r + 1), [[rowLed[r][0], GRN]], "row");
+    f.lights.push([mk("span", "side", m), [[rowLed[r][1], RED], [rowLed[r][2], GRN]], 1]);
+    const row = mk("div", "row", grid);
+    for (let c = 0; c < 16; c++) {
+      const k = padIdx(r, c), b = kl(mk("button", "pad", row));
+      b.type = "button"; b.tabIndex = -1; b.dataset.k = k; b.setAttribute("aria-label", `Pad row ${r + 1} column ${c + 1}`); f.els[k] = [b];
+      f.pads.push([b, [0, 1, 2].map(j => { const L = 3 * c + j; return ((3 - r) * 6 + 5 - (L >> 3)) * 8 + L % 8; }), ""]);
+    }
+  }
+  const bot = mk("div", "bot", face);
+  for (const [k, t, l] of [["STEP", "STEP", [[213, Y], [214, RED]]], ["NOTE", "NOTE", [[215, Y], [200, RED]]], ["DRUM", "DRUM", [[201, Y], [202, RED]]], ["PERFORM", "PERFORM", [[203, Y], [204, RED]]],
+    ["SHIFT", "SHIFT", [[205, Y], [206, RED]]], ["ALT", "ALT", [[207, Y]]], ["PATSONG", "PATTERN/SONG", [[192, Y], [193, GRN]]], ["PLAY", "PLAY", [[194, Y], [195, GRN]]], ["STOP", "STOP", [[196, Y]]], ["REC", "REC", [[197, Y], [198, GRN]]]])
+    button(bot, IN[k], t, l);
 }
-const bot = mk("div", "bot", face);
-for (const [k, t, l] of [["STEP", "STEP", [[213, Y], [214, RED]]], ["NOTE", "NOTE", [[215, Y], [200, RED]]], ["DRUM", "DRUM", [[201, Y], [202, RED]]], ["PERFORM", "PERFORM", [[203, Y], [204, RED]]],
-  ["SHIFT", "SHIFT", [[205, Y], [206, RED]]], ["ALT", "ALT", [[207, Y]]], ["PATSONG", "PATTERN/SONG", [[192, Y], [193, GRN]]], ["PLAY", "PLAY", [[194, Y], [195, GRN]]], ["STOP", "STOP", [[196, Y]]], ["REC", "REC", [[197, Y], [198, GRN]]]])
-  button(bot, IN[k], t, l);
 
 /* ---------- the running firmware ---------- */
-let M = null, wake = null, wall0 = 0, running = false, savedAt = 0, saveT = 0, gen = 0;
 const LOOK = 30;                                    // ms the firmware runs ahead, so notes can be placed exactly
-const down = new Map();                             // key -> set of who holds it
-const say = t => { $("msg").textContent = t; };
-function loadFlash() { try { const s = atob(localStorage.getItem(KEY) || ""); return Uint8Array.from(s, c => c.charCodeAt(0)); } catch (e) { return new Uint8Array(0); } }
-function saveFlash() {
-  saveT = 0; if (!M) return;
-  const p = M._emu_flash_area(), a = M.HEAPU8.subarray(p, p + 131072); let n = a.length; while (n && a[n - 1] === 255) n--;
-  let s = ""; for (let i = 0; i < n; i += 8192) s += String.fromCharCode(...a.subarray(i, Math.min(n, i + 8192)));
-  try { localStorage.setItem(KEY, btoa(s)); } catch (e) { say("This browser will not keep your patterns after the page closes."); }
+const b64 = a => { let s = ""; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode(...a.subarray(i, i + 8192)); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const keyFor = n => n === 1 ? KEY : KEY + "-" + n;  // Fire 1 keeps the place the single Fire always had
+class Fire {
+  constructor(n) {
+    Object.assign(this, {n, m: null, wake: null, parked: null, wall0: 0, running: false, savedAt: 0, saveT: 0, gen: 0, sx: false, sxb: [], mem: null, clockQ: [], down: new Map(), lights: [], pads: [], els: {}, knobs: [], nud: [], rot: [0, 0, 0, 0, 0]});
+    const u = this.unit = mk("div", "unit"), h = mk("div", "name", u); u.fire = this;
+    mk("b", "", h, "Fire " + n); this.tag = mk("em", "", h);
+    const act = (t, fn) => { const b = mk("button", "", h, t); b.type = "button"; b.onclick = () => { say(""); fn(); }; return b; };
+    act("Unplug and plug back in", () => { this.flushSave(); this.plugIn(); });
+    act("Save to file", () => this.toFile()); act("Open file", () => { $("file").target_ = this; $("file").value = ""; $("file").click(); });
+    act("Erase everything", () => { if (!confirm(`Erase every pattern and setting in Fire ${n}? This cannot be undone.`)) return; clearTimeout(this.saveT); this.saveT = 0; this.mem = null; store.del(keyFor(n)); this.plugIn(); });
+    this.rm = act("Remove", () => removeFire(this));
+    buildFace(this, mk("div", "in", this.box = mk("div", "fire", u)));
+  }
+  loadFlash() { try { return unb64(this.mem ?? store.get(keyFor(this.n), "")); } catch (e) { return new Uint8Array(0); } }
+  image() { const m = this.m, p = m._emu_flash_area(), a = m.HEAPU8.subarray(p, p + 131072); let n = a.length; while (n && a[n - 1] === 255) n--; return b64(a.subarray(0, n)); }
+  keep(s) { this.mem = s; if (!store.set(keyFor(this.n), s)) say("This browser will not keep your patterns after the page closes. Save to file does."); }
+  save() { this.saveT = 0; if (this.m) this.keep(this.image()); }
+  flushSave() { if (this.saveT) { clearTimeout(this.saveT); this.save(); } }
+  toFile() {
+    if (!this.m) return;
+    const a = document.createElement("a"), u = URL.createObjectURL(new Blob([JSON.stringify({flameEmulator: 1, firmware: "@@VERSION@@", data: this.image()})], {type: "application/json"}));
+    a.href = u; a.download = `fire-${this.n}-${new Date().toISOString().slice(0, 10)}.flame`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+    say("Saved what this Fire has stored. It stores new changes a few seconds after you stop playing.");
+  }
+  fromFile(text) {
+    let d; try { d = JSON.parse(text); if (d.flameEmulator !== 1 || typeof d.data !== "string" || unb64(d.data).length > 131072) throw 0; } catch (e) { return say("That is not a file saved by this page."); }
+    if (!confirm(`Replace every pattern and setting in Fire ${this.n} with this file?`)) return;
+    clearTimeout(this.saveT); this.saveT = 0; this.keep(d.data); this.plugIn(); say(`Fire ${this.n} now has what was in the file.`);
+  }
+  async plugIn() {
+    const g = ++this.gen; this.running = false; this.m = null; this.wake = null; this.unpark(); this.clockQ = []; this.sx = false; quiet(this);
+    const m = await FlameCore({
+      emuPause: () => g === this.gen ? new Promise(r => { this.wake = r; this.unpark(); }) : new Promise(() => {}),
+      emuMidi: (us, cable, b) => { if (g === this.gen) midiOut(this, this.wall0 + us / 1000, cable, b); },
+      emuReset: dfu => { if (g !== this.gen) return; this.m = m; this.save(); this.running = false; this.unpark(); if (dfu) say("The Fire is in update mode: this is where the installer takes over. Unplug and plug back in to go on."); else setTimeout(() => { if (g === this.gen) this.plugIn(); }, 300); }
+    });
+    if (g !== this.gen) return;
+    m._emu_blank(); m.HEAPU8.set(this.loadFlash(), m._emu_flash_area());
+    for (const k of this.down.keys()) m._emu_key(k, 1);
+    this.m = m; this.savedAt = 0; this.wall0 = performance.now(); this.running = true;
+    m.ccall("emu_boot", null, [], [], {async: true}).catch(e => { if (!/EMU_RESET/.test(e)) { if (g === this.gen) { this.running = false; this.unpark(); } say("The emulator stopped: " + e.message); console.error(e); } });
+    if (this === fires[0]) setLink();
+  }
+  unpark() { const p = this.parked; this.parked = null; if (p) p(); }
+  /* run until this moment of the page's clock; done once the firmware pauses there */
+  async runTo(at) {
+    const m = this.m, us = (at - this.wall0) * 1000;
+    if (!this.running || !m || us <= m._emu_now() || !this.wake) return;
+    m._emu_until(us); const done = new Promise(r => { this.parked = r; }), w = this.wake; this.wake = null; w(); await done;
+  }
+  midi(b) { if (!this.m) return; if (b[0] >= 0xF8) this.m._emu_midi_in(0xF, b[0], 0, 0); else if (b[0] >= 0x80 && b[0] < 0xF0) this.m._emu_midi_in(b[0] >> 4, b[0], b[1], b[2] || 0); }
+  sysex(b) { for (let i = 0; i < b.length; i += 3) { const n = Math.min(3, b.length - i); this.m._emu_midi_in(i + 3 >= b.length ? 4 + n : 4, b[i], b[i + 1] ?? 0, b[i + 2] ?? 0); } }
+  press(k, who) { audioOn(); let s = this.down.get(k); if (!s) this.down.set(k, s = new Set()); s.add(who); if (this.m) this.m._emu_key(k, 1); for (const e of this.els[k] || []) { e.classList.add("on"); if (who === "latch") e.classList.add("latch"); } if (who === "latch") latches(); }
+  release(k, who) {
+    const s = this.down.get(k); if (!s || !s.delete(who)) return;
+    if (who === "latch") { for (const e of this.els[k] || []) e.classList.remove("latch"); latches(); }
+    if (s.size) return; this.down.delete(k); if (this.m) this.m._emu_key(k, 0); for (const e of this.els[k] || []) e.classList.remove("on");
+  }
+  latched(k) { return !!this.down.get(k)?.has("latch"); }
+  turn(k, d) { audioOn(); if (this.m) this.m._emu_turn(k, d); this.rot[k] += d * 5.6; this.knobs[k].style.transform = `rotate(${this.rot[k]}deg)`; }
+  draw() {
+    const m = this.m; if (!m) return;
+    const L = m._emu_leds(), S = m._emu_screen(), H = m.HEAPU8, img = this.img;
+    for (const p of this.pads) {
+      const v = p[1].map(i => GAM[H[L + i]]), hi = Math.max(...v), css = `rgb(${v.map(x => Math.max(0, Math.round(42 + 213 * x - (hi - x) * 40)))})`;
+      if (css !== p[2]) { p[0].style.background = p[2] = css; p[0].style.boxShadow = hi > .55 ? `0 0 calc(var(--u)) ${css}` : ""; }
+    }
+    for (const l of this.lights) {
+      let best = 0, col = l[1][0][1]; const on = [];
+      for (const [i, c] of l[1]) { const x = GAM[H[L + i]]; if (x > 0) on.push([x, c]); if (x > best) { best = x; col = c; } }
+      if (on.length === 2 && Math.abs(on[0][0] - on[1][0]) < .15) col = "255,140,30";
+      const css = best ? `rgba(${col},${best})` : "";
+      if (l[3] !== css) { l[3] = css; l[0].style.background = css; if (!l[2]) l[0].style.opacity = best ? 1 : 0; }
+    }
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) { const o = (y * 128 + x) * 4, on = H[S + (y >> 3) * 128 + x] >> (y & 7) & 1; img.data[o] = on ? 235 : 6; img.data[o + 1] = on ? 243 : 7; img.data[o + 2] = on ? 255 : 9; img.data[o + 3] = 255; }
+    this.ctx.putImageData(img, 0, 0);
+  }
 }
-async function plugIn() {
-  const g = ++gen; running = false; M = null; wake = null; quiet();
-  const m = await FlameCore({
-    emuPause: () => g === gen ? new Promise(r => { wake = r; }) : new Promise(() => {}),
-    emuMidi: (us, cable, b) => { if (g === gen) midiOut(wall0 + us / 1000, cable, b); },
-    emuReset: dfu => { if (g !== gen) return; saveFrom(m); running = false; if (dfu) say("The Fire is in update mode: this is where the installer takes over. Unplug and plug back in to go on."); else setTimeout(plugIn, 300); }
-  });
-  if (g !== gen) return;
-  m._emu_blank(); m.HEAPU8.set(loadFlash(), m._emu_flash_area());
-  for (const k of down.keys()) m._emu_key(k, 1);
-  M = m; savedAt = 0; wall0 = performance.now(); running = true;
-  m.ccall("emu_boot", null, [], [], {async: true}).catch(e => { if (!/EMU_RESET/.test(e)) { running = false; say("The emulator stopped: " + e.message); console.error(e); } });
-}
-function saveFrom(m) { M = m; saveFlash(); }
 addEventListener("unhandledrejection", e => { if (/EMU_RESET/.test(e.reason)) e.preventDefault(); });
-function tick() {
-  if (!running || !M) return;
-  const now = performance.now();
-  if (now + LOOK - wall0 - M._emu_now() / 1000 > 400) wall0 = now + LOOK - M._emu_now() / 1000;   // the computer slept: carry on from here
-  M._emu_until((now + LOOK - wall0) * 1000);
-  const w = wake; wake = null; if (w) w();
-  const s = M._emu_saves(); if (s !== savedAt) { savedAt = s; clearTimeout(saveT); saveT = setTimeout(saveFlash, 400); }
+let ticking = false;
+async function tick() {
+  if (ticking) return; ticking = true;
+  try {
+    const to = performance.now() + LOOK;
+    for (const f of [...fires]) {
+      if (!f.running || !f.m) { f.clockQ = []; continue; }
+      const now = f.wall0 + f.m._emu_now() / 1000;
+      if (to - now > 400) f.wall0 += to - now;      // the computer slept: carry on from here
+      // the first Fire has already run this stretch: its clock goes in at the exact moments it was sent
+      for (const [at, b] of f.clockQ.splice(0)) { await f.runTo(at); f.midi([b]); }
+      await f.runTo(to);
+      if (!f.m) continue;
+      const s = f.m._emu_saves(); if (s !== f.savedAt) { f.savedAt = s; clearTimeout(f.saveT); f.saveT = setTimeout(() => f.save(), 400); }
+    }
+  } finally { ticking = false; }
 }
 // a worker's timer keeps its pace when the tab is in the background
 try { const w = new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),8)"]))); w.onmessage = tick; w.onerror = () => setInterval(tick, 8); } catch (e) { setInterval(tick, 8); }
-addEventListener("pagehide", () => { if (saveT) { clearTimeout(saveT); saveFlash(); } });
+addEventListener("pagehide", () => fires.forEach(f => f.flushSave()));
+const GAM = Array.from({length: 256}, (_, i) => (i / 255) ** (1 / 2.2));
+(function draw() { requestAnimationFrame(draw); for (const f of fires) f.draw(); })();
 
-/* ---------- lights + screen ---------- */
-const ctx2 = oled.getContext("2d"), img = ctx2.createImageData(128, 64), GAM = Array.from({length: 256}, (_, i) => (i / 255) ** (1 / 2.2));
-function draw() {
-  requestAnimationFrame(draw);
-  if (!M) return;
-  const L = M._emu_leds(), S = M._emu_screen(), H = M.HEAPU8;
-  for (const p of pads) {
-    const v = p[1].map(i => H[L + i]).map(x => GAM[x]), css = `rgb(${v.map((x, j) => Math.round(42 + (255 - 42) * x - (Math.max(...v) - x) * 40 * (j >= 0))).map(x => Math.max(0, x))})`;
-    if (css !== p[2]) { p[0].style.background = p[2] = css; p[0].style.boxShadow = Math.max(...v) > .55 ? `0 0 1cqw ${css}` : ""; }
-  }
-  for (const l of lights) {
-    let best = 0, col = l[1][0][1]; const on = [];
-    for (const [i, c] of l[1]) { const x = GAM[H[L + i]]; if (x > 0) on.push([x, c]); if (x > best) { best = x; col = c; } }
-    if (on.length === 2 && Math.abs(on[0][0] - on[1][0]) < .15) col = "255,140,30";
-    const css = best ? `rgba(${col},${best})` : "";
-    if (l[3] !== css) { l[3] = css; if (l[2]) l[0].style.background = css; else { l[0].style.background = css; l[0].style.opacity = best ? 1 : 0; } }
-  }
-  for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) { const o = (y * 128 + x) * 4, on = H[S + (y >> 3) * 128 + x] >> (y & 7) & 1; img.data[o] = on ? 235 : 6; img.data[o + 1] = on ? 243 : 7; img.data[o + 2] = on ? 255 : 9; img.data[o + 3] = 255; }
-  ctx2.putImageData(img, 0, 0);
+/* ---------- several Fires ---------- */
+// every size on a Fire's face is a hundredth of its width (old browsers have no units for that)
+function scale() { for (const f of fires) { const w = f.box.clientWidth; if (!w || w === f.w) continue; f.w = w; f.oled.style.imageRendering = w * .23 * (window.devicePixelRatio || 1) < 250 ? "auto" : ""; const s = f.box.style; s.setProperty("--u", w / 100 + "px"); s.setProperty("--f", Math.max(w < 700 ? 6 : 9, w / 100) + "px"); s.setProperty("--g", Math.max(w < 700 ? 6 : 8, w * .009) + "px"); } }
+const sized = window.ResizeObserver ? new ResizeObserver(scale) : null;
+let linked = store.get("flame-emulator-link", "1") === "1", clockWas = null;
+function choose(f) { if (active === f) return; if (active) letKeysGo(); active = f; rigChanged(); }
+function rigChanged() {
+  $("rig").classList.toggle("many", fires.length > 1);
+  for (const f of fires) { f.unit.classList.toggle("act", f === active); f.tag.textContent = fires.length > 1 && f === active ? "played by the keyboard" : ""; f.rm.hidden = fires.length < 2; }
+  $("add").disabled = fires.length >= MAXF; $("linkbox").hidden = fires.length < 2; $("linktext").textContent = `In time with Fire ${fires[0]?.n}`;
+  store.set("flame-emulator-fires", fires.map(f => f.n).join()); labels(); fit();
 }
-requestAnimationFrame(draw);
+function addFire(n) { const f = new Fire(n); fires.push(f); fires.sort((a, b) => a.n - b.n); $("rig").append(...fires.map(x => x.unit)); if (sized) sized.observe(f.box); f.plugIn(); active = active || f; rigChanged(); scale(); return f; }
+function removeFire(f) {
+  for (const [id, d] of [...drags]) if (d.f === f) drags.delete(id);
+  if (f === fires[0]) unlinkClock();
+  f.flushSave(); f.gen++; f.running = false; f.m = null; f.unpark(); quiet(f); fires.splice(fires.indexOf(f), 1); f.unit.remove();
+  if (active === f) active = fires[0]; latches(); rigChanged(); setLink(); say(`Fire ${f.n}'s patterns are kept: Add a Fire brings it back.`);
+}
+/* The first Fire's MIDI clock drives the others. Its clock out is a setting of the firmware: asked where it is, then set (host command 16). */
+const G_CLOCK_OUT = 4, HOST = [0xF0, 0x7D, 0x4F, 0x52, 0x43];
+const following = () => linked && fires.length > 1;
+function setLink() { $("link").checked = linked; const f = fires[0]; if (following() && f?.m) f.sysex([...HOST, 0x16, 0xF7]); else if (!following()) unlinkClock(); }
+function unlinkClock() { const f = fires[0]; if (clockWas === f && f?.m) f.sysex([...HOST, 0x16, 0, G_CLOCK_OUT, 0, 0, 0xF7]); clockWas = null; for (const x of fires.slice(1)) x.midi([0xFC]); }
+function fireSays(f, d) {
+  if (d.length !== 17 || d[5] !== 0x16 || f !== fires[0] || !following()) return;
+  const at = d.slice(6, 11).reduce((v, x, i) => v + x * 2 ** (7 * i), 0);
+  if (!f.m.HEAPU8[at + G_CLOCK_OUT]) { clockWas = f; f.sysex([...HOST, 0x16, 0, G_CLOCK_OUT, 0, 1, 0xF7]); }
+}
+$("add").onclick = () => { let n = 1; while (fires.some(f => f.n === n)) n++; if (n > MAXF) return; say(""); addFire(n); setLink(); };
+$("link").onchange = () => { linked = $("link").checked; store.set("flame-emulator-link", linked ? "1" : "0"); setLink(); };
+$("file").onchange = () => { const x = $("file").files[0]; if (!x) return; const r = new FileReader(); r.onload = () => $("file").target_.fromFile(r.result); r.readAsText(x); };
 
 /* ---------- hands ---------- */
-function press(k, who) { audioOn(); let s = down.get(k); if (!s) down.set(k, s = new Set()); s.add(who); M && M._emu_key(k, 1); (els[k] || []).forEach(e => e.classList.add("on")); }
-function release(k, who) { const s = down.get(k); if (!s || !s.delete(who) || s.size) return; down.delete(k); M && M._emu_key(k, 0); (els[k] || []).forEach(e => e.classList.remove("on", "latch")); }
-function turn(k, d) { audioOn(); M && M._emu_turn(k, d); const e = document.querySelector(`[data-t="${k}"]`); e.rot = (e.rot || 0) + d * 5.6; e.style.transform = `rotate(${e.rot}deg)`; }
-const fire = $("fire"), drags = new Map();
-fire.addEventListener("contextmenu", e => e.preventDefault());
-fire.addEventListener("pointerdown", e => {
-  const b = e.target.closest("[data-k]"), t = e.target.closest("[data-t]");
+let armed = false;                                  // the next thing pressed stays held
+function arm(on) { armed = on; $("hold").setAttribute("aria-pressed", on); }
+function latches() { $("letgo").disabled = !fires.some(f => [...f.down.values()].some(s => s.has("latch"))); }
+$("hold").onclick = () => arm(!armed);
+$("letgo").onclick = () => { for (const f of fires) for (const k of [...f.down.keys()]) f.release(k, "latch"); };
+/* true = this press was about holding: it let a held thing go, or made it stay held */
+function latchPress(f, k, want) { if (f.latched(k)) { f.release(k, "latch"); return true; } if (want || armed) { f.press(k, "latch"); arm(false); return true; } return false; }
+const rigEl = $("rig"), drags = new Map(), fireOf = e => e.target.closest(".fire") && e.target.closest(".unit").fire;
+rigEl.addEventListener("contextmenu", e => { if (fireOf(e)) e.preventDefault(); });
+rigEl.addEventListener("pointerdown", e => {
+  const f = fireOf(e); if (!f) return; choose(f);
+  const b = e.target.closest("[data-k]"), t = e.target.closest("[data-t]"), nd = e.target.closest("[data-n]"), right = e.button === 2;
+  if (teaching) { e.preventDefault(); if (b) aim(f, "k" + b.dataset.k, b); else if (t) aim(f, "t" + t.dataset.t, t); else if (nd) aim(f, "t" + nd.dataset.n, nd); return; }
+  if (e.button > 0 && !right) return;
   if (b) {
-    const k = +b.dataset.k; e.preventDefault(); 
-    if (down.get(k)?.has("latch")) { release(k, "latch"); return; }
-    if (e.button === 2) { press(k, "latch"); els[k].forEach(x => x.classList.add("latch")); return; }
-    try { b.setPointerCapture(e.pointerId); } catch (x) {} press(k, "p" + e.pointerId); drags.set(e.pointerId, {k});
+    const k = +b.dataset.k; e.preventDefault(); audioOn();
+    if (latchPress(f, k, right)) return;
+    try { b.setPointerCapture(e.pointerId); } catch (x) {} f.press(k, "p" + e.pointerId); drags.set(e.pointerId, {f, k});
   } else if (t) {
-    e.preventDefault(); try { t.setPointerCapture(e.pointerId); } catch (x) {}
-    const d = {t: +t.dataset.t, y: e.clientY, moved: false}; drags.set(e.pointerId, d);
-    if (d.t === 4) d.timer = setTimeout(() => { if (!d.moved) { d.held = true; press(IN.SELECT, "sel"); } }, 300);
+    const k = +t.dataset.t; e.preventDefault();
+    if (k === 4 && latchPress(f, IN.SELECT, right)) return;
+    if (right) return;
+    try { t.setPointerCapture(e.pointerId); } catch (x) {}
+    const d = {f, t: k, y: e.clientY, moved: false}; drags.set(e.pointerId, d);
+    if (k === 4) d.timer = setTimeout(() => { if (!d.moved) { d.held = true; f.press(IN.SELECT, "sel"); } }, 300);
   }
 });
-fire.addEventListener("pointermove", e => { const d = drags.get(e.pointerId); if (!d || d.t === undefined) return; const n = Math.trunc((d.y - e.clientY) / 7); if (n) { d.moved = true; d.y -= n * 7; turn(d.t, n); } });
-function lift(e) {
-  const d = drags.get(e.pointerId); if (!d) return; drags.delete(e.pointerId);
-  if (d.k !== undefined) return release(d.k, "p" + e.pointerId);
-  clearTimeout(d.timer);
-  if (d.held) release(IN.SELECT, "sel"); else if (d.t === 4 && !d.moved && e.type === "pointerup") { press(IN.SELECT, "tap"); setTimeout(() => release(IN.SELECT, "tap"), 70); }
-}
-fire.addEventListener("pointerup", lift); fire.addEventListener("pointercancel", lift);
-let wh = 0;
-fire.addEventListener("wheel", e => { const t = e.target.closest("[data-t]"); if (!t) return; e.preventDefault(); wh += -(e.deltaY || e.deltaX) / (e.deltaMode ? 3 : 100); const n = Math.trunc(wh) || (Math.abs(e.deltaY || e.deltaX) >= 50 ? Math.sign(wh) : 0); if (n) { wh = 0; turn(+t.dataset.t, n); } }, {passive: false});
-const KEYS = {Shift: "SHIFT", Alt: "ALT", " ": "PLAY", Escape: "STOP", r: "REC", s: "STEP", n: "NOTE", d: "DRUM", p: "PERFORM", g: "PATSONG", b: "BROWSER", k: "KNOBMODE", Enter: "SELECT", ArrowLeft: "GRID_L", ArrowRight: "GRID_R", PageUp: "PAT_UP", PageDown: "PAT_DN"};
-const CODES = {Digit1: "ROW1", Digit2: "ROW2", Digit3: "ROW3", Digit4: "ROW4"};
-const keyOf = e => CODES[e.code] || KEYS[e.key] || KEYS[e.key.toLowerCase()];
-addEventListener("keydown", e => {
-  if (e.ctrlKey || e.metaKey || e.target.matches("input,select") || (e.target.matches(".bar button,.nud button") && (e.key === " " || e.key === "Enter"))) return;
-  if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); turn(4, e.key === "ArrowDown" ? 1 : -1); return; }
-  const k = keyOf(e); if (!k) return; e.preventDefault(); if (!e.repeat) press(IN[k], "key");
+rigEl.addEventListener("click", e => { const nd = e.target.closest("[data-n]"), f = nd && fireOf(e); if (f && !teaching) { choose(f); f.turn(+nd.dataset.n[0], nd.dataset.n[1] === "+" ? 1 : -1); } });
+rigEl.addEventListener("pointermove", e => {
+  const d = drags.get(e.pointerId); if (!d) return;
+  if (d.t !== undefined) { const n = Math.trunc((d.y - e.clientY) / 7); if (n) { d.moved = true; d.y -= n * 7; d.f.turn(d.t, n); } return; }
+  if (d.k > 63 || !$("slide").checked) return;
+  const all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+  for (const p of all.length ? all : [e]) {
+    const o = document.elementFromPoint(p.clientX, p.clientY)?.closest(".pad"), k = o ? +o.dataset.k : -1;
+    if (!o || k === d.k || d.f.els[k]?.[0] !== o || d.f.latched(k)) continue;
+    d.f.release(d.k, "p" + e.pointerId); d.k = k; d.f.press(k, "p" + e.pointerId);
+  }
 });
-addEventListener("keyup", e => { const k = keyOf(e); if (k) { if (down.get(IN[k])?.has("key")) e.preventDefault(); release(IN[k], "key"); } });
-addEventListener("blur", () => { for (const [k, s] of [...down]) if (s.has("key")) release(k, "key"); });
+function lift(e) {
+  const d = drags.get(e.pointerId); if (!d) return; drags.delete(e.pointerId); const f = d.f;
+  if (d.k !== undefined) return f.release(d.k, "p" + e.pointerId);
+  clearTimeout(d.timer);
+  if (d.held) f.release(IN.SELECT, "sel"); else if (d.t === 4 && !d.moved && e.type === "pointerup") { f.press(IN.SELECT, "tap"); setTimeout(() => f.release(IN.SELECT, "tap"), 70); }
+}
+rigEl.addEventListener("pointerup", lift); rigEl.addEventListener("pointercancel", lift);
+let wh = 0;
+rigEl.addEventListener("wheel", e => { const t = e.target.closest("[data-t]"); if (!t) return; e.preventDefault(); wh += -(e.deltaY || e.deltaX) / (e.deltaMode ? 3 : 100); const n = Math.trunc(wh) || (Math.abs(e.deltaY || e.deltaX) >= 50 ? Math.sign(wh) : 0); if (n) { wh = 0; fireOf(e).turn(+t.dataset.t, n); } }, {passive: false});
+
+/* ---------- the computer's keyboard ----------
+   What a key does: "k75" = that button or pad, "h2,5" = row 2, column 5 of the eight columns being played, "t0+" = a knob one step up, "hold" */
+const both = {ShiftLeft: "SHIFT", ShiftRight: "SHIFT", AltLeft: "ALT", AltRight: "ALT", Space: "PLAY", Escape: "STOP", Enter: "SELECT", ArrowLeft: "GRID_L", ArrowRight: "GRID_R", PageUp: "PAT_UP", PageDown: "PAT_DN", F1: "ROW1", F2: "ROW2", F3: "ROW3", F4: "ROW4"};
+const named = o => Object.fromEntries(Object.entries(o).map(([c, a]) => [c, IN[a] === undefined ? a : "k" + IN[a]]));
+const PADKEYS = ["Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8", "KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI", "KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK", "KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma"].map(r => r.split(" "));
+const defaults = () => ({
+  btn: named({...both, ArrowUp: "t4-", ArrowDown: "t4+", KeyR: "REC", KeyS: "STEP", KeyN: "NOTE", KeyD: "DRUM", KeyP: "PERFORM", KeyG: "PATSONG", KeyB: "BROWSER", KeyK: "KNOBMODE", KeyH: "hold",
+    Digit1: "ROW1", Digit2: "ROW2", Digit3: "ROW3", Digit4: "ROW4", Digit5: "t0-", Digit6: "t0+", Digit7: "t1-", Digit8: "t1+", Digit9: "t2-", Digit0: "t2+", Minus: "t3-", Equal: "t3+"}),
+  pad: {...named({...both, ArrowUp: "t4-", ArrowDown: "t4+", Digit9: "t0-", Digit0: "t0+", Minus: "t1-", Equal: "t1+", KeyO: "t2-", KeyP: "t2+", BracketLeft: "t3-", BracketRight: "t3+",
+    KeyL: "STEP", Semicolon: "NOTE", Quote: "DRUM", Period: "PERFORM", Slash: "PATSONG", Backslash: "BROWSER", Backspace: "REC", Home: "KNOBMODE", End: "hold"}),
+    ...Object.fromEntries(PADKEYS.flatMap((r, i) => r.map((c, j) => [c, `h${i},${j}`])))},
+  midi: {} });
+const MAPKEY = "flame-emulator-maps"; let maps = defaults();
+try { const s = JSON.parse(store.get(MAPKEY, "null")); if (s && s.btn && s.pad && s.midi) maps = s; } catch (e) {}
+const saveMaps = () => { store.set(MAPKEY, JSON.stringify(maps)); labels(); };
+let kmode = store.get("flame-emulator-kmode", "btn"); if (!["btn", "padL", "padR"].includes(kmode)) kmode = "btn";
+const keymap = () => kmode === "btn" ? maps.btn : maps.pad;
+function setMode(m) { letKeysGo(); kmode = m; store.set("flame-emulator-kmode", m); for (const b of $("kmode").children) b.setAttribute("aria-pressed", b.dataset.m === m); labels(); }
+$("kmode").onclick = e => { if (e.target.dataset.m) setMode(e.target.dataset.m); };
+/* an action on a Fire; returns what undoes it (letting go), or null when there is nothing to let go of */
+function act(f, a, who) {
+  if (a === "hold") { arm(!armed); return null; }
+  if (a[0] === "t") { f.turn(+a[1], a[2] === "+" ? 1 : -1); return null; }
+  let k = +a.slice(1); if (a[0] === "h") k = padIdx(+a[1], +a[3] + (kmode === "padR" ? 8 : 0));
+  if (latchPress(f, k)) return null;
+  f.press(k, who); return () => f.release(k, who);
+}
+const heldKeys = new Map();                         // key code -> how to let it go
+function letKeysGo() { for (const u of heldKeys.values()) u(); heldKeys.clear(); }
+const typing = e => e.target.matches?.("select,input[type=range]") || (e.target.matches?.("button,input") && !e.target.closest(".fire") && ["Space", "Enter", "Tab"].includes(e.code));
+addEventListener("keydown", e => {
+  document.body.classList.remove("touch");          // a keyboard after all: show what is about it
+  if (e.ctrlKey || e.metaKey || typing(e)) return;
+  if (e.code === "Backquote") { e.preventDefault(); if (!e.repeat) setMode(kmode === "btn" ? "padL" : "btn"); return; }
+  if (e.code === "Tab") { if (kmode !== "btn" && !e.shiftKey && !e.altKey) { e.preventDefault(); if (!e.repeat) setMode(kmode === "padL" ? "padR" : "padL"); } return; }
+  if (teaching) { if (target) { e.preventDefault(); if (!e.repeat) teachKey(e.code); } return; }
+  const a = keymap()[e.code]; if (!a) return; e.preventDefault();
+  if (e.repeat && a[0] !== "t" || heldKeys.has(e.code)) return;
+  const u = act(active, a, "key" + e.code); if (u) heldKeys.set(e.code, u);
+});
+addEventListener("keyup", e => { const u = heldKeys.get(e.code); if (u) { e.preventDefault(); heldKeys.delete(e.code); u(); } else if (e.key === "Alt" && !typing(e)) e.preventDefault(); });
+addEventListener("blur", letKeysGo);
+// a toolbar control used with the mouse gives the keyboard back to the Fire
+addEventListener("click", e => { if (e.detail && e.target.closest("button,input")) document.activeElement.blur(); });
+addEventListener("change", e => { if (e.target.matches("select")) e.target.blur(); });
+let layout = null; navigator.keyboard?.getLayoutMap?.().then(m => { layout = m; labels(); }).catch(() => {});
+const NAMES = {Space: "Space", Escape: "Esc", Enter: "Enter", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", PageUp: "PgUp", PageDown: "PgDn", ShiftLeft: "Shift", ShiftRight: "Shift", AltLeft: "Alt", AltRight: "Alt", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Backslash: "\\", Backspace: "Bksp"};
+const keyName = c => { const l = layout?.get(c); return l ? l.toUpperCase() : NAMES[c] || c.replace(/^(Key|Digit)/, "").replace(/^Numpad/, "Num "); };
+function labels() {
+  for (const e of rigEl.querySelectorAll(".kl")) e.textContent = "";
+  if (!active) return;
+  const put = (e, t) => { const s = e?.querySelector(".kl"); if (s && !s.textContent.split(" ").includes(t) && !(s.textContent && e.matches(".pad"))) s.textContent += (s.textContent ? " " : "") + t; };
+  for (const [c, a] of Object.entries(keymap())) {
+    if (a[0] === "t") put(active.nud[+a[1]][a[2] === "+" ? 1 : 0], keyName(c));
+    else if (a !== "hold") put(active.els[a[0] === "h" ? padIdx(+a[1], +a[3] + (kmode === "padR" ? 8 : 0)) : +a.slice(1)]?.[0], keyName(c));
+  }
+}
+const showKeys = on => { $("showkeys").checked = on; rigEl.classList.toggle("keys", on); store.set("flame-emulator-showkeys", on ? "1" : "0"); };
+$("showkeys").onchange = () => showKeys($("showkeys").checked);
+$("slide").checked = store.get("flame-emulator-slide", "0") === "1"; $("slide").onchange = () => store.set("flame-emulator-slide", $("slide").checked ? "1" : "0");
+
+/* ---------- giving a control a key or a MIDI control ---------- */
+let teaching = false, target = null, seen = null;
+const HOWTO = "Click a pad, button, knob or knob arrow on the Fire, then press the key for it or use your MIDI controller.";
+function setTeach(on) { teaching = on; target = null; seen = null; letKeysGo(); $("teach").setAttribute("aria-pressed", on); $("teach").textContent = on ? "Done assigning" : "Assign keys and MIDI"; $("unteach").hidden = !on; rigEl.classList.toggle("teach", on); rigEl.querySelector(".aim")?.classList.remove("aim"); if (on) showKeys(true); say(on ? HOWTO : ""); }
+$("teach").onclick = () => setTeach(!teaching);
+$("unteach").onclick = () => { if (confirm("Put every key back as it came and forget all MIDI assignments?")) { maps = defaults(); saveMaps(); say("Every assignment is back as it came."); } };
+const nameOf = (a, e) => e.getAttribute("aria-label") || e.title;
+function aim(f, a, e) {
+  rigEl.querySelector(".aim")?.classList.remove("aim"); e.classList.add("aim"); seen = null; target = {f, a, name: nameOf(a, e)}; document.activeElement?.blur();
+  const knob = a.length === 2, sel = a === "t4";
+  say(`${target.name}: ` + (knob ? `turn a knob on your MIDI controller to the right, slowly${sel ? ", or press a key to push SELECT" : ". For keys, click one of its two arrows"}.` : "press a key, or use a pad or button on your MIDI controller. Delete clears what it has."));
+}
+/* what the aimed-at control is called in the map being edited */
+function aimed() { let a = target.a; if (a === "t4") a = "k" + IN.SELECT; if (kmode !== "btn" && a[0] === "k" && +a.slice(1) < 64) { const k = +a.slice(1), n = (7 - (k >> 3)) * 8 + k % 8; a = `h${n >> 4},${n % 8}`; } return a; }
+function teachKey(code) {
+  const a = aimed();
+  if (code === "Delete") { const m = keymap(); for (const c in m) if (m[c] === a) delete m[c]; for (const c in maps.midi) if (maps.midi[c].n === target.f.n && [target.a, a].includes(maps.midi[c].a)) delete maps.midi[c]; saveMaps(); return say(`${target.name} has no key or MIDI control now.`); }
+  if (/^t[0-3]$/.test(a)) return say("A key turns a knob one way. Click one of the knob's two arrows, then press the key.");
+  keymap()[code] = a; saveMaps(); say(`${target.name} is now on the key ${keyName(code)}. Click the next one, or press Done assigning.`);
+}
+const midiId = b => `${b[0] >> 4 === 0xB ? "c" : "n"}${b[0] & 15}:${b[1]}`;
+const midiName = b => `MIDI ${b[0] >> 4 === 0xB ? "CC" : "note"} ${b[1]}, channel ${(b[0] & 15) + 1}`;
+/* A knob on a controller sends either its position or steps. Turned slowly to the right, a position climbs; steps repeat one value. */
+function kindOf(v) {
+  if (v.every((x, i) => !i || x > v[i - 1])) return {how: "pos"};
+  const x = v[v.length - 1]; if (x > 57 && x < 71) return {how: "mid", inv: x < 64};
+  return {how: "step", inv: x >= 96};
+}
+function stepsOf(x, v) { const d = x.how === "mid" ? v - 64 : v < 64 ? v : v >= 96 ? v - 128 : 64 - v; return x.inv ? -d : d; }
+function teachMidi(b) {
+  const s = b[0] >> 4, id = midiId(b); if (s !== 0xB && !(s === 9 && b[2])) return;
+  const knob = target.a.length === 2;
+  if (!knob || s === 9) {
+    if (s === 0xB && !b[2]) return;
+    if (knob && target.a !== "t4") return say(`${target.name} needs a knob on your controller, not a pad.`);
+    maps.midi[id] = {n: target.f.n, a: knob ? "k" + IN.SELECT : target.a};
+  } else {
+    if (seen?.id !== id) seen = {id, v: []}; seen.v.push(b[2]); if (seen.v.length < 4) return;
+    maps.midi[id] = {n: target.f.n, a: target.a, ...kindOf(seen.v)};
+  }
+  seen = null; saveMaps(); say(`${target.name} is now on ${midiName(b)}. Click the next one, or press Done assigning.`);
+}
+const lastPos = {}, heldMidi = new Map();
+/* true = this message works a control of the virtual Fire, so it does not go in as MIDI */
+function midiControl(b) {
+  const s = b[0] >> 4; if (s !== 8 && s !== 9 && s !== 0xB) return false;
+  const id = midiId(b), x = maps.midi[id]; if (!x) return false;
+  const f = fires.find(y => y.n === x.n) || active;
+  if (x.how) { const d = x.how === "pos" ? b[2] - (lastPos[id] ?? b[2]) : stepsOf(x, b[2]); lastPos[id] = b[2]; if (d) f.turn(+x.a[1], d); return true; }
+  const on = s === 9 ? b[2] > 0 : s === 0xB ? b[2] >= 64 : false, u = heldMidi.get(id);
+  if (on && !u) heldMidi.set(id, act(f, x.a, "midi" + id) || (() => {})); else if (!on && u) { heldMidi.delete(id); u(); }
+  return true;
+}
+
+/* ---------- size ---------- */
+const stage = $("stage");
+function fit() {
+  if (!stage.classList.contains("full") || !fires.length) return;
+  const n = fires.length, W = stage.clientWidth - 16, H = stage.clientHeight - rigEl.offsetTop - 12, u = fires[0].unit, ratio = u.offsetWidth / u.offsetHeight || 1.9;
+  let best = 0; for (let c = 1; c <= n; c++) best = Math.max(best, Math.min((W - 10 * (c - 1)) / c, (H / Math.ceil(n / c) - 10) * ratio));
+  stage.style.setProperty("--fit", Math.floor(best) + "px"); scale();
+}
+function setFull(on) { if (on) say(""); stage.classList.toggle("full", on); $("full").textContent = on ? "Leave full screen" : "Full screen"; document.body.style.overflow = on ? "hidden" : ""; fit(); requestAnimationFrame(fit); }
+$("full").onclick = async () => {
+  const on = !stage.classList.contains("full"); setFull(on);          // (phones without real full screen still get the whole window)
+  try { if (on) await (stage.requestFullscreen || stage.webkitRequestFullscreen || (() => {})).call(stage); else if (document.fullscreenElement) await document.exitFullscreen(); } catch (e) {}
+  $("full").blur();
+};
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) setFull(false); else fit(); });
+addEventListener("resize", () => { fit(); scale(); });
+const setSize = v => { $("size").value = v; const r = document.documentElement.style; r.setProperty("--size", v); r.setProperty("--min", v < 100 ? "0px" : "760px"); };
+$("size").oninput = () => { setSize($("size").value); scale(); store.set("flame-emulator-size", $("size").value); };
 
 /* ---------- sound ---------- */
 let ac = null, out = null, noise = null; const voices = new Map();
@@ -265,52 +535,71 @@ function drum(n, v, t) {
   else { const f = 180 * 2 ** ((n - 60) / 9); tone(t, v * .7, .22, f * 1.25, f); }
 }
 function noteOff(id, t) { const x = voices.get(id); if (!x) return; voices.delete(id); x.a.gain.cancelScheduledValues(t); x.a.gain.setTargetAtTime(0, t, .04); x.o.forEach(o => o.stop(t + .4)); }
-function synth(ch, n, v, t) {
-  const id = ch * 128 + n; noteOff(id, t);
+function synth(f0, ch, n, v, t) {
+  const id = f0.n * 2048 + ch * 128 + n; noteOff(id, t);
   const f = 440 * 2 ** ((n - 69) / 12), a = ac.createGain(), l = ac.createBiquadFilter(); l.type = "lowpass"; l.Q.value = 3;
   l.frequency.setValueAtTime(Math.min(12000, f * 2 + 3500 * v), t); l.frequency.setTargetAtTime(Math.min(9000, f * 1.5 + 500), t, .15);
   a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(v * .2, t + .004); a.gain.setTargetAtTime(v * .11, t + .01, .25); l.connect(a); a.connect(out);
   const type = ["sawtooth", "square", "triangle", "sawtooth"][ch % 4];
   voices.set(id, {a, o: [0, 7].map(c => { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = c; o.connect(l); o.start(t); return o; })});
 }
-function quiet() { if (ac) for (const id of [...voices.keys()]) noteOff(id, ac.currentTime); }
+function quiet(f, ch = -1, t = ac?.currentTime) { if (ac) for (const id of [...voices.keys()]) if ((!f || id >> 11 === f.n) && (ch < 0 || (id >> 7 & 15) === ch)) noteOff(id, t); }
 window.heard = [];                                  // the last notes played (for the tests)
-function midiOut(at, cable, b) {
+function midiOut(f, at, cable, b) {
   if (cable) return;                                // ports 2 and 3 (DAW, host mode) have nobody listening here
-  if (mout && b[0] !== 0xF0 && !(sx && b[0] < 0x80)) mout.send(b, at + 5);
-  if (b[0] === 0xF0) sx = true; if (b.includes(0xF7)) { sx = false; return; }
-  if (sx || b[0] >= 0xF0) return;
+  if (mout && b[0] !== 0xF0 && !(f.sx && b[0] < 0x80)) mout.send(b, at + 5);
+  if (b[0] === 0xF0) { f.sx = true; f.sxb = []; }
+  if (f.sx) { f.sxb.push(...b); if (b.includes(0xF7)) { f.sx = false; const d = f.sxb; f.sxb = []; if (HOST.every((x, i) => d[i] === x)) fireSays(f, d); } return; }
+  if (b[0] >= 0xF8 && b[0] <= 0xFC && f === fires[0] && following()) for (const x of fires.slice(1)) x.clockQ.push([at, b[0]]);
+  if (b[0] >= 0xF0) return;
   const t = ac ? Math.max(ac.currentTime, ac.currentTime + (at - performance.now()) / 1000 + .005) : 0;
   for (let i = 0; i < b.length;) {
     const s = b[i] & 0xF0, ch = b[i] & 15; if (s < 0x80) break;
     if (s === 0xC0 || s === 0xD0) { i += 2; continue; }
     const n = b[i + 1], v = b[i + 2]; i += 3;
-    if (s === 0x90 && v) { heard.push([at, ch + 1, n, v]); if (heard.length > 500) heard.shift(); }
+    if (s === 0x90 && v) { heard.push([at, ch + 1, n, v, f.n]); if (heard.length > 500) heard.shift(); }
     if (!ac || mout) continue;                      // with real gear connected this page stays silent
-    if (s === 0x90 && v) ch === 9 ? drum(n, v / 127, t) : synth(ch, n, v / 127, t);
-    else if (s === 0x80 || s === 0x90) noteOff(ch * 128 + n, t);
-    else if (s === 0xB0 && (n === 120 || n === 123)) for (const id of [...voices.keys()]) if (id >> 7 === ch) noteOff(id, t);
+    if (s === 0x90 && v) ch === 9 ? drum(n, v / 127, t) : synth(f, ch, n, v / 127, t);
+    else if (s === 0x80 || s === 0x90) noteOff(f.n * 2048 + ch * 128 + n, t);
+    else if (s === 0xB0 && (n === 120 || n === 123)) quiet(f, ch, t);
   }
 }
 /* ---------- real MIDI gear ---------- */
-let mout = null, minp = null, sx = false;
+let mout = null;
 function midiIn(e) {
-  if (!M) return; const b = e.data;
-  if (b[0] >= 0xF8) M._emu_midi_in(0xF, b[0], 0, 0);
-  else if (b[0] >= 0x80 && b[0] < 0xF0) M._emu_midi_in(b[0] >> 4, b[0], b[1], b[2] || 0);
+  const b = e.data;
+  if (b[0] >= 0xF8) return fires.forEach(f => f.midi(b));   // a clock from outside is for all of them
+  if (b[0] >= 0xF0 || b[0] < 0x80) return;
+  if (teaching) { if (target) teachMidi(b); return; }
+  if (!midiControl(b)) active?.midi(b);
 }
 $("midi").onclick = async () => {
   if (!navigator.requestMIDIAccess) return say("This browser has no MIDI support. Chrome and Edge do.");
   let a; try { a = await navigator.requestMIDIAccess(); } catch (e) { return say("The browser did not allow MIDI."); }
-  const fill = (sel, map, first) => { const old = sel.value; sel.replaceChildren(new Option(first, "")); for (const p of map.values()) sel.add(new Option(p.name, p.id)); sel.value = old; if (sel.selectedIndex < 0) sel.value = ""; sel.hidden = false; };
-  const both = () => { fill($("mout"), a.outputs, "Sound: this page"); fill($("min"), a.inputs, "MIDI in: none"); $("mout").onchange(); $("min").onchange(); };
+  const fill = (sel, map, ...first) => { const old = sel.value; sel.length = 0; for (const [t, v] of first) sel.add(new Option(t, v)); for (const p of map.values()) sel.add(new Option(p.name, p.id)); sel.value = old; if (sel.selectedIndex < 0) sel.value = first[0][1]; sel.hidden = false; };
   $("mout").onchange = () => { quiet(); mout = a.outputs.get($("mout").value) || null; };
-  $("min").onchange = () => { if (minp) minp.onmidimessage = null; minp = a.inputs.get($("min").value) || null; if (minp) minp.onmidimessage = midiIn; };
-  a.onstatechange = both; both(); $("midi").hidden = true;
+  $("min").onchange = () => { const v = $("min").value; for (const u of heldMidi.values()) u(); heldMidi.clear(); for (const p of a.inputs.values()) p.onmidimessage = v === "all" || v === p.id ? midiIn : null; };
+  const lists = () => { fill($("mout"), a.outputs, ["Sound: this page", ""]); fill($("min"), a.inputs, ["MIDI in: none", ""], ["MIDI in: everything", "all"]); $("mout").onchange(); $("min").onchange(); };
+  a.onstatechange = lists; lists(); $("midi").hidden = true; say("Pick your controller under MIDI in. Assign keys and MIDI makes it work the Fire's own pads and knobs.");
 };
-$("replug").onclick = () => { say(""); if (saveT) { clearTimeout(saveT); saveFlash(); } plugIn(); };
-$("wipe").onclick = () => { if (!confirm("Erase every pattern and setting in this emulator? This cannot be undone.")) return; clearTimeout(saveT); saveT = 0; localStorage.removeItem(KEY); say(""); plugIn(); };
-plugIn();
+
+/* ---------- the page as a file ---------- */
+$("copy").hidden = !/^http/.test(location.protocol);
+$("copy").onclick = async () => {
+  try {
+    const r = await fetch(location.href.split(/[?#]/)[0]); if (!r.ok) throw 0;
+    const a = document.createElement("a"), u = URL.createObjectURL(await r.blob()); a.href = u; a.download = "flame-emulator.html"; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+    say("Saved flame-emulator.html: the whole emulator in one file. Open it with Chrome or Firefox on any computer or Android phone, no internet needed.");
+  } catch (e) { say("The page could not be fetched. Are you online?"); }
+};
+
+/* ---------- start ---------- */
+if (matchMedia("(hover:none)").matches) { document.body.classList.add("touch"); if (innerHeight > innerWidth) say("Turn your phone sideways and tap Full screen."); }
+showKeys(store.get("flame-emulator-showkeys", matchMedia("(hover:hover)").matches ? "1" : "0") === "1");
+setSize(+store.get("flame-emulator-size", "100") || 100); setMode(kmode);
+for (const n of [...new Set(store.get("flame-emulator-fires", "1").split(",").map(Number).filter(n => n >= 1 && n <= MAXF))]) addFire(n);
+if (!fires.length) addFire(1);
+setLink();
 </script>
 </body>
 </html>

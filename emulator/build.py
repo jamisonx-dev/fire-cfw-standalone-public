@@ -1,6 +1,6 @@
 """Build the FLAME emulator: the firmware's own C files, unchanged, compiled for the browser.
     py build.py [path to fw/fireseq]      -> index.html (one file, works offline)"""
-import hashlib, os, re, subprocess, sys
+import glob, hashlib, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 near = [os.path.join(HERE, "..", *d, "fw", "fireseq") for d in ((), ("fire_firmware",))]
 FW = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else next((d for d in near if os.path.isdir(d)), near[0]))
@@ -27,6 +27,9 @@ emcc = [sys.executable, os.path.join(EMSDK, "upstream", "emscripten", "emcc.py")
 # char and enum sizes as on the ARM chip, so saved data has the same layout
 C = [*emcc, "-O2", "-std=gnu17", "-funsigned-char", "-fshort-enums", "-Dmain=fw_main", f"-DBUILD_ID=0x{bid}u", f'-DBUILD_ID_STR="{bid}"',
      "-I" + os.path.join(HERE, "src", "shim"), "-I" + OUT, "-I" + FW, "-Wall", "-Wno-unused-function", "-Wno-unknown-attributes"]
+# plain WebAssembly, for browsers from about 2018 on (old phones): newer instructions are turned into old ones
+OLD = ["-sWASM_BIGINT=0", "-sMIN_CHROME_VERSION=85", "-sMIN_FIREFOX_VERSION=79", "-sMIN_SAFARI_VERSION=150000",
+       "-sBINARYEN_EXTRA_PASSES=--signext-lowering,--llvm-memory-copy-fill-lowering,--llvm-nontrapping-fptoint-lowering"]
 objs, jobs = [], []
 for f in [os.path.join(FW, s) for s in src if s not in HW] + [os.path.join(HERE, "src", "emu.c")]:
     o = os.path.join(OUT, os.path.basename(f)[:-2] + ".o")
@@ -35,12 +38,22 @@ for f in [os.path.join(FW, s) for s in src if s not in HW] + [os.path.join(HERE,
 if any([j.wait() for j in jobs]):
     sys.exit("compile failed")
 js = os.path.join(OUT, "core.js")
-subprocess.check_call([*emcc, "-O2", *objs, "-o", js, "-sMODULARIZE=1", "-sEXPORT_NAME=FlameCore", "-sSINGLE_FILE=1", "-sASYNCIFY=1",
+subprocess.check_call([*emcc, "-O2", *objs, "-o", js, "-sMODULARIZE=1", "-sEXPORT_NAME=FlameCore", "-sSINGLE_FILE=1", "-sSINGLE_FILE_BINARY_ENCODE=0", *OLD, "-sASYNCIFY=1",
     "-sASYNCIFY_ONLY=fw_main,emu_pass,emu_boot", "-sASYNCIFY_STACK_SIZE=65536", "-sSTACK_SIZE=1048576", "-sENVIRONMENT=web,node", "-sEXPORTED_RUNTIME_METHODS=HEAPU8,ccall",
     "-sFILESYSTEM=0", "-sALLOW_MEMORY_GROWTH=0"], env=env)
 ver = re.search(r'#define FW_VERSION "([^"]+)"', main).group(1)
 page = os.path.join(HERE, "src", "page.html")
 if os.path.exists(page):
-    html = rd(page).replace("@@VERSION@@", ver).replace("@@BUILD@@", bid).replace("/*@@CORE@@*/", rd(js).replace("</script", "<\\/script"))
+    html = rd(page).replace("@@VERSION@@", ver).replace("@@BUILD@@", bid)
+    # the page's own script and the core, rewritten in the JavaScript of 2017
+    head, own = html.split("<script>/*@@CORE@@*/</script>\n<script>")
+    own, tail = own.rsplit("</script>", 1)
+    whole, small = os.path.join(OUT, "page.js"), os.path.join(OUT, "page.old.js")
+    open(whole, "w", encoding="utf-8", newline="\n").write(rd(js) + "\n" + own)
+    tool = os.path.join(EMSDK, "upstream", "emscripten", "node_modules", "google-closure-compiler", "cli.js")
+    node = next(iter(sorted(glob.glob(os.path.join(EMSDK, "node", "*", "bin", "node*")))), "node")
+    subprocess.check_call([node, tool, "--compilation_level", "SIMPLE", "--language_in", "UNSTABLE", "--language_out", "ECMASCRIPT_2017",
+        "--warning_level", "QUIET", "--strict_mode_input", "false", "--js", whole, "--js_output_file", small])
+    html = head + "<script>" + rd(small).replace("</script", "<\\/script") + "</script>" + tail
     open(os.path.join(HERE, "index.html"), "w", encoding="utf-8", newline="\n").write(html)
 print("ok", ver, bid, os.path.getsize(js), "bytes")
