@@ -16,7 +16,7 @@
 
 - 24 drum (single note and/or cc per step) and 8 melodic tracks (expands capability to 4 notes per step). 
 
-- each individual sequencer track can be send to any midi channel & note/cc by holding the MUTE button beside it and turning the encoders. 
+- each individual sequencer track can be sent to any midi channel & note/cc by holding the MUTE button beside it and turning the encoders. 
 
 - any sequencer track can be of any length from 1 to 128 steps, adjustable on the fly by pressing ALT+the desired last step for that row. tracks can stretch up to 8 pages in length if needed (use GRID + & - to move through pages)
 
