@@ -12,7 +12,7 @@ body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,san
 main{max-width:1240px;margin:0 auto;padding:20px 16px 48px}
 h1{font:600 28px/1.1 var(--cond);margin:0}h2{font:600 20px/1.2 var(--cond);margin:0 0 8px}
 header{display:flex;flex-wrap:wrap;grid-gap:6px 16px;align-items:baseline;margin-bottom:14px}
-header p{margin:0;color:var(--soft)}
+header p{margin:0;color:var(--soft)}.docs a{margin-right:14px;white-space:nowrap}
 .bar{display:flex;flex-wrap:wrap;align-items:center;margin:0 0 2px}.bar>*{margin:0 14px 8px 0}
 .bar select{text-overflow:ellipsis}.bar button,.bar select,.name button{font:inherit;font-size:15px;color:var(--text);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:7px 12px;min-height:40px;max-width:290px}
 .bar button,.name button{cursor:pointer}.bar button:hover:enabled,.name button:hover{border-color:var(--soft)}
@@ -71,7 +71,7 @@ a{color:var(--ember)}
 </head>
 <body>
 <main>
-<header><h1>FLAME emulator</h1><p>Akai Fire custom firmware v0.51a, running in this page. No Fire needed.</p></header>
+<header><h1>FLAME emulator</h1><p>Akai Fire custom firmware v0.51a, running in this page. No Fire needed.</p><p class="docs"><a href="https://github.com/jamisonx-dev/fire-cfw-standalone-public#readme" target="_blank" rel="noopener">Quick start</a> <a href="https://github.com/jamisonx-dev/fire-cfw-standalone-public/blob/main/fw/fireseq/USER_GUIDE.md" target="_blank" rel="noopener">Full manual</a></p></header>
 <div id="stage">
 <div class="bar">
  <label>Sound <input type="range" id="vol" min="0" max="100" value="60" aria-label="Sound volume"></label>
@@ -101,7 +101,8 @@ a{color:var(--ember)}
   <li>Hold <kbd>Shift</kbd> and click a lit pad to change how hard it hits.</li>
   <li>Hold <kbd>Shift</kbd> and scroll over <b>SELECT</b> to change the tempo.</li>
   <li>Press <b>NOTE</b> to play notes on the pads, and again for chords. Press <kbd>`</kbd> first to play them from your keyboard.</li>
-  <li>Press <b>PERFORM</b> to mute tracks and launch patterns.</li></ol></div>
+  <li>Press <b>PERFORM</b> to mute tracks and launch patterns.</li></ol>
+  <p style="margin-top:8px">What every mode does: <a href="https://github.com/jamisonx-dev/fire-cfw-standalone-public#readme" target="_blank" rel="noopener">Quick start</a>. Every control: <a href="https://github.com/jamisonx-dev/fire-cfw-standalone-public/blob/main/fw/fireseq/USER_GUIDE.md" target="_blank" rel="noopener">Full manual</a>.</p></div>
  <div><h2>Holding and turning</h2><ul>
   <li>Hold a button with its key or with a second finger.</li>
   <li>To keep something held, press <b>Hold next</b> and then the button, or right-click it. Press it again to let go.</li>
@@ -208,9 +209,9 @@ a.split(" ")),defaults=()=>({btn:named(Object.assign({},both,{ArrowUp:"t4-",Arro
 KeyO:"t2-",KeyP:"t2+",BracketLeft:"t3-",BracketRight:"t3+",KeyL:"STEP",Semicolon:"NOTE",Quote:"DRUM",Period:"PERFORM",Slash:"PATSONG",Backslash:"BROWSER",Backspace:"REC",Home:"KNOBMODE",End:"hold"})),Object.fromEntries(PADKEYS.flatMap((a,b)=>a.map((c,d)=>[c,`h${b},${d}`])))),midi:{}}),MAPKEY="flame-emulator-maps";let maps=defaults();try{let a=JSON.parse(store.get(MAPKEY,"null"));a&&a.btn&&a.pad&&a.midi&&(maps=a)}catch(a){}const saveMaps=()=>{store.set(MAPKEY,JSON.stringify(maps));labels()};
 let kmode=store.get("flame-emulator-kmode","btn");["btn","padL","padR"].includes(kmode)||(kmode="btn");const keymap=()=>kmode==="btn"?maps.btn:maps.pad;function setMode(a){letKeysGo();kmode=a;store.set("flame-emulator-kmode",a);for(let b of $("kmode").children)b.setAttribute("aria-pressed",b.dataset.m===a);labels()}$("kmode").onclick=a=>{a.target.dataset.m&&setMode(a.target.dataset.m)};
 function act(a,b,c){if(b==="hold")return arm(!armed),null;if(b[0]==="t")return a.turn(+b[1],b[2]==="+"?1:-1),null;var d=+b.slice(1);b[0]==="h"&&(d=padIdx(+b[1],+b[3]+(kmode==="padR"?8:0)));if(latchPress(a,d))return null;a.press(d,c);return()=>a.release(d,c)}const heldKeys=new Map;function letKeysGo(){for(let a of heldKeys.values())a();heldKeys.clear()}
-const typing=a=>{var b,c,d,e;return((c=(b=a.target).matches)==null?void 0:c.call(b,"select,input[type=range]"))||((e=(d=a.target).matches)==null?void 0:e.call(d,"button,input"))&&!a.target.closest(".fire")&&["Space","Enter","Tab"].includes(a.code)};
+const typing=a=>{var b,c,d,e;return((c=(b=a.target).matches)==null?void 0:c.call(b,"select,input[type=range]"))||((e=(d=a.target).matches)==null?void 0:e.call(d,"button,input,a"))&&!a.target.closest(".fire")&&["Space","Enter","Tab"].includes(a.code)};
 addEventListener("keydown",a=>{document.body.classList.remove("touch");if(!(a.ctrlKey||a.metaKey||typing(a)))if(a.code==="Backquote")a.preventDefault(),a.repeat||setMode(kmode==="btn"?"padL":"btn");else if(a.code==="Tab")kmode==="btn"||a.shiftKey||a.altKey||(a.preventDefault(),a.repeat||setMode(kmode==="padL"?"padR":"padL"));else if(teaching)target&&(a.preventDefault(),a.repeat||teachKey(a.code));else{var b=keymap()[a.code];b&&(a.preventDefault(),a.repeat&&b[0]!=="t"||heldKeys.has(a.code)||(b=act(active,
-b,"key"+a.code))&&heldKeys.set(a.code,b))}});addEventListener("keyup",a=>{var b=heldKeys.get(a.code);b?(a.preventDefault(),heldKeys.delete(a.code),b()):a.key!=="Alt"||typing(a)||a.preventDefault()});addEventListener("blur",letKeysGo);addEventListener("click",a=>{a.detail&&a.target.closest("button,input")&&document.activeElement.blur()});addEventListener("change",a=>{a.target.matches("select")&&a.target.blur()});let layout=null,$jscomp$optchain$tmp509399282$23,$jscomp$optchain$tmp509399282$24,$jscomp$optchain$tmp509399282$25;
+b,"key"+a.code))&&heldKeys.set(a.code,b))}});addEventListener("keyup",a=>{var b=heldKeys.get(a.code);b?(a.preventDefault(),heldKeys.delete(a.code),b()):a.key!=="Alt"||typing(a)||a.preventDefault()});addEventListener("blur",letKeysGo);addEventListener("click",a=>{a.detail&&a.target.closest("button,input,a")&&document.activeElement.blur()});addEventListener("change",a=>{a.target.matches("select")&&a.target.blur()});let layout=null,$jscomp$optchain$tmp509399282$23,$jscomp$optchain$tmp509399282$24,$jscomp$optchain$tmp509399282$25;
 ($jscomp$optchain$tmp509399282$23=navigator.keyboard)==null||($jscomp$optchain$tmp509399282$25=($jscomp$optchain$tmp509399282$24=$jscomp$optchain$tmp509399282$23).getLayoutMap)==null||$jscomp$optchain$tmp509399282$25.call($jscomp$optchain$tmp509399282$24).then(a=>{layout=a;labels()}).catch(()=>{});
 const NAMES={Space:"Space",Escape:"Esc",Enter:"Enter",ArrowUp:"\u2191",ArrowDown:"\u2193",ArrowLeft:"\u2190",ArrowRight:"\u2192",PageUp:"PgUp",PageDown:"PgDn",ShiftLeft:"Shift",ShiftRight:"Shift",AltLeft:"Alt",AltRight:"Alt",Minus:"-",Equal:"=",BracketLeft:"[",BracketRight:"]",Semicolon:";",Quote:"'",Comma:",",Period:".",Slash:"/",Backslash:"\\",Backspace:"Bksp"},keyName=a=>{var b,c=(b=layout)==null?void 0:b.get(a);return c?c.toUpperCase():NAMES[a]||a.replace(/^(Key|Digit)/,"").replace(/^Numpad/,
 "Num ")};

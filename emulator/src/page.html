@@ -12,7 +12,7 @@ body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,san
 main{max-width:1240px;margin:0 auto;padding:20px 16px 48px}
 h1{font:600 28px/1.1 var(--cond);margin:0}h2{font:600 20px/1.2 var(--cond);margin:0 0 8px}
 header{display:flex;flex-wrap:wrap;grid-gap:6px 16px;align-items:baseline;margin-bottom:14px}
-header p{margin:0;color:var(--soft)}
+header p{margin:0;color:var(--soft)}.docs a{margin-right:14px;white-space:nowrap}
 .bar{display:flex;flex-wrap:wrap;align-items:center;margin:0 0 2px}.bar>*{margin:0 14px 8px 0}
 .bar select{text-overflow:ellipsis}.bar button,.bar select,.name button{font:inherit;font-size:15px;color:var(--text);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:7px 12px;min-height:40px;max-width:290px}
 .bar button,.name button{cursor:pointer}.bar button:hover:enabled,.name button:hover{border-color:var(--soft)}
@@ -71,7 +71,7 @@ a{color:var(--ember)}
 </head>
 <body>
 <main>
-<header><h1>FLAME emulator</h1><p>Akai Fire custom firmware @@VERSION@@, running in this page. No Fire needed.</p></header>
+<header><h1>FLAME emulator</h1><p>Akai Fire custom firmware @@VERSION@@, running in this page. No Fire needed.</p><p class="docs"><a href="https://github.com/jamisonx-dev/fire-cfw-standalone-public#readme" target="_blank" rel="noopener">Quick start</a> <a href="https://github.com/jamisonx-dev/fire-cfw-standalone-public/blob/main/fw/fireseq/USER_GUIDE.md" target="_blank" rel="noopener">Full manual</a></p></header>
 <div id="stage">
 <div class="bar">
  <label>Sound <input type="range" id="vol" min="0" max="100" value="60" aria-label="Sound volume"></label>
@@ -101,7 +101,8 @@ a{color:var(--ember)}
   <li>Hold <kbd>Shift</kbd> and click a lit pad to change how hard it hits.</li>
   <li>Hold <kbd>Shift</kbd> and scroll over <b>SELECT</b> to change the tempo.</li>
   <li>Press <b>NOTE</b> to play notes on the pads, and again for chords. Press <kbd>`</kbd> first to play them from your keyboard.</li>
-  <li>Press <b>PERFORM</b> to mute tracks and launch patterns.</li></ol></div>
+  <li>Press <b>PERFORM</b> to mute tracks and launch patterns.</li></ol>
+  <p style="margin-top:8px">What every mode does: <a href="https://github.com/jamisonx-dev/fire-cfw-standalone-public#readme" target="_blank" rel="noopener">Quick start</a>. Every control: <a href="https://github.com/jamisonx-dev/fire-cfw-standalone-public/blob/main/fw/fireseq/USER_GUIDE.md" target="_blank" rel="noopener">Full manual</a>.</p></div>
  <div><h2>Holding and turning</h2><ul>
   <li>Hold a button with its key or with a second finger.</li>
   <li>To keep something held, press <b>Hold next</b> and then the button, or right-click it. Press it again to let go.</li>
@@ -404,7 +405,7 @@ function act(f, a, who) {
 }
 const heldKeys = new Map();                         // key code -> how to let it go
 function letKeysGo() { for (const u of heldKeys.values()) u(); heldKeys.clear(); }
-const typing = e => e.target.matches?.("select,input[type=range]") || (e.target.matches?.("button,input") && !e.target.closest(".fire") && ["Space", "Enter", "Tab"].includes(e.code));
+const typing = e => e.target.matches?.("select,input[type=range]") || (e.target.matches?.("button,input,a") && !e.target.closest(".fire") && ["Space", "Enter", "Tab"].includes(e.code));
 addEventListener("keydown", e => {
   document.body.classList.remove("touch");          // a keyboard after all: show what is about it
   if (e.ctrlKey || e.metaKey || typing(e)) return;
@@ -418,7 +419,7 @@ addEventListener("keydown", e => {
 addEventListener("keyup", e => { const u = heldKeys.get(e.code); if (u) { e.preventDefault(); heldKeys.delete(e.code); u(); } else if (e.key === "Alt" && !typing(e)) e.preventDefault(); });
 addEventListener("blur", letKeysGo);
 // a toolbar control used with the mouse gives the keyboard back to the Fire
-addEventListener("click", e => { if (e.detail && e.target.closest("button,input")) document.activeElement.blur(); });
+addEventListener("click", e => { if (e.detail && e.target.closest("button,input,a")) document.activeElement.blur(); });
 addEventListener("change", e => { if (e.target.matches("select")) e.target.blur(); });
 let layout = null; navigator.keyboard?.getLayoutMap?.().then(m => { layout = m; labels(); }).catch(() => {});
 const NAMES = {Space: "Space", Escape: "Esc", Enter: "Enter", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", PageUp: "PgUp", PageDown: "PgDn", ShiftLeft: "Shift", ShiftRight: "Shift", AltLeft: "Alt", AltRight: "Alt", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Backslash: "\\", Backspace: "Bksp"};
