@@ -9,6 +9,7 @@ nothing to install, or use it at https://jamisonx-dev.github.io/fire-cfw-standal
 - `tests/test_core.js`: `node tests/test_core.js` (after a build).
 
 - `tests/test_old_browsers.js`: `index.html` holds nothing newer than 2017 JavaScript and plain WebAssembly, for old phones.
+- `tests/bench_press.js`: how long a press takes to sound, on a slowed-down browser.
 - `tests/page_test.js`: the page's controls, run in a browser (how is in its first lines).
 
 On the page: play it by mouse, touch, computer keyboard (buttons, or 8 columns of pads at a time) or a MIDI controller; give any

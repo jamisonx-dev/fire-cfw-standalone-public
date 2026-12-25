@@ -29,7 +29,7 @@ header p{margin:0;color:var(--soft)}.docs a{margin-right:14px;white-space:nowrap
 .name{display:flex;flex-wrap:wrap;align-items:center;margin:0 0 2px}.name>*{margin:0 8px 6px 0!important}
 .name b{font:600 18px/1 var(--cond);margin-right:4px}.name em{font-style:normal;color:var(--ember);font-size:14px;margin-right:4px}
 .name button{font-size:14px;padding:4px 10px;min-height:34px}
-.fire{background:var(--device);border:1px solid var(--line);border-radius:14px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.fire{contain:layout paint;background:var(--device);border:1px solid var(--line);border-radius:14px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .many .unit.act .fire{border-color:var(--ember)}
 .in{padding:calc(1.6*var(--u));display:grid;grid-gap:calc(1.5*var(--u))}
 .top{display:flex;align-items:center;justify-content:space-between}
@@ -190,13 +190,14 @@ function buildFace(f, face) {
 }
 
 /* ---------- the running firmware ---------- */
-const LOOK = 30;                                    // ms the firmware runs ahead, so notes can be placed exactly
+let look = 30, gap = 25, lastTick = 0;              // ms the firmware runs ahead, so notes can be placed exactly: as little as this device's own hiccups allow (a press waits this long)
 const b64 = a => { let s = ""; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode(...a.subarray(i, i + 8192)); return btoa(s); };
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const NLED = 232;                                   // lights: 29 x 8
 const keyFor = n => n === 1 ? KEY : KEY + "-" + n;  // Fire 1 keeps the place the single Fire always had
 class Fire {
   constructor(n) {
-    Object.assign(this, {n, m: null, wake: null, parked: null, wall0: 0, running: false, savedAt: 0, saveT: 0, gen: 0, sx: false, sxb: [], mem: null, clockQ: [], down: new Map(), lights: [], pads: [], els: {}, knobs: [], nud: [], rot: [0, 0, 0, 0, 0]});
+    Object.assign(this, {n, m: null, wake: null, parked: null, wall0: 0, running: false, savedAt: 0, saveT: 0, gen: 0, sx: false, sxb: [], mem: null, clockQ: [], down: new Map(), lights: [], pads: [], els: {}, knobs: [], nud: [], rot: [0, 0, 0, 0, 0], ledWas: new Int16Array(NLED).fill(-1), scrWas: new Int16Array(1024).fill(-1)});
     const u = this.unit = mk("div", "unit"), h = mk("div", "name", u); u.fire = this;
     mk("b", "", h, "Fire " + n); this.tag = mk("em", "", h);
     const act = (t, fn) => { const b = mk("button", "", h, t); b.type = "button"; b.onclick = () => { say(""); fn(); }; return b; };
@@ -253,10 +254,19 @@ class Fire {
   }
   latched(k) { return !!this.down.get(k)?.has("latch"); }
   turn(k, d) { audioOn(); if (this.m) this.m._emu_turn(k, d); this.rot[k] += d * 5.6; this.knobs[k].style.transform = `rotate(${this.rot[k]}deg)`; }
+  /* did the lights or the screen change since they were last painted? (A page that repaints without need gets its presses late.) */
+  changed() {
+    const m = this.m; if (!m) return false;
+    const L = m._emu_leds(), S = m._emu_screen(), H = m.HEAPU8;
+    for (let i = 0; i < NLED; i++) if (H[L + i] !== this.ledWas[i]) return true;
+    for (let i = 0; i < 1024; i++) if (H[S + i] !== this.scrWas[i]) return true;
+    return false;
+  }
   draw() {
     const m = this.m; if (!m) return;
-    const L = m._emu_leds(), S = m._emu_screen(), H = m.HEAPU8, img = this.img;
+    const L = m._emu_leds(), S = m._emu_screen(), H = m.HEAPU8, img = this.img, lw = this.ledWas, sw = this.scrWas;
     for (const p of this.pads) {
+      const q = p[1]; if (H[L + q[0]] === lw[q[0]] && H[L + q[1]] === lw[q[1]] && H[L + q[2]] === lw[q[2]]) continue;
       const v = p[1].map(i => GAM[H[L + i]]), hi = Math.max(...v), css = `rgb(${v.map(x => Math.max(0, Math.round(42 + 213 * x - (hi - x) * 40)))})`;
       if (css !== p[2]) { p[0].style.background = p[2] = css; p[0].style.boxShadow = hi > .55 ? `0 0 calc(var(--u)) ${css}` : ""; }
     }
@@ -267,16 +277,21 @@ class Fire {
       const css = best ? `rgba(${col},${best})` : "";
       if (l[3] !== css) { l[3] = css; l[0].style.background = css; if (!l[2]) l[0].style.opacity = best ? 1 : 0; }
     }
+    for (let i = 0; i < NLED; i++) lw[i] = H[L + i];
+    let same = true; for (let i = 0; i < 1024; i++) if (H[S + i] !== sw[i]) { same = false; sw[i] = H[S + i]; }
+    if (same) return;
     for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) { const o = (y * 128 + x) * 4, on = H[S + (y >> 3) * 128 + x] >> (y & 7) & 1; img.data[o] = on ? 235 : 6; img.data[o + 1] = on ? 243 : 7; img.data[o + 2] = on ? 255 : 9; img.data[o + 3] = 255; }
     this.ctx.putImageData(img, 0, 0);
   }
 }
 addEventListener("unhandledrejection", e => { if (/EMU_RESET/.test(e.reason)) e.preventDefault(); });
-let ticking = false;
+let ticking = false, painting = false;
 async function tick() {
   if (ticking) return; ticking = true;
   try {
-    const to = performance.now() + LOOK;
+    const t0 = performance.now();
+    if (lastTick) gap = Math.max(Math.min(t0 - lastTick, 40), gap * .995); lastTick = t0; look = Math.min(40, Math.max(12, gap + 3));
+    const to = t0 + look;
     for (const f of [...fires]) {
       if (!f.running || !f.m) { f.clockQ = []; continue; }
       const now = f.wall0 + f.m._emu_now() / 1000;
@@ -287,13 +302,14 @@ async function tick() {
       if (!f.m) continue;
       const s = f.m._emu_saves(); if (s !== f.savedAt) { f.savedAt = s; clearTimeout(f.saveT); f.saveT = setTimeout(() => f.save(), 400); }
     }
+    if (!painting && fires.some(f => f.changed())) { painting = true; requestAnimationFrame(paint); }
   } finally { ticking = false; }
 }
 // a worker's timer keeps its pace when the tab is in the background
 try { const w = new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),8)"]))); w.onmessage = tick; w.onerror = () => setInterval(tick, 8); } catch (e) { setInterval(tick, 8); }
 addEventListener("pagehide", () => fires.forEach(f => f.flushSave()));
 const GAM = Array.from({length: 256}, (_, i) => (i / 255) ** (1 / 2.2));
-(function draw() { requestAnimationFrame(draw); for (const f of fires) f.draw(); })();
+function paint() { painting = false; for (const f of fires) f.draw(); }
 
 /* ---------- several Fires ---------- */
 // every size on a Fire's face is a hundredth of its width (old browsers have no units for that)
