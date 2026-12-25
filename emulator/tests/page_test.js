@@ -13,6 +13,11 @@
   if (rig.length > 1) while (rig.length > 1) rig[1].rm.click();
   for (const n of [2, 3, 4]) localStorage.removeItem("flame-emulator-flash-" + n);
   [...document.querySelectorAll(".name button")].find(b => b.textContent === "Erase everything").click(); await nap(700);
+  // hiding the instructions and the setup controls
+  const vis = q => !!document.querySelector(q).getClientRects().length, all = () => [".help", ".tag", ".setup", ".name", ".docs", "#hold", ".fire"].map(q => +vis(q)).join("");
+  for (const i of ["showhelp", "showsetup"]) if ($(i).textContent.startsWith("Show")) $(i).click();
+  check(all() === "1111111", "everything shows"); $("showhelp").click(); check(all() === "0011111" && $("showhelp").textContent === "Show instructions", "Hide instructions leaves the links and every control");
+  $("teach").click(); $("showsetup").click(); check(all() === "0000111" && $("teach").getAttribute("aria-pressed") === "false", "Hide setup leaves the playing controls, and ends assigning"); check(localStorage.getItem("flame-emulator-showhelp") === "0", "remembered"); $("showhelp").click(); $("showsetup").click(); check(all() === "1111111", "and all back");
   // keyboard
   btn("padL"); key("keydown", "Digit1"); key("keydown", "Comma"); check(held() === [K(0, 0), K(3, 7)].sort((a, b) => a - b).join(), "keys 1 and , hold the corners of pads 1-8"); key("keyup", "Digit1"); key("keyup", "Comma"); check(held() === "", "and let go");
   key("keydown", "Tab"); key("keydown", "KeyQ"); check(held() === "" + K(1, 8), "after Tab, Q is row 2 pad 9");

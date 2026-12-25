@@ -13,7 +13,8 @@ nothing to install, or use it at https://jamisonx-dev.github.io/fire-cfw-standal
 
 On the page: play it by mouse, touch, computer keyboard (buttons, or 8 columns of pads at a time) or a MIDI controller; give any
 control your own key or MIDI control; keep buttons held; up to four Fires, in time with the first; save and open a Fire's memory
-as a `.flame` file; full screen; and **Get the offline copy**, the whole page as one file for a phone or computer without
+as a `.flame` file; full screen; hide the instructions and the
+setup controls; and **Get the offline copy**, the whole page as one file for a phone or computer without
 internet (open it with Chrome or Firefox).
 
 Building needs Emscripten (free): `emsdk` in `toolchain/emsdk`, or set `EMSDK`.
