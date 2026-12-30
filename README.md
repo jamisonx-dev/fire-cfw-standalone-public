@@ -34,6 +34,7 @@
 - 8 chord pads on the bottom row play the chords, with a space above to save your own chords. 
 - the root note, octave and inversions of the chords are shown/chosen via a tiny piano display in the 8 pads in upper lefthand corner. while holding SHIFT, these pads become the scale/mode selection
 - the right half is taken up by four keyboards, each locked to the scale/mode/key. Each section (chords, keyboards 1, 2, 3, and 4) is able to be assigned its own midi channel via holding ALT and pressing whichever one you want to edit.
+- holding SHIFT while pressing the chord pads now plays 7th chords
 
 *drum mode* 
 (press DRUM)
@@ -90,6 +91,12 @@ https://jamisonx-dev.github.io/fire-cfw-standalone-public/page-editor/
 - press SHIFT to bring up the colors, then pick one, release SHIFT, and paint pads
 - change the colors of things in the main modes by pressing the appropriate mode button while in paint mode, picking a color, and pressing what you want to be that color
 
+*host mode*
+(press PATTERN/SONG while connected to a host)
+- allows external programs to set up and interact with the fire however they wish through midi sysex
+- runs alongside the FLAME firmware, allowing multiple independent sequencers to run simultaneously 
+- designed to be invisible except when available for use 
+
 *yadda yadda*
 
 - this thing just went through a slight reorg, so forgive me if I've missed something here
@@ -114,7 +121,7 @@ The device will show up to other things as FLAME. I tried to settle on a more es
 
 *Regarding my ORC project and its connection to this*
 
-While both are standalone projects, the fire was initially decoded on its original firmware and used as a kind of screen/controller to interact with the ORC, a dedicated live instrument/ecosystem/problem-solver built for Linux that is designed to be used without a display. That complete decoding and handler for the original fire firmware is available in my profile here, as are a few other potentially useful resources along these lines. If you do make your own ORC device, the old behavior is available through host mode (press PATTERN/SONG twice while hooked to a host). It still feels like the prototype it is/was, but it allows the use of two sequencers in tandem plus a bunch of specific control modes for the chord engine,synths, etc.
+While both are standalone projects, the fire was initially decoded on its original firmware and used as a kind of screen/controller to interact with the ORC, a dedicated live instrument/ecosystem/problem-solver built for Linux that is designed to be used without a display. That complete decoding and handler for the original fire firmware is available in my profile here, as are a few other potentially useful resources along these lines. If you do make your own ORC device, the old behavior is available through host mode (press PATTERN/SONG while hooked to a host). It still feels like the prototype it is/was, but it allows the use of two sequencers in tandem plus a bunch of specific control modes for the chord engine,synths, etc.
 
 **I am genuinely proud of this and I hope that other people will find it helpful in some way.**
 
