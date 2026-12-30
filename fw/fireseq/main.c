@@ -82,7 +82,7 @@
 __attribute__((used)) static const char BUILD_TAG[] = "ORCBUILD=" BUILD_ID_STR;
 /* The release name BROWSER > About shows (v0.35, 2026-11-12: a tester's photo of that page says which build they run).
    Bump it with every release; the build id above changes by itself. */
-#define FW_VERSION "v0.51a"
+#define FW_VERSION "v0.51b"
 #include <math.h>
 #include <stddef.h>
 
@@ -662,6 +662,8 @@ enum { MODE_STEP, MODE_NOTE, MODE_DRUM, MODE_FADER, MODE_UNI, MODE_DAW, MODE_CHO
 static int mode = MODE_STEP;
 #define LIVE_VEL pad_velocity()                 /* v0.42: was a fixed 100 */
 #define LIVE_ACCENT 127
+static uint32_t ps_ms;                              /* v0.51b: when PATTERN/SONG went down (a tap or a hold, with a host there) */
+#define PS_HOLD_MS 400
 static bool ps_down, ps_used;                       /* v0.45 PATTERN/SONG held on the launcher / pattern pads tapped meanwhile (= a chain, not a switch) */
 static bool audition_on;   /* SELECT push in STEP, session only */
 static bool accent_on;                              /* v0.45 ACCENT mode (SHIFT + STEP, the Fire's printed ACCENT; the owner: it replaces SHIFT +
@@ -1612,8 +1614,8 @@ static const int8_t PIANO_WHITE[8] = {0, 2, 4, 5, 7, 9, 11, 0};      /* C D E F 
    LEFT half, top to bottom: the piano (black keys over white, one octave + the high C) = the key's ROOT, live; SHIFT held =
    those 16 pads are the 16 scales. The black row's gaps: top-left = the chord pads an octave down, top-right = up (yellow,
    brighter the further), the middle one = the next inversion (light green -> darker). Then 8 chord SLOTS (hold one + play
-   up to 4 keys = saved; SHIFT + tap = cleared; dark purple empty, teal saved), then the key's TRIADS I-VII + I an octave
-   up (amber major, blue minor, dusty rose diminished). Chord pads play on NOTE's track. RIGHT half: 4 KEYBOARDS, one
+   up to 4 keys = saved; SHIFT + hold = cleared; dark purple empty, teal saved), then the key's TRIADS I-VII + I an octave
+   up (amber major, blue minor, dusty rose diminished; v0.51b: SHIFT + one = with its 7th). Chord pads play on NOTE's track. RIGHT half: 4 KEYBOARDS, one
    per row, each the scale's notes 8 pads wide (a short scale carries on into the next octave), on its own track + octave.
    v0.48 (the owner): ALT + tap a pad PICKS a section (a keyboard key = that keyboard, a left-half pad = the chord pads;
    nothing plays, as in DRUM mode); it stays picked when ALT is let go: SELECT = its channel, GRID = its octave, a push
@@ -1623,6 +1625,8 @@ static const uint8_t CROW_OCT_DEF[4] = {5, 4, 3, 2};   /* C5 on top .. C2 at the
 static int cpick;                                   /* v0.48 ALT + tap: 0 = the chord pads, 1-4 = keyboard 1-4 (kept) */
 static int slot_held = -1;                          /* a slot held (8-15): keys played now are saved into it */
 static uint8_t slot_cap[4]; static int slot_cap_n;   /* (v0.43: 4 notes) */
+static int slot_clr = -1; static uint32_t slot_clr_ms;   /* v0.51b SHIFT + a slot (0-7) going down: cleared once held (SHIFT is held to play 7ths) */
+static int chord_q;                                 /* v0.51b the last triad's quality, taken before its inversion (chord_pad_notes) */
 static int crow_base(int r) { int o = G.crow_oct[r] ? G.crow_oct[r] - 1 : CROW_OCT_DEF[r]; if (o > 8) o = 8; return 12 * (o + 1); }
 /* v0.46: a keyboard set to "default" (0) plays the melodic track after NOTE's (keyboard 1), two after (keyboard 2) ..., so
    the chords and the keyboards go to their own places out of the box (each track has its own channel); 1-8 = M1-M8 */
@@ -1643,7 +1647,8 @@ static int chord_pad_notes(int p, uint8_t out[4])
         int sc = key_sc(), len = key_len(sc), base = key_base(key_root(), 59) + 12 * ch_oct() + (G.root_hi ? 12 : 0);   /* the root around C3 */
         if (p > len || (p == len && len > 7)) return 0;   /* v0.45: pads 1..len = the scale's chords, the next = I an octave up, past it dark */
         key_triad(base, sc, p, out);                 /* (p == len: degree len = I an octave up) */
-        n = 3;
+        chord_q = key_quality(out);
+        n = fire_held(IN_SHIFT) && out[3] < 127 ? 4 : 3;   /* v0.51b SHIFT = with the scale's own 7th */
     } else {
         int i = (p - CH_DIATONIC) % CH_SLOTS;
         uint8_t s4[4] = {G.cslot[i][0], G.cslot[i][1], G.cslot[i][2], G.cslot4[i]};   /* v0.43: the 4th note lives in cslot4 */
@@ -1666,7 +1671,7 @@ static int chord_part(int r, int c)
     if (r < 2) return UC_PIANO;
     if (r == 2) return UC_SLOT;
     if (!chord_pad_notes(c, nt)) return -1;
-    int q = key_quality(nt);
+    int q = chord_q;
     return q == KQ_MAJ ? UC_MAJ : q == KQ_MIN ? UC_MIN : UC_DIM;
 }
 static void paint_chord(void)
@@ -1702,7 +1707,7 @@ static void paint_chord(void)
             } else {                                /* the triads: amber major, blue minor, dusty rose diminished; none = dark */
                 uint8_t nt[4];
                 if (!chord_pad_notes(c, nt)) { pad_rgb(r, c, 0, 0, 0); continue; }
-                int q = key_quality(nt), k = live[pad].on ? 7 : 3;
+                int q = chord_q, k = live[pad].on ? 7 : 3;
                 if (q == KQ_MAJ) { R = k; Gn = (k + 1) / 2; } else if (q == KQ_MIN) { B = k; Gn = k / 3; } else { R = k; Gn = k / 3; B = k / 3; }
             }
             if (c < 8 && !(r < 2 && sh)) recol(chord_part(r, c), &R, &Gn, &B);   /* v0.51 (after the design: held / picked stay brighter) */
@@ -2218,7 +2223,7 @@ static const char *const help_pages[] = {
     /* page 12 */
     "GRID: octave\0" "SELECT: track M1-8\0" "ALT+SEL: channel\0"
     "REC: record notes\0" "NOTE again: CHORD\0" "CHORD piano = key\0"
-    " SH+piano: scales\0" "gaps: oct- inv oct+\0" " 3 slots, 4 triads\0"
+    " SH+piano: scales\0" "gaps: oct- inv oct+\0" " 4 triads, SH: 7ths\0"
     " right: 4 keyboards\0" " ALT+pad: pick it\0" "  +SEL ch +GRID oct\0",
     /* page 13 */
     "ALT+tap: pick group\0" "ALT+SEL/1A: channel\0" "ALT+1B: first note\0"
@@ -2567,7 +2572,7 @@ static void __attribute__((noinline)) render(void)
             if (G.ch_inv % 4) { o = cat(o, " i"); cat_int(o, G.ch_inv % 4); }
         }
         draw_text(0, 46, buf, 1);                   /* v0.46: full width (a channel above 9 ran off the edge at x 50) */
-        draw_text(0, 55, slot_held >= 0 ? "play keys = save" : fire_held(IN_SHIFT) ? "piano = scales" : fire_held(IN_ALT) || pick_on ? "SEL/GRID, push=ok" : "ALT+pad: pick", 1);
+        draw_text(0, 55, slot_held >= 0 ? "play keys = save" : fire_held(IN_SHIFT) ? "scales / 7ths" : fire_held(IN_ALT) || pick_on ? "SEL/GRID, push=ok" : "ALT+pad: pick", 1);
     } else if (mode == MODE_MUTE) {                 /* v0.40 MUTE mode */
         /* v0.40d: one line per row button, top to bottom, beside them (the header already says MUTE / MUTE solo) */
         static const char *const TM[MT_N] = {"at once", "next beat", "next bar"};
@@ -3391,6 +3396,17 @@ static void hostm_say(void)                         /* 21 <0|1>: the state now (
     uint8_t m[8] = {0xF0, 0x7D, 0x4F, 0x52, 0x43, 0x21, hostm, 0xF7};
     tud_midi_stream_write(0, m, sizeof m);
 }
+static uint8_t hostm_wait;                          /* v0.51b: 2 = the sequencer's lights still show, 1 = its screen does, 0 = the host's look */
+static bool host_here(void) { return bar_msgs && tud_midi_mounted(); }   /* a host such as the ORC: only it asks for bar messages */
+/* v0.51b (the owner: "flashes a bunch of lights"): the sequencer's lights stay until the host's first message, so there is no
+   picture in between; akai_events does it after 100 ms if the host is slower. */
+static void hostm_look(void)
+{
+    if (hostm_wait != 2) return;
+    hostm_wait = 1;
+    leds_clear();
+    hm_buttons();
+}
 static void hostm_enter(void)
 {
     if (hostm) return;
@@ -3415,14 +3431,11 @@ static void hostm_enter(void)
                                                        row, a held SHIFT): the ORC never saw the press, so it gets no release */
     for (int i = 0; i < IN_COUNT; i++) if (fire_held(i)) hostm_eat[i >> 3] |= (uint8_t)(1u << (i & 7));
     hm_reset();
-    leds_clear();
-    hm_buttons();
-    draw_clear();                                   /* shown until the ORC's first screen arrives */
+    hostm_wait = 2; ps_down = false;
+    draw_clear();                                   /* shown if the host's first screen takes over 100 ms */
     draw_text(0, 0, "Host mode", 2);
     draw_text(0, 24, "waiting for a host", 1);
-    draw_text(0, 46, "SHIFT + BROWSER", 1);
-    draw_text(0, 55, "= back to the seq", 1);
-    hostm_flush = true;
+    draw_text(0, 46, "PAT/SONG = back", 1);
     hostm_say();
 }
 static void hostm_leave(const char *why)
@@ -3677,6 +3690,7 @@ static void __attribute__((noinline)) akai_events(void)
         d = fire_knob_take(k);
         if (d) out(0xB0, (uint8_t)(HM_FL_KNOB_CC + k), hm_rel(d));
     }
+    if (hostm_wait && ms_ticks - hostm_seen >= 100) { hostm_look(); hostm_wait = 0; hostm_flush = true; }
     if (!flm && hostm_kept && hm_quiet(ms_ticks, hostm_seen)) { hostm_leave("host gone"); return; }
     /* v0.34b: the short slot's share of a pass, from its MEASURED length (67 us on the owner's Fire = 34 / 256, the
        default). Measured only while the slot runs, so it is taken here, a pass or more after host mode began. */
@@ -3745,7 +3759,18 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
     if (held_row >= 0) for (int k = 0; k < 4; k++) if (fire_knob_pending(k)) held_row_turned = true;
     /* v0.49a (public issue 6): held long without a turn = a look at its settings, not a mute tap / a step erased */
     if (held_row >= 0 && ctl_held_long(held_row_ms, ms_ticks)) held_row_turned = true;
+    if (ps_down && !ps_used && mode != MODE_MUTE && ms_ticks - ps_ms >= PS_HOLD_MS) {   /* v0.51b held with a host there: the song editor, and back */
+        ps_used = true;
+        if (song_edit) go_back(); else song_open();
+    }
     ctl_hold_age(&hold, ms_ticks);
+    if (slot_clr >= 0) {                            /* v0.51b SHIFT + a chord slot: cleared once both were held 0.4 s, a tap does nothing */
+        if (mode != MODE_CHORD || !fire_held(IN_SHIFT) || !fire_held(pad_of_input(2 * 16 + slot_clr))) slot_clr = -1;
+        else if (ctl_held_long(slot_clr_ms, ms_ticks)) {
+            memset(G.cslot[slot_clr], 0, 3); G.cslot4[slot_clr] = 0; edited_global();
+            slot_clr = -1; status_brief("slot cleared");
+        }
+    }
     /* v0.40: the same for held steps (a turn right before letting go must not read as a tap and erase them) */
     if (hold.n && held_row < 0 && (fire_knob_pending(0) || fire_knob_pending(1) || fire_knob_pending(2) || fire_knob_pending(3) || fire_encoder_pending()))
         ctl_hold_turned(&hold);
@@ -3851,11 +3876,9 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
                 continue;
             } else {                                /* a chord pad: row 3 = slots 1-8, row 4 = the triads */
                 int pc2 = r == 2 ? CH_DIATONIC + c : c;
-                if (pc2 >= CH_DIATONIC && fire_held(IN_SHIFT)) {   /* SHIFT + a slot: cleared */
-                    memset(G.cslot[c], 0, 3); G.cslot4[c] = 0; edited_global();
-                    static char slot_msg[16];       /* v0.40e: a brief message (it stayed on screen for hours) */
-                    char *so = cat(slot_msg, "slot "); so = cat_int(so, c + 1); cat(so, " cleared");
-                    status_brief(slot_msg); continue;
+                if (pc2 >= CH_DIATONIC && fire_held(IN_SHIFT)) {   /* SHIFT + a slot: hold = cleared (above) */
+                    slot_clr = c; slot_clr_ms = ms_ticks;
+                    status_brief("hold = clear"); continue;
                 }
                 if (pc2 >= CH_DIATONIC) { slot_held = pc2; slot_cap_n = 0; }
                 n = chord_pad_notes(pc2, nt); t = kb_track();
@@ -4077,7 +4100,10 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
             continue;
         }
         if (!down && idx == IN_PATSONG) {           /* let go in PERFORM mode: a plain tap = the song editor; patterns tapped (or the chain saved) meanwhile: stay */
-            if (ps_down && !ps_used && mode == MODE_MUTE) song_open();
+            if (ps_down && !ps_used) {
+                if (host_here() && ms_ticks - ps_ms < PS_HOLD_MS) { hostm_enter(); hostm_kept = true; }   /* v0.51b a tap; no answer from the host in 5 s = back */
+                else if (mode == MODE_MUTE) song_open();
+            }
             ps_down = false; dirty = true;
             continue;
         }
@@ -4105,9 +4131,8 @@ static void __attribute__((noinline)) handle_events(uint32_t now)
                 }
                 cat(status_line, G.song_on ? "song on" : "song off");
                 touched_global();
-            } else if (mode == MODE_MUTE) { ps_down = true; ps_used = false; }   /* PERFORM mode: held + patterns = a chain, so a tap is decided when let go */
+            } else if (mode == MODE_MUTE || host_here()) { ps_down = true; ps_used = false; ps_ms = ms_ticks; }   /* decided when let go: PERFORM mode, held + patterns = a chain; v0.51b a host is there: a tap = host mode, held = the song editor */
             else if (!song_edit) song_open();
-            else if (bar_msgs && tud_midi_mounted()) { hostm_enter(); hostm_kept = true; }   /* the ORC is there (only it asks for bar messages); no answer in 5 s = back */
             else if (dawm_seen && tud_midi_mounted()) dawm_enter();   /* a DAW has spoken on the DAW port since plug-in */
             else go_back();
             dirty = true;
@@ -4901,6 +4926,7 @@ static void __attribute__((noinline)) midi_task(uint32_t now)
         if (pkt[0] >> 4 == 2) {                     /* v0.49b: port 3 = host mode (Akai's protocol); ignored while it is off */
             uint8_t cin = pkt[0] & 0xF;
             if (!hostm) continue;
+            hostm_look();
             if (cin == 0xB) hm_cc(pkt[2], pkt[3]);
             else if (cin >= 0x4 && cin <= 0x7) for (uint8_t i = 0; i < n; i++) if (hm_byte(pkt[1 + i]) & HM_OLED_DONE) hostm_flush = true;
             continue;
@@ -5160,6 +5186,9 @@ static void load_state(void)
     compact_all();                                  /* boot = stopped, so the erase is fine */
     for (int p = 0; p < PATTERNS; p++) steps_saved[p] = (uint16_t)steps_pattern_size(p);
 }
+
+/* v0.51b: the reset code (startup_*.s) calls this for C++ constructors; there are none (see -nostartfiles in the Makefile) */
+void __attribute__((used)) __libc_init_array(void) {}
 
 int main(void)
 {

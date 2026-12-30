@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 rd = lambda f: open(os.path.join(HERE, f), encoding="utf-8").read().replace("\r\n", "\n")
 SRC = rd("main.c")
-EXPECTED = 94
+EXPECTED = 106
 
 
 def cut(a, b, src):
@@ -28,6 +28,7 @@ def parts(src):
                       blk("static void chain_save(void)"), cut("static const uint8_t TRK_COL_DEF[8]", "static const uint8_t *trk_rgb", src), cut("static int pat_col_idx(int p)", "\n", src) + "\n", cut("enum { UC_ROOT", "\n", src) + "\n", cut("static const char UC_NAME[]", "\n", src) + "\n",
                       blk("static void __attribute__((noinline)) tint("), blk("static void __attribute__((noinline)) recol("), blk("static int chord_part(int r, int c)"), blk("static void __attribute__((noinline)) pm_color(int pad)"), blk("static void pm_mode(int m)"),
                       "static void pm_btn(int idx)\n{\n" + cut("        case IN_STEP: pm_mode(MODE_STEP); break;", "        default: break;", src).join(["switch (idx) {\n", "default: break;\n}\n}\n"]), blk("static void hostm_leave(const char *why)"), blk("static void count_begin(uint32_t now)"), blk("static void count_tick(uint32_t now)"),
+                      cut("static bool host_here(void)", "\n", src) + "\nstatic void hold_poll(void)\n{\n" + cut("    if (held_row >= 0 && ctl_held_long(", "    ctl_hold_age(", src).split("\n", 1)[1] + "}\n",
                       "static void ev(int idx, bool down)\n{\n    do {\n" + rel + "        switch (idx) {\n" + cases + "        default: break;\n        }\n    } while (0);\n}\n"])
 
 
@@ -49,7 +50,8 @@ enum { MODE_STEP, MODE_NOTE, MODE_DRUM, MODE_FADER, MODE_UNI, MODE_DAW, MODE_CHO
 static struct { uint8_t trk_col[32], ui_col[20], pat_col[32], fad_col[32], fad_n, uni_page, song_cur, song_on, song_pat[16], song_rep[16], songx_pat[7][16], songx_rep[7][16]; } G;
 static int mode, back_mode, perf_last = MODE_MUTE, note_last = MODE_NOTE, drum_last = MODE_DRUM, slot_held, row_consumed, song_sel, song_slot, song_bar, queued_pat = -1, CURPAT;
 static bool song_edit, trkvol, trkvol_last, pick_on, dawm, hostm, hostm_flush, hostm_kept, bar_msgs, playing, ext_playing, dirty, step_down, step_used, ps_down, ps_used, accent_on, audition_on, mounted = true;
-static uint32_t ms_ticks = 1000, perform_down_ms, dawm_seen, mom_v, uni_held; static int uni_ed, uni_copy_src = -1, led_dual, tap_n, edits, jumps;
+#define PS_HOLD_MS 400
+static uint32_t ps_ms, ms_ticks = 1000, perform_down_ms, dawm_seen, mom_v, uni_held; static int uni_ed, uni_copy_src = -1, led_dual, tap_n, edits, jumps;
 static bool rec_arm, count_lit, ext_clock; static int count_n, starts, pauses; static uint32_t count_us, started_at, now;
 static int picker_sel, usets, view_top, fad_top, dpage; static bool pm_view, uhas; static uint8_t paint_cur; static uint8_t uent[UNI_ENT];
 
@@ -57,8 +59,7 @@ static const uint8_t FAD_RGB[16][3] = {{7, 0, 0}};
 static int vtrack(int i) { return i; } static int crow_track(int r) { return 24 + r; } static int kb_note(int r, int c) { return r == 3 ? -1 : c; }
 static int key_root(void) { return 0; } static int key_sc(void) { return 0; } static int key_class_(int n) { return n == 0 ? 2 : n == 2 ? 1 : 0; }
 #define key_class(r, s, n) key_class_(n)
-#define key_quality(nt) ((nt)[0])
-static bool chord_pad_notes(int c, uint8_t nt[4]) { nt[0] = c == 0 ? KQ_MAJ : c == 1 ? KQ_MIN : 99; return c < 7; }
+static int chord_q; static bool chord_pad_notes(int c, uint8_t nt[4]) { (void)nt; chord_q = c == 0 ? KQ_MAJ : c == 1 ? KQ_MIN : 99; return c < 7; }
 static int grid_at(int c) { return dpage * 4 + c / 4; }
 static const char *track_name(int t) { static char b[8]; sprintf(b, "T%d", t + 1); return b; }
 static const uint8_t *uni_entry(int pg, int key) { (void)pg; (void)key; return uhas ? uent : 0; }
@@ -82,7 +83,7 @@ static void touched_global(void) {} static void edited_global(void) { edits++; }
 static void play_release(void *a, void *b) { (void)a; (void)b; } static void batch_flush(void) {}
 static void back_here(void); static void go_back(void); static uint32_t step_us(void) { return 125000; } static void clock_out_toggle(void) {}
 static void stop(bool rewind) { count_n = 0; playing = false; if (rewind) pauses++; } static void start(uint32_t t) { starts++; started_at = t; playing = true; }
-static void hostm_enter(void) { back_here(); song_edit = trkvol = false; hostm = true; hostm_kept = false; }   /* (the real ones let go of held notes too) */
+static void hostm_enter(void) { back_here(); ps_down = song_edit = trkvol = false; hostm = true; hostm_kept = false; }   /* (the real ones let go of held notes too) */
 static void dawm_enter(void);
 '''
 
@@ -122,11 +123,19 @@ int main(void)
     /* connected */
     while (mode != MODE_CHORD) tap(IN_NOTE);
     dawm_seen = 5; tap(IN_PATSONG); tap(IN_PATSONG); CK(dawm && !hostm, "a DAW has spoken: 2nd press = DAW mode"); dawm_out(); CK(AT(MODE_CHORD, 0, 0), "out of DAW mode: CHORD again, not the song editor");
-    bar_msgs = true; tap(IN_PATSONG); tap(IN_PATSONG); CK(hostm && !dawm, "the ORC is there: 2nd press = host mode (first, also with a DAW)");
+    bar_msgs = true; dn(IN_PATSONG); CK(AT(MODE_CHORD, 0, 0) && !hostm, "a host is there: nothing moves on the press"); ms_ticks += 100; hold_poll(); up(IN_PATSONG);
+    CK(hostm && !dawm && !song_edit, "a host is there: one tap = host mode, never the song editor (also with a DAW)");
     CK(hostm_kept, "entered by the button: 5 s of silence ends it"); hostm_leave("host off"); CK(AT(MODE_CHORD, 0, 0) && !hostm && !strcmp(status_line, "host off"), "out of host mode: CHORD again");
     mounted = false; tap(IN_PATSONG); tap(IN_PATSONG); CK(AT(MODE_CHORD, 0, 0) && !hostm, "no USB host: just back"); mounted = true;
+    dn(IN_PATSONG); ms_ticks += 399; hold_poll(); CK(AT(MODE_CHORD, 0, 0), "held 399 ms: not yet"); ms_ticks++; hold_poll(); CK(AT(MODE_STEP, 1, 0), "held 0.4 s: the song editor, while still held");
+    ms_ticks += 900; hold_poll(); up(IN_PATSONG); CK(AT(MODE_STEP, 1, 0) && !hostm, "letting go after that changes nothing");
+    dn(IN_PATSONG); ms_ticks += 500; hold_poll(); up(IN_PATSONG); CK(AT(MODE_CHORD, 0, 0) && !hostm, "held again = back to where it was opened");
+    dn(IN_PATSONG); ms_ticks += 500; hold_poll(); up(IN_PATSONG); tap(IN_PATSONG); CK(hostm, "a tap in the song editor = host mode"); hostm_leave("x"); CK(AT(MODE_CHORD, 0, 0), "and back to the view before both");
+    dn(IN_PATSONG); hostm_enter(); hostm_leave("x"); ms_ticks += 500; hold_poll(); CK(AT(MODE_CHORD, 0, 0), "a press host mode took over from never opens the song editor later");
+    tap(IN_PERFORM); if (mode != MODE_MUTE) tap(IN_PERFORM); dn(IN_PATSONG); ms_ticks += 500; hold_poll(); CK(AT(MODE_MUTE, 0, 0), "PERFORM mode with a host: held = still waiting for patterns"); up(IN_PATSONG); CK(AT(MODE_STEP, 1, 0) && !hostm, "let go without any = the song editor");
+    dn(IN_PATSONG); ms_ticks += 500; hold_poll(); up(IN_PATSONG); dn(IN_PATSONG); ps_used = true; up(IN_PATSONG); CK(AT(MODE_MUTE, 0, 0) && !hostm, "PERFORM mode with a host: a chain tapped = stays"); tap(IN_PATSONG); CK(hostm, "PERFORM mode with a host: a tap = host mode"); hostm_leave("x");
     tap(IN_STEP); if (!trkvol) tap(IN_STEP); hostm_enter(); hostm_leave("host gone"); CK(AT(MODE_STEP, 0, 1), "host mode from the menu / the ORC: back to the same view too");
-    tap(IN_PATSONG); hostm_enter(); hostm_leave("x"); CK(AT(MODE_STEP, 0, 1), "the ORC takes over from the song editor: back to the view before it");
+    dn(IN_PATSONG); ms_ticks += 500; hold_poll(); up(IN_PATSONG); hostm_enter(); hostm_leave("x"); CK(AT(MODE_STEP, 0, 1), "the ORC takes over from the song editor: back to the view before it");
     bar_msgs = false; dawm_seen = 0;
     /* chains */
     while (mode != MODE_MUTE) tap(IN_PERFORM);
@@ -242,12 +251,16 @@ MUT = [
     ("    if (song_edit) return;\n    if (mode == MODE_STEP) trkvol_last", "    if (mode == MODE_STEP) trkvol_last"),
     ("    back_mode = mode; back_vol", "    back_vol"),
     ("    if (mode == MODE_STEP) trkvol = back_vol; ", "    "),
-    ("            else if (bar_msgs && tud_midi_mounted()) {", "            else if (0) {"),
-    ("            else if (bar_msgs && tud_midi_mounted()) {", "            else if (bar_msgs) {"),
+    ("return bar_msgs && tud_midi_mounted(); }", "return false; }"),
+    ("return bar_msgs && tud_midi_mounted(); }", "return bar_msgs; }"),
+    ("ms_ticks - ps_ms >= PS_HOLD_MS", "0"),
+    ("ms_ticks - ps_ms < PS_HOLD_MS", "1"),
+    ("if (ps_down && !ps_used && mode != MODE_MUTE && ms", "if (ps_down && !ps_used && ms"),
+    ("if (song_edit) go_back(); else song_open();\n    }", "song_open();\n    }"),
     ("            else if (dawm_seen && tud_midi_mounted()) dawm_enter();", "            else if (0) dawm_enter();"),
     ("{ hostm_enter(); hostm_kept = true; }", "{ hostm_enter(); }"),
     ("    go_back();                                      /* v0.51", "    /* v0.51"),
-    ("            if (ps_down && !ps_used && mode == MODE_MUTE) song_open();", "            if (ps_down && mode == MODE_MUTE) song_open();"),
+    ("            if (ps_down && !ps_used) {", "            if (ps_down) {"),
     ("{ chain_save(); ps_used = true; }", "{ chain_save(); }"),
     ("queued_pat = -1; chain_song = 0;", "queued_pat = -1;"),
     ("            if (!song_len()) to = s;", "            to = s;"),

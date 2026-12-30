@@ -5,7 +5,7 @@ import os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = open(os.path.join(HERE, "main.c"), encoding="utf-8").read().replace("\r\n", "\n")
-EXPECTED = 318
+EXPECTED = 322
 p = f = 0
 
 
@@ -148,8 +148,8 @@ check("if (row_knob4 == ROW_IDLE) row_knob4 = fire_held(IN_SHIFT) ? ROW_TYPE : R
 _grid = code(body("handle_events"))
 check("G.key_root = (uint8_t)((key_root()" not in _grid and "int b = kb_base() + (idx == IN_GRID_R ? 12 : -12);" in _grid,
       "v0.44 NOTE: GRID = an octave; SHIFT + GRID no longer moves the key (the key is CHORD mode's piano)")
-check('char *so = cat(slot_msg, "slot "); so = cat_int(so, c + 1); cat(so, " cleared");\n                    status_brief(slot_msg); continue;' in _grid,
-      "v0.40e CHORD: 'slot N cleared' is a brief message (it goes by itself), not a status line that stays")
+check('slot_clr = -1; status_brief("slot cleared");' in _grid and 'status_brief("hold = clear"); continue;' in _grid,
+      "v0.40e CHORD: 'slot cleared' is a brief message (it goes by itself), not a status line that stays")
 _ud = code(body("undo_do"))
 check('status_brief(undo_big ? "undo: too big" : "no undo"); return;' in _ud and "status_brief(undo_msg);" in _ud
       and "cat(status_line" not in _ud,
@@ -212,12 +212,14 @@ check("held_row_turned = turned; held_row_ms = ms_ticks;" in _ev
 check("row_consumed = 0;" in code(body("set_mode")),
       "row buttons: changing mode forgets a pending chord (a stale 'consumed' bit would swallow the next tap)")
 _ps = _ev[_ev.find("case IN_PATSONG:"):_ev.find("case IN_STEP:")]
-check("G.song_on = !G.song_on;" in _ps and "} else if (mode == MODE_MUTE) { ps_down = true; ps_used = false; }" in _ps
-      and re.search(r"else if \(!song_edit\) song_open\(\);\s*else if \(bar_msgs && tud_midi_mounted\(\)\) \{ hostm_enter\(\); hostm_kept = true; \}\s*"
+check("G.song_on = !G.song_on;" in _ps and "} else if (mode == MODE_MUTE || host_here()) { ps_down = true; ps_used = false; ps_ms = ms_ticks; }" in _ps
+      and re.search(r"else if \(!song_edit\) song_open\(\);\s*"
                     r"else if \(dawm_seen && tud_midi_mounted\(\)\) dawm_enter\(\);\s*else go_back\(\);", _ps) is not None
-      and re.search(r"if \(!down && idx == IN_PATSONG\) \{[^\n]*\n\s*if \(ps_down && !ps_used && mode == MODE_MUTE\) song_open\(\);", _ev) is not None
+      and re.search(r"if \(!down && idx == IN_PATSONG\) \{[^\n]*\n\s*if \(ps_down && !ps_used\) \{\s*if \(host_here\(\) && ms_ticks - ps_ms < PS_HOLD_MS\) \{ hostm_enter\(\); hostm_kept = true; \}[^\n]*\n\s*else if \(mode == MODE_MUTE\) song_open\(\);", _ev) is not None
+      and 0 < _ev.find("if (ps_down && !ps_used && mode != MODE_MUTE && ms_ticks - ps_ms >= PS_HOLD_MS)") < _ev.find("fire_event()")
+      and "{ return bar_msgs && tud_midi_mounted(); }" in code(SRC)
       and "map_on" not in code(SRC) and "map_latch" not in code(SRC),
-      "v0.51 PATTERN/SONG (the owner): the song editor, again = host mode (the ORC) / DAW mode when connected, else back; held + patterns in PERFORM mode = a chain; SHIFT + it = song mode (run for real in nav_test.py)")
+      "v0.51 PATTERN/SONG (the owner): the song editor, again = DAW mode when connected, else back; v0.51b with a host there a tap = host mode, held = the song editor; held + patterns in PERFORM mode = a chain; SHIFT + it = song mode (run for real in nav_test.py)")
 _akl = code(body("akai_events")); _dwe = code(body("dawm_events"))
 check("|| (e == (IN_PATSONG | 0x80) && !fire_held(IN_SHIFT) && !fire_held(IN_ALT))) { hostm_leave(\"host off\"); return; }" in _akl
       and _akl.find("if (!flm) {") < _akl.find("IN_PATSONG") < _akl.find("hm_fl_input(e, m)")
@@ -769,9 +771,17 @@ check("if (h.arg == 1 && !hostm) { hostm_enter(); hostm_kept = hostm; break; }" 
 _en = code(body("hostm_enter"))
 _lv = code(body("hostm_leave"))
 check("live_release(pad);" in _en and "if (roll_pads >> pad & 1) roll_release(pad);" in _en and "uni_latch_off(-1);" in _en
-      and 0 < _en.find("hostm = true; hostm_seen = ms_ticks;") < _en.find("leds_clear();") < _en.find("hm_buttons();") < _en.rfind("hostm_say();")
+      and 0 < _en.find("hostm = true; hostm_seen = ms_ticks;") < _en.find("hostm_wait = 2; ps_down = false;") < _en.rfind("hostm_say();")
+      and "leds_clear();" not in _en and "hostm_flush" not in _en
       and "if (!tud_midi_mounted())" in _en and "hm_reset();" in _en,
-      "v0.33 entering ORC mode lets go of every held note / roll / latch first, starts the quiet timer, clears the pads and tells the host")
+      "v0.33 entering ORC mode lets go of every held note / roll / latch first, starts the quiet timer and tells the host")
+_lk = code(body("hostm_look"))
+check(0 <= _lk.find("if (hostm_wait != 2) return;") < _lk.find("leds_clear();") < _lk.find("hm_buttons();")
+      and re.search(r"if \(!hostm\) continue;\s*hostm_look\(\);\s*if \(cin == 0xB\) hm_cc", code(body("midi_task"))) is not None
+      and "if (hostm_wait && ms_ticks - hostm_seen >= 100) { hostm_look(); hostm_wait = 0; hostm_flush = true; }" in code(body("akai_events")),
+      "v0.51b no picture in between: the sequencer's lights and screen stay until the host's first message, or 100 ms")
+check("-nostartfiles" in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "Makefile")).read() and "void __attribute__((used)) __libc_init_array(void) {}" in SRC,
+      "v0.51b no C++ start-up code: the reset code's __libc_init_array is the empty one")
 check("hostm = false;" in _lv and "leds_clear();" in _lv and "dirty = true;" in code(body("go_back")) and "go_back();" in _lv and "hostm_say();" in _lv
       and "led_set" not in code(body("play_step")) and "draw_" not in code(body("play_step")),
       "v0.33 leaving repaints the sequencer and tells the host; play_step touches no light and no screen (so it can run under ORC mode)")
@@ -1097,8 +1107,17 @@ check(_sl and re.search(r"if \(slot_cap_n\) \{\s*uint8_t s4\[4\]; int si = slot_
       and "slot_held = -1;" in _sl and "if (slot_held >= 0 && slot_cap_n < 4) slot_cap[slot_cap_n++] = nt[0];" in _ev4
       and "if (pc2 >= CH_DIATONIC) { slot_held = pc2; slot_cap_n = 0; }" in _ev4,
       "v0.40 a user chord slot: keys played while it is held are saved into it when it is let go (nothing played = unchanged)")
-check(re.search(r"if \(pc2 >= CH_DIATONIC && fire_held\(IN_SHIFT\)\) \{\s*memset\(G\.cslot\[c\], 0, 3\); G\.cslot4\[c\] = 0; edited_global\(\);", _ev4) is not None,
-      "v0.40 SHIFT + a user chord slot clears it")
+check(re.search(r"if \(pc2 >= CH_DIATONIC && fire_held\(IN_SHIFT\)\) \{\s*slot_clr = c; slot_clr_ms = ms_ticks;", _ev4) is not None
+      and "if (mode != MODE_CHORD || !fire_held(IN_SHIFT) || !fire_held(pad_of_input(2 * 16 + slot_clr))) slot_clr = -1;" in _ev4
+      and re.search(r"else if \(ctl_held_long\(slot_clr_ms, ms_ticks\)\) \{\s*memset\(G\.cslot\[slot_clr\], 0, 3\); G\.cslot4\[slot_clr\] = 0; edited_global\(\);", _ev4) is not None
+      and code(SRC).count("memset(G.cslot[") == 1,
+      "v0.51b SHIFT + a user chord slot clears it only once both were held 0.4 s (a slip while playing 7ths wiped it)")
+check("n = fire_held(IN_SHIFT) && out[3] < 127 ? 4 : 3;" in code(body("chord_pad_notes")),
+      "v0.51b SHIFT + a triad pad = the same chord with the scale's own 7th")
+_cq = code(body("chord_pad_notes"))
+check(0 <= _cq.find("chord_q = key_quality(out);") < _cq.find("G.ch_inv % 4") and "int q = chord_q;" in code(body("chord_part"))
+      and "int q = chord_q, k = live[pad].on ? 7 : 3;" in code(body("paint_chord")) and code(SRC).count("key_quality(") == 1,
+      "v0.51b a chord pad's colour is its quality before the inversion (inverted major / minor chords showed as diminished)")
 _cp = _ev4[_ev4.find("if (pad >= 0 && mode == MODE_CHORD) {"):_ev4.find("if (pad >= 0 && mode == MODE_UNI) {")]
 check(re.search(r"\} else if \(r < 2 && fire_held\(IN_SHIFT\)\) \{\s*int i = r == 1 \? c : 8 \+ c;\s*if \(i < KEY_SCALES\) \{ G\.key_scale = \(uint8_t\)\(i \+ 1\);", _cp) is not None
       and "int o2 = ch_oct() + (c == 7 ? 1 : -1);" in _cp and "G.ch_oct = (uint8_t)((o2 < -3 ? -3 : o2 > 3 ? 3 : o2) + 8);" in _cp

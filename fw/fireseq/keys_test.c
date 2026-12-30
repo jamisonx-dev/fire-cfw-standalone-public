@@ -5,7 +5,7 @@
 #include "keys.h"
 
 static int fails, checks;
-#define EXPECTED 38
+#define EXPECTED 41
 #define CHECK(c, ...) do { checks++; if (!(c)) { printf("FAIL: "); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
 
 int main(void)
@@ -72,7 +72,7 @@ int main(void)
           && key_grid_note(1, 4, 1, 11, 1, 3, 0, 4) == 11 && key_grid_note(0, 4, 48, 0, 1, 4, 0, 4) == -1,
           "past note 127: no note; never below note 0 (B root at base 1 -> note 11, B-1); off the grid: no note");
     /* chords */
-    uint8_t t[3];
+    uint8_t t[4];
     key_triad(48, 1, 0, t);
     CHECK(t[0] == 48 && t[1] == 52 && t[2] == 55 && key_quality(t) == KQ_MAJ, "C major degree 1 = C E G, major");
     key_triad(48, 1, 1, t);
@@ -83,6 +83,18 @@ int main(void)
     CHECK(t[0] == 60 && t[1] == 64 && t[2] == 67, "pad 8 (degree 'len') = chord I an octave up");
     key_triad(57, 0, 2, t);
     CHECK(t[0] == 60 && key_quality(t) == KQ_MAJ, "A minor degree 3 = C major");
+    static const uint8_t C7[7][4] = {{48, 52, 55, 59}, {50, 53, 57, 60}, {52, 55, 59, 62}, {53, 57, 60, 64}, {55, 59, 62, 65}, {57, 60, 64, 67}, {59, 62, 65, 69}};
+    ok = 1;
+    for (int d = 0; d < 7; d++) { key_triad(48, 1, d, t); for (int i = 0; i < 4; i++) if (t[i] != C7[d][i]) ok = 0; }
+    CHECK(ok, "v0.51b C major's 7ths: Cmaj7 Dm7 Em7 Fmaj7 G7 Am7 Bm7b5");
+    ok = 1;
+    for (int sc = 0; sc < KEY_SCALES; sc++) for (int d = 0; d <= key_len(sc); d++) {
+        key_triad(48, sc, d, t);
+        if (key_class(0, sc, t[3]) == 0 || t[3] <= t[2]) ok = 0;
+    }
+    CHECK(ok, "v0.51b every scale: the 7th is in the key and above the 5th");
+    key_triad(107, 1, 7, t);
+    CHECK(t[3] == 127, "v0.51b a 7th past the top note = 127 (main.c leaves it out)");
     /* user chord slots */
     uint8_t s[4], n[4], in1[4] = {67, 60, 64, 60};   /* (v0.43: slots are 4 bytes) */
     CHECK(cslot_make(in1, 4, s) && s[0] == 61 && s[1] == 4 && s[2] == 7, "a slot from notes in any order: root + 1, +4, +7 (duplicates ignored)");

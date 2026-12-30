@@ -42,8 +42,9 @@ int key_grid_note(int scale, int ov, int base, int root, int sc, int r, int c, i
 /* CHORD mode's chord row (16 pads): 0-6 the key's chords on degrees 1-7, 7 = chord I an octave up, 8-15 the user slots. */
 #define CH_DIATONIC 8
 #define CH_SLOTS 8
-/* The triad on degree deg: the scale's notes deg, deg + 2, deg + 4 counted from base (out[0] = its root). */
-void key_triad(int base, int sc, int deg, uint8_t out[3]);
+/* The chord on degree deg: the scale's notes deg, deg + 2, deg + 4 (its triad) and deg + 6 (v0.51b: its 7th) counted from
+   base (out[0] = its root). */
+void key_triad(int base, int sc, int deg, uint8_t out[4]);
 enum { KQ_MAJ, KQ_MIN, KQ_OTHER };          /* the colour of a chord pad (Launchpad: major blue, minor purple, else green) */
 int key_quality(const uint8_t n[3]);
 /* A user slot = 3 bytes {root + 1 (0 = empty), 2nd, 3rd} (signed semitones from the root, 0 = none): exactly what a

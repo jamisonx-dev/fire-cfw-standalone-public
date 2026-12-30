@@ -18,7 +18,9 @@ CFLAGS  := $(CPU) -Os -fno-tree-sra -flto -g -Wall -Wextra -ffunction-sections -
            -I. -I$(TUSB) -I$(ST)/Include -I$(CMSIS)
 # -flto-partition=one: one piece, so private names stay as they are (split, LTO renames them `x.lto_priv.0` and the Pi
 #   tools that look a variable up in the ELF by name, fire_vdd.py / v040_live_check.py / pattern_snap.py ..., miss it)
-LDFLAGS := $(CPU) -Os -fno-tree-sra -flto -flto-partition=one -T fire_app.ld -Wl,--gc-sections -Wl,-Map=fireseq.map \
+# -nostartfiles (v0.51b): without the compiler's C++ start-up / exit code (crtbegin, _init, ...), which plain C never needs:
+#   248 bytes. The reset code still calls __libc_init_array: main.c has an empty one.
+LDFLAGS := $(CPU) -nostartfiles -Os -fno-tree-sra -flto -flto-partition=one -T fire_app.ld -Wl,--gc-sections -Wl,-Map=fireseq.map \
            --specs=nano.specs --specs=nosys.specs
 
 SRC := main.c usb_descriptors.c token.c fire_hw.c oled.c draw.c store.c store2.c store_hw.c steps.c play.c screens.c crash.c ctl.c uni.c compact.c remote.c hostm.c daw.c paint.c keys.c tinymem.c \

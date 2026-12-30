@@ -83,9 +83,9 @@ int key_grid_note(int scale, int ov, int base, int root, int sc, int r, int c, i
     return n >= 0 && n <= 127 ? n : -1;
 }
 
-void key_triad(int base, int sc, int deg, uint8_t out[3])
+void key_triad(int base, int sc, int deg, uint8_t out[4])
 {
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         int n = key_deg_note(base, sc, deg + 2 * i);
         out[i] = (uint8_t)(n < 0 ? 0 : n > 127 ? 127 : n);
     }

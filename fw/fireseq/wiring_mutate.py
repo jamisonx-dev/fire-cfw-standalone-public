@@ -53,7 +53,7 @@ M = [  # (file, old, new)
  ('main.c', 'for (const char *p = help_page(menu_grp); *p; p += strlen(p) + 1) n++;', ''),
  ('main.c', 'info_it.name = p; info_it.grp', 'info_it.grp'),
  ('main.c', 'int b = kb_base() + (idx == IN_GRID_R ? 12 : -12);', 'int b = kb_base() + (idx == IN_GRID_R ? 1 : -1) * (fire_held(IN_SHIFT) ? 1 : 12);'),
- ('main.c', '                    status_brief(slot_msg); continue;', '                    cat(status_line, slot_msg); dirty = true; continue;'),
+ ('main.c', 'slot_clr = -1; status_brief("slot cleared");', 'slot_clr = -1; cat(status_line, "slot cleared");'),
  ('main.c', 'm->kind == MK_INFO || m->kind == MK_ROOM || m->kind == MK_ABOUT) return;', 'm->kind == MK_INFO || m->kind == MK_ROOM) return;'),
  ('main.c', 'crash_about_value(m->n, &crash_boot, t4_note.magic', 'crash_about_value(m->n, 0, t4_note.magic'),
  ('main.c', '    {"About",       0, MK_SUB,    17, 0, {0}},', '    {"About",       0, MK_SUB,    16, 0, {0}},'),
@@ -333,7 +333,7 @@ M = [  # (file, old, new)
  ('main.c', '        if (flm || hostm) akai_events();', '        if (hostm) akai_events();'),
  ('main.c', '        if (dirty && !hostm && !flm) paint();', '        if (dirty && !hostm) paint();'),
  ('main.c', 'uint8_t cin = pkt[0] & 0xF;\n            if (cin == 0xB) hm_cc(pkt[2], pkt[3]);', 'uint8_t cin = pkt[0] & 0xF;\n            if (0) hm_cc(pkt[2], pkt[3]);'),   # FL Studio mode's lights
- ('main.c', 'if (!hostm) continue;\n            if (cin == 0xB) hm_cc(pkt[2], pkt[3]);', 'if (!hostm) continue;\n            if (0) hm_cc(pkt[2], pkt[3]);'),   # host mode's lights
+ ('main.c', 'if (!hostm) continue;\n            hostm_look();\n            if (cin == 0xB) hm_cc(pkt[2], pkt[3]);', 'if (!hostm) continue;\n            if (0) hm_cc(pkt[2], pkt[3]);'),   # host mode's lights
  ('main.c', 'else if (cin >= 0x4 && cin <= 0x7) for (uint8_t i = 0; i < n; i++) midi_in_byte', 'else for (uint8_t i = 0; i < n; i++) midi_in_byte'),   # FL Studio mode
  ('main.c', 'else if (cin >= 0x4 && cin <= 0x7) for (uint8_t i = 0; i < n; i++) if (hm_byte', 'else for (uint8_t i = 0; i < n; i++) if (hm_byte'),   # host mode
  ('main.c', '    if (flm && !flm_host_ok((uint8_t)h.cmd)) return;', '    (void)flm_host_ok;'),
@@ -397,7 +397,7 @@ M = [  # (file, old, new)
  ('main.c', '        draw_text(0, 46, buf, 1);                   /* v0.46', '        draw_text(50, 37, buf, 1);                   /* v0.46'),
  # v0.45 PATTERN/SONG = launcher + songs, DRUM again / SHIFT + DRUM = tap, 8 drum groups, accent mode, 2 keyboards, SELECT = channel
  ('main.c', '                G.song_on = !G.song_on;\n                queued_pat = -1; chain_n = 0;', '                queued_pat = -1; chain_n = 0;'),
- ('main.c', 'if (ps_down && !ps_used && mode == MODE_MUTE) song_open();', 'if (0) {}'),
+ ('main.c', '            if (ps_down && !ps_used) {', '            if (ps_down) {'),   # letting go after a chain opens the song editor / host mode
  ('main.c', '    if (m != MODE_STEP) { song_edit = false; trkvol = false; }', '    if (m != MODE_STEP) { song_edit = false; }'),
  ('main.c', '            if (fire_held(IN_SHIFT)) tap_tempo();\n            else set_mode(uni_note_next(mode, drum_last', '            if (fire_held(IN_SHIFT) || mode == MODE_DRUM) tap_tempo();\n            else set_mode(uni_note_next(mode, drum_last'),
  ('main.c', '        if (!down && idx == UNI_EDIT_BTN && mode == MODE_UNI) uni_edit_end();', ''),
@@ -436,8 +436,13 @@ M = [  # (file, old, new)
  ('main.c', 'Gn = IG[G.ch_inv % 4][0]; R = B = IG[G.ch_inv % 4][1];', 'Gn = 7; R = B = 0;'),
  ('main.c', 'else { R = 1; B = 2; }', 'else { Gn = 1; B = 1; }'),
  ('main.c', 'pad == 2 * 16 + (slot_held - CH_DIATONIC)) {', 'pad == 3 * 16 + (slot_held - CH_DIATONIC)) {'),
- ('main.c', '                    memset(G.cslot[c], 0, 3); G.cslot4[c] = 0;', '                    G.cslot4[c] = 0;'),
- ('main.c', 'G.cslot4[c] = 0; edited_global();', 'edited_global();'),
+ ('main.c', 'memset(G.cslot[slot_clr], 0, 3); G.cslot4[slot_clr] = 0;', 'G.cslot4[slot_clr] = 0;'),
+ ('main.c', 'G.cslot4[slot_clr] = 0; edited_global();', 'edited_global();'),
+ # v0.51b 7ths
+ ('main.c', 'else if (ctl_held_long(slot_clr_ms, ms_ticks)) {', 'else {'),   # a tap clears again
+ ('main.c', '|| !fire_held(IN_SHIFT) || !fire_held(pad_of_input(2 * 16 + slot_clr))) slot_clr = -1;', ') slot_clr = -1;'),   # clears after letting go
+ ('main.c', 'n = fire_held(IN_SHIFT) && out[3] < 127 ? 4 : 3;', 'n = 3;'),
+ ('main.c', 'int q = chord_q, k = live', 'int q = key_quality(nt), k = live'),
  ('main.c', '            set_mode(picker_on() ? MODE_NOTE : uni_note_next(mode, note_last, MODE_NOTE, MODE_CHORD));\n            break;', '            break;'),
  ('main.c', 'led_set(LED_NOTE_Y, mode == MODE_NOTE ? 7 : mode == MODE_CHORD ? (((ms_ticks / 300) & 1) ? 7 : 2) : mode == MODE_STEP && audition_on ? 4 : 1);', 'led_set(LED_NOTE_Y, mode == MODE_NOTE ? 7 : 1);'),
  # v0.43 4-note chords
@@ -537,7 +542,11 @@ M = [  # (file, old, new)
  ('main.c', ' || e == (IN_PATSONG | 0x80)) { dawm_leave();', ') { dawm_leave();'),   # nor DAW mode
  ('main.c', '    if (dawm || hostm || paintm) return;\n    if (!tud_midi_mounted()) { menu_toast_set("no computer"); return; }\n    back_here();', '    if (dawm || hostm || paintm) return;\n    if (!tud_midi_mounted()) { menu_toast_set("no computer"); return; }'),   # DAW mode forgets where it came from
  ('main.c', '    go_back();                                      /* v0.51', '    /* v0.51'),   # host mode comes back anywhere
- ('main.c', '            else if (bar_msgs && tud_midi_mounted()) { hostm_enter();', '            else if (tud_midi_mounted()) { hostm_enter();'),   # host mode with nobody there
+ ('main.c', 'return bar_msgs && tud_midi_mounted(); }', 'return tud_midi_mounted(); }'),   # host mode with nobody there
+ ('main.c', '            hostm_look();\n', ''),   # v0.51b the host's first lights land on the sequencer's
+ ('main.c', '    if (hostm_wait != 2) return;\n', ''),   # every message wipes the lights
+ ('main.c', 'if (hostm_wait && ms_ticks - hostm_seen >= 100) {', 'if (0) {'),   # a silent host: the sequencer's picture stays
+ ('main.c', 'hostm_wait = 2; ps_down = false;', 'hostm_wait = 2; leds_clear(); ps_down = false;'),   # the dark moment is back
  ('main.c', '        count_tick(now);\n', ''),   # the count-in never ends
  ('main.c', '    if (count_n) paint_count();  ', '    if (0) paint_count();  '),   # no squares
  ('main.c', '    if (paintm && fire_held(IN_SHIFT)) paint_pal(paint_cur); ', '    '),
