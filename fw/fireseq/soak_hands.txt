@@ -1,0 +1,223 @@
+# one cycle of hands, about 2 minutes
+# v0.48: hold STEP + SELECT (4 tracks down, back), push it twice (T1 <-> M1, back), 4 KNOB MODE taps (each bank's tracks, back)
+press STEP
+wait 100
+turn SELECT +1
+wait 150
+turn SELECT -1
+wait 150
+tap SELECT
+wait 150
+tap SELECT
+wait 150
+release STEP
+wait 200
+loop 4
+tap KNOBMODE
+wait 300
+end
+# v0.49: Quantize (BROWSER row 1) off and back on = no net change
+tap BROWSER
+wait 300
+tap SELECT
+wait 200
+turn SELECT +1
+wait 200
+tap SELECT
+wait 200
+tap SELECT
+wait 200
+turn SELECT -1
+wait 200
+tap SELECT
+wait 200
+tap BROWSER
+wait 300
+tap NOTE
+wait 300
+loop 4
+tap P3.0 120
+tap P3.4 120
+tap P2.2 120
+tap P1.7 120
+tap P0.15 120
+wait 300
+end
+tap NOTE
+wait 300
+# v0.48 CHORD: triads, keyboards, the inversion round (4 taps = back), an octave up and back. Never the piano (the key)
+loop 3
+tap P3.0 200
+tap P3.4 200
+tap P3.6 200
+combo SHIFT P3.0
+combo SHIFT P3.4
+tap P0.8 120
+tap P1.12 120
+tap P2.10 120
+wait 300
+end
+loop 4
+tap P0.3
+wait 150
+end
+tap P0.7
+wait 200
+tap P0.0
+wait 200
+# v0.48: keyboard 4, then a pick on keyboard 3 that cancels out
+tap P3.9 120
+wait 150
+press ALT
+wait 150
+tap P2.9
+wait 150
+release ALT
+wait 200
+turn SELECT +1
+wait 200
+turn SELECT -1
+wait 200
+tap GRID_R
+wait 200
+tap GRID_L
+wait 200
+tap P2.10 120
+wait 150
+tap SELECT
+wait 200
+tap NOTE
+wait 300
+tap STEP
+wait 300
+tap DRUM
+wait 300
+loop 4
+tap P3.0 100
+tap P3.4 100
+tap P2.8 100
+tap P3.12 100
+wait 250
+end
+tap GRID_R
+wait 200
+tap P3.0 100
+tap P2.5 100
+tap GRID_L
+wait 200
+# v0.48: a group pick that cancels out, and DRUM again (nothing)
+press ALT
+wait 150
+tap P0.4
+wait 150
+release ALT
+wait 200
+turn SELECT +1
+wait 200
+turn SELECT -1
+wait 200
+tap P3.4 100
+wait 150
+tap SELECT
+wait 200
+tap DRUM
+wait 300
+tap DRUM
+wait 300
+combo SHIFT STEP
+wait 200
+tap P3.4 100
+combo SHIFT STEP
+wait 200
+tap PERFORM
+wait 400
+tap P3.0
+wait 300
+tap P3.0
+wait 300
+tap P2.5
+wait 300
+tap P2.5
+wait 300
+combo SHIFT P3.0
+wait 300
+combo SHIFT P3.0
+wait 300
+press ALT
+wait 200
+turn SELECT +1
+wait 300
+turn SELECT -1
+wait 200
+release ALT
+wait 300
+tap ROW1
+wait 300
+tap ROW1
+wait 400
+tap DRUM
+wait 300
+tap PERFORM
+wait 600
+tap PERFORM
+wait 600
+tap PERFORM
+wait 600
+tap STEP
+wait 300
+tap STEP
+wait 600
+tap STEP
+wait 300
+# v0.50: long holds are looks (no mute, the step kept), then a tap that undoes the step (P0.15 starts unlit)
+hold ROW1 700
+wait 300
+hold ROW2 700
+wait 300
+tap P0.15
+wait 200
+hold P0.15 700
+wait 200
+tap P0.15
+wait 300
+# PR 8, playing: P0.15 (starts unlit) on, late, early, off; row 1 shifted and back; audition with note edits, off again
+tap P0.15
+wait 200
+press P0.15
+wait 150
+turn K4 +60
+wait 150
+release P0.15
+wait 5000
+press P0.15
+wait 150
+turn K4 -120
+wait 150
+release P0.15
+wait 5000
+tap SELECT
+wait 200
+press P0.15
+wait 150
+loop 6
+turn SELECT +2
+wait 90
+turn SELECT -2
+wait 90
+end
+release P0.15
+wait 200
+tap SELECT
+wait 200
+tap P0.15
+wait 300
+loop 3
+press ROW1
+wait 150
+turn K4 +9
+wait 1500
+turn K4 -9
+wait 150
+release ROW1
+wait 300
+end

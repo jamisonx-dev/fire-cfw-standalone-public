@@ -11,9 +11,9 @@
 /* ---- host protocol (the Pi -> the Fire): F0 7D 'O' 'R' 'C' <cmd> <data...> F7 ---- */
 enum { HC_NONE = -1, HC_HELLO = 0, HC_CRASH = 6, HC_STATUS = 7, HC_STACK = 8, HC_PEEK = 9,
        HC_QUEUE = 13, HC_BARS = 14,
-       HC_UBEGIN = 16, HC_UCHUNK = 17, HC_UCOMMIT = 18, HC_UREAD = 19, HC_ULIST = 20, HC_UCLEAR = 21, HC_SET = 22,
+       HC_UBEGIN = 16, HC_UCHUNK = 17, HC_UCOMMIT = 18, HC_UREAD = 19, HC_ULIST = 20, HC_UCLEAR = 21, HC_SET = 22, HC_PAT = 23,
        HC_INPUT = 32,
-       HC_HOSTM = 33, HC_GAMMA = 36, HC_FINEW = 37 };   /* v0.33 ORC mode (hostm.h): 21 <0|1|2> off / on / still here; 24 <10-30> pad curve (22 / 23 are Fire -> host). v0.31r 20: remote input (remote.h): arg = sub-command, data/len = its bytes */
+       HC_HOSTM = 33, HC_GAMMA = 36 };   /* v0.33 ORC mode (hostm.h): 21 <0|1|2> off / on / still here; 24 <10-30> pad curve (22 / 23 are Fire -> host). v0.31r 20: remote input (remote.h): arg = sub-command, data/len = its bytes */
 /* The DAW fader page (v0.31d, see "the DAW fader page" below):
  *   1A <n 0-9>                                the page has n rows (0 = no page)                     arg = n
  *   1B <row 0-8> <R> <G> <B> <level> <name 0-8 bytes>   one row in full                         arg = row, data = R.., len = n - 2
@@ -32,6 +32,9 @@ ctl_host_t ctl_host_parse(const uint8_t *p, unsigned n);
 /* 09 <address: 5 x 7 bits, low first> = read one 32-bit word (debugging, read only). Allowed: our flash, RAM, the
  * peripherals and the core's system registers, word-aligned. 1 = allowed (a bad address would bus-fault the Fire). */
 int ctl_peek_ok(uint32_t addr);
+/* 17 (v0.52), a whole pattern from a computer, as the save record of steps.h: 17 <offset hi> <lo> (<bit 7> <low 7>) x 1-14 = a
+ * piece of it (offset 0 starts afresh: data != 0), 17 <pattern 0-31> <length hi> <lo> = that was all, load it (data 0, len),
+ * 17 alone = only the answer (data 0, arg -1). */
 /* 16 (v0.51a), the settings from a computer: may byte `off` of the settings (main.c global_t) be written? Not the current
  * pattern (2), the songs (64-96, 639-863: their slots are pattern numbers) with the STEP banks' views (864-867), or the menu's
  * own settings (257-270). (A junk song slot sent the sequencer to a pattern that isn't there: found by fuzzing.) */

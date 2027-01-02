@@ -8,6 +8,8 @@ static uint16_t off[NBLK + 1];                      /* pool offset of each (patt
 static uint8_t pool[ST_POOL];
 uint16_t steps_saved[ST_PATTERNS];                  /* pool bytes of each pattern's newest SAVED record (set by main.c from steps_pattern_size) */
 
+const void *const steps_mem[3] = {off, pool, steps_len};
+
 /* field offsets inside an entry */
 enum { D_B = 0, D_COND = 1, D_LOCK = 2, D_VEL = 3, D_OFF = 4 };
 enum { M_B = 0, M_NOTE = 1, M_COND = 2, M_LOCK = 3, M_CH2 = 4, M_CH3 = 5, M_VEL = 6, M_CH4 = 7, M_OFF = 8, M_HELD = 9 };

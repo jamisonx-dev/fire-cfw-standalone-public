@@ -6,7 +6,7 @@
 #include "ctl.h"
 
 static int fails, checks;
-#define EXPECTED 175
+#define EXPECTED 178
 #define CHECK(c, msg) do { checks++; if (!(c)) { printf("FAIL: %s\n", msg); fails++; } } while (0)
 
 int main(void)
@@ -33,11 +33,8 @@ int main(void)
         CHECK(ctl_host_parse(g1, 2).cmd == HC_GAMMA && ctl_host_parse(g1, 2).arg == 10 && ctl_host_parse(g2, 2).arg == 30
               && ctl_host_parse(g3, 2).cmd == HC_NONE && ctl_host_parse(g4, 2).cmd == HC_NONE,
               "24 <10-30> = the pad colour curve; outside that it is ignored");
-        const uint8_t w0[] = {0x25, 0}, w1[] = {0x25, 12}, w2[] = {0x25, 64}, w3[] = {0x25, 11}, w4[] = {0x25, 65};
-        CHECK(ctl_host_parse(w0, 2).cmd == HC_FINEW && ctl_host_parse(w0, 2).arg == 0 && ctl_host_parse(w1, 2).arg == 12
-              && ctl_host_parse(w2, 2).arg == 64 && ctl_host_parse(w3, 2).cmd == HC_NONE && ctl_host_parse(w4, 2).cmd == HC_NONE
-              && ctl_host_parse(w1, 1).cmd == HC_NONE,
-              "25 00 asks for the short LED slot, 25 <12-64> sets its share; anything else is ignored");
+        const uint8_t w0[] = {0x25, 0}, w1[] = {0x25, 12};
+        CHECK(ctl_host_parse(w0, 2).cmd == HC_NONE && ctl_host_parse(w1, 2).cmd == HC_NONE, "25 (the LED slot) is gone since v0.52a: ignored");
         const uint8_t in[] = {0x22, 54, 100}, tn[] = {0x23, 1, 1};
         CHECK(ctl_host_parse(in, 3).cmd == HC_NONE && ctl_host_parse(tn, 3).cmd == HC_NONE,
               "22 / 23 are Fire -> host only: sent TO the Fire they do nothing");
@@ -133,6 +130,13 @@ int main(void)
         CHECK(ctl_host_parse(w, 2).cmd == HC_NONE && ctl_host_parse(w, 3).cmd == HC_NONE && ctl_host_parse(w, 6).cmd == HC_NONE
               && ctl_host_parse(w, 31).cmd == HC_SET && ctl_host_parse(w, 33).cmd == HC_NONE, "16 takes 1-14 whole bytes");
         w[3] = 2; CHECK(ctl_host_parse(w, 7).cmd == HC_NONE, "16 refuses a byte over 255");
+        w[0] = 0x17; w[3] = 1; t = ctl_host_parse(w, 7);
+        CHECK(t.cmd == HC_PAT && t.arg == 919 && t.len == 4 && t.data == w + 3 && (w[3] = 2, ctl_host_parse(w, 7).cmd == HC_NONE), "17 <offset> <bytes> = a piece of a pattern, coded as 16");
+        uint8_t q[4] = {0x17, 31, 4, 89}; t = ctl_host_parse(q, 4);
+        CHECK(t.cmd == HC_PAT && t.arg == 31 && t.len == 601 && !t.data && (q[1] = 32, ctl_host_parse(q, 4).cmd == HC_NONE)
+              && (q[1] = 0, q[2] = 128, ctl_host_parse(q, 4).cmd == HC_NONE), "17 <pattern> <length> = load it; pattern 0-31 only");
+        t = ctl_host_parse(q, 1);
+        CHECK(t.cmd == HC_PAT && t.arg == -1 && !t.data && ctl_host_parse(q, 2).cmd == HC_NONE && ctl_host_parse(q, 3).cmd == HC_NONE, "17 alone = only the answer");
     }
     b[0] = 0x7E;
     CHECK(ctl_host_parse(b, 2).cmd == HC_NONE && ctl_host_parse(b, 1).cmd == HC_NONE && ctl_host_parse(0, 0).cmd == HC_NONE, "an unknown command, and no payload at all, are ignored");

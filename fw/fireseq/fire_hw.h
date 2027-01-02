@@ -19,7 +19,7 @@
 extern volatile uint8_t led_level[LED_COUNT];
 extern volatile uint8_t led_fine[LED_COUNT];
 extern volatile uint8_t led_dual;                   /* v0.34b: set while led_fine differs from led_level (ORC mode): TIM4 then runs the short slot too */
-extern volatile uint8_t t4_gap_us, t4_len_us;       /* measured every pass: the short slot's length, the whole interrupt's (us, 255 = more) */
+extern volatile uint8_t t4_gap_us;       /* measured every pass: the short slot's length (us, 255 = more) */
 extern volatile uint8_t led_pad_lock;               /* pad LEDs are indices 0..191 (led_pad); the rest are buttons */
 #define LED_PAD_END 192
 _Static_assert(LED_COUNT == 232, "TIM4 builds a frame 8 LEDs per chain byte: LED_COUNT must be 8 x 29");

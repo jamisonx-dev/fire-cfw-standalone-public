@@ -9,7 +9,7 @@
 
 volatile uint8_t led_level[LED_COUNT];              /* the long slot: its level, 0-21 (fire_hw.h) */
 volatile uint8_t led_fine[LED_COUNT];               /* v0.34 the short slot's level, 0-21 */
-volatile uint8_t t4_gap_us, t4_len_us;
+volatile uint8_t t4_gap_us;
 volatile uint8_t led_dual;                          /* v0.34b: 1 = TIM4 runs both slots (ORC mode); 0 = the long slot only */
 volatile uint8_t led_pad_lock;                      /* 1 = a light show owns the pad LEDs: led_set leaves them alone */
 
@@ -200,7 +200,6 @@ void __attribute__((used, noinline)) tim4_body(uint32_t sp_in, uint32_t exc)
         in_last[i] = v;
     }
     encoder_step();
-    { uint32_t l = TIM4->CNT; t4_len_us = (uint8_t)(l > 255 ? 255 : l); }   /* TIM4 counts us from the tick that raised this */
     canary_watch_disarm();
     SLIP_CHECK(4);
     if (tim4_bench == 5) { tim4_bench = 0; *(volatile uint32_t *)(t4_in - 4) = 0x2Eu; }   /* bench: a fake overwrite */

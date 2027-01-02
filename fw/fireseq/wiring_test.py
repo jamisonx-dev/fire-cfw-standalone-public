@@ -5,7 +5,7 @@ import os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = open(os.path.join(HERE, "main.c"), encoding="utf-8").read().replace("\r\n", "\n")
-EXPECTED = 322
+EXPECTED = 327
 p = f = 0
 
 
@@ -59,6 +59,11 @@ check(re.search(r"if \(converted\) \{[^}]*save_force = true", code(body("load_st
 hc = code(body("host_cmd"))
 check("ctl_host_parse(p, n)" in hc, "4.4 host_cmd uses the tested parser")
 check("HC_TEXT" not in code(SRC) and "HC_EFFECT" not in code(SRC) and "HC_SPEED" not in code(SRC), "v0.31r host 03 / 04 / 05 (speed, show, text) are gone")
+_p3 = code(body("midi_task"))
+check("if (b == 0xF0) { sx_on = true; sx_len = 0; sx_cab = in_cab; }" in code(body("midi_in_byte")) and "if (sx_on && sx_cab == in_cab) {" in code(body("midi_in_byte"))
+      and 0 < _p3.find("(pkt[1] == 0xF0 ? pkt[2] == 0x7D : sx_on && sx_cab)") < _p3.find("in_cab = 2;") < _p3.find("if (!hostm) continue;")
+      and _p3.find("daw_in_packet(pkt); continue;") < _p3.find("in_cab = 0;") < _p3.find("fader_follow("),
+      "v0.52a our commands work on port 3 too, before and outside host mode; bytes of the other port never get into one; the answer goes where it came from")
 check("ctl_sysex_payload(sx, sx_len, sizeof sx" in code(body("midi_in_byte")), "the SysEx collector uses ctl_sysex_payload")
 
 check("ctl_idle" not in code(SRC) and "lt_input_ms" not in SRC and "lights_on(" not in loop,
@@ -131,11 +136,11 @@ check(all(c <= _pmax for c in _count.values()) and all(len(_nm) <= 19 for _nm, _
       "no page holds more than MENU_PAGE_MAX items; every shortcut line fits beside the scroll bar (<= 19)")
 # (menu_count / menu_it carry a comment before their brace, which body() can't find: read that stretch of source)
 _menu_fns = code(SRC[SRC.index("static int menu_count(void)"):SRC.index("static void menu_value(")])
-check(len(_rows) == 100 and "MK_INFO" not in _mb and list(map(int, _pages[::2])) == list(range(6, 16))
+check(len(_rows) == 101 and "MK_INFO" not in _mb and list(map(int, _pages[::2])) == list(range(6, 16))
       and all(block.rstrip().endswith(',') for block in _pages[1::2])
       and "for (const char *p = help_page(menu_grp); *p; p += strlen(p) + 1) n++;" in _menu_fns
       and "if (i-- == 0) { info_it.name = p; info_it.grp = menu_grp; return &info_it; }" in _menu_fns,
-      "all 100 shortcut lines are counted and read from the correct page")
+      "all 101 shortcut lines are counted and read from the correct page")
 check("if (row_clear_ok() && fire_encoder_pending()) held_row_turned = true;" in _he
       and "if (!is_cc(held_row_t)) trk_level_set(held_row_t, trk_level(held_row_t) + d);" in _he,
       "row + SELECT scales the track without a mute on release, except CC tracks")
@@ -151,7 +156,7 @@ check("G.key_root = (uint8_t)((key_root()" not in _grid and "int b = kb_base() +
 check('slot_clr = -1; status_brief("slot cleared");' in _grid and 'status_brief("hold = clear"); continue;' in _grid,
       "v0.40e CHORD: 'slot cleared' is a brief message (it goes by itself), not a status line that stays")
 _ud = code(body("undo_do"))
-check('status_brief(undo_big ? "undo: too big" : "no undo"); return;' in _ud and "status_brief(undo_msg);" in _ud
+check('status_brief(undo_big ? "undo: too big" : "no undo"); return false;' in _ud and "status_brief(undo_msg);" in _ud
       and "cat(status_line" not in _ud,
       "v0.40g: 'undo P3' / 'redo P3' / 'no undo' are brief messages (they go by themselves), not a status line that stays")
 _rc = code(body("row_clear"))
@@ -439,7 +444,7 @@ check("int r = ctl_queue_pat(h.arg, song, song_len(), PATTERNS, playing || ext_p
       "v0.30 0D: the host's queue follows the PATTERN buttons' rule (song mode = slot; running = either clock)")
 check(re.search(r"else if \(r == CQ_NOW\) \{\s*if \(song\) song_goto\(h\.arg\);\s*else \{ CURPAT = \(uint8_t\)h\.arg; queued_pat = -1; \}", _hq) is not None,
       "v0.30 0D while stopped: at once, a song slot via song_goto (like pattern_step)")
-check("(uint8_t)(r != CQ_REFUSE), (uint8_t)(CURPAT & 0x7F)," in _hq and "0x43, 0x0D," in _hq,
+check("(uint8_t)(r != CQ_REFUSE), (uint8_t)(CURPAT & 0x7F)," in _hq and "{[5] = 0x0D," in _hq and "host_answer(R, sizeof R);" in _hq,
       "v0.30 0D answers: accepted, the current pattern, the queue")
 _bs = code(SRC)
 check(re.search(r"^static bool bar_msgs;", SRC, re.M) is not None and _bs.count("bar_msgs =") == 1
@@ -449,7 +454,7 @@ _ps = code(body("play_step"))
 check(0 < _ps.find("queued_pat = -1; touched_global(); }") < _ps.find("batch_flush();") < _ps.find("if (bar_msgs && tud_midi_mounted()) {")
       and "ctl_bar_msg(bm, g, PAGE, CURPAT, song_active() ? song_slot : CTL_NO_SLOT)" in _ps,
       "v0.30 0F: sent from play_step after the bar's pattern switch and after the notes, with the pattern now playing")
-check("#define HOST_VERSION 12" in SRC, "v0.51a hello says version 12 (12: 16 settings; 11: the DAW page 1A-1E gone; 10: host mode on port 3, 22 / 23 gone; 9: the short LED slot + 25; 8: 21-24 ORC mode; 7: 20 remote input, no 03-05; 6: 14-bit DAW levels; 5: the DAW page 1A-1E; 4 = the rolled-back v0.32, skipped; 3: UNIVERSAL 10-15; 2 = v0.30)")
+check("#define HOST_VERSION 14" in SRC, "v0.52a hello says version 14 (14: the commands on port 3 too; 13: 17 patterns; 12: 16 settings; 11: the DAW page 1A-1E gone; 10: host mode on port 3, 22 / 23 gone; 9: the short LED slot + 25; 8: 21-24 ORC mode; 7: 20 remote input, no 03-05; 6: 14-bit DAW levels; 5: the DAW page 1A-1E; 4 = the rolled-back v0.32, skipped; 3: UNIVERSAL 10-15; 2 = v0.30)")
 # ── v0.31 UNIVERSAL mode (uni.c holds the rules; these prove main.c uses them) ──
 _C = code(SRC)
 _ev2 = code(body("handle_events"))
@@ -699,7 +704,7 @@ check(0 <= _he.find("rin_tick(&rin, ms_ticks);") < _he.find("fire_event()"),
 _hc = code(body("host_cmd"))
 _hi = _hc[_hc.find("case HC_INPUT:"):]
 check("case HC_INPUT:" in _hc and "rin_cmd(&rin, h.arg, h.data, h.len, ms_ticks)" in _hi[:400]
-      and "0x20, (uint8_t)(h.arg & 0x7F), (uint8_t)res, rin.armed, 0xF7" in _hi[:400],
+      and "0x20, (uint8_t)(h.arg & 0x7F), (uint8_t)res, rin.armed}; host_answer(msg, sizeof msg);" in re.sub(r"\s+", " ", _hi[:500]),
       "v0.31r host 20 goes to rin_cmd and is answered 20 <sub> <result> <armed>")
 # ---- v0.40: several step pads held at once (ctl_hold_*, ctl_test) + per-step velocity on SELECT ----
 _sv = code(SRC)
@@ -754,7 +759,7 @@ check("if (dirty && !hostm && !flm) paint();" in _mn and "if (hostm || flm) { if
       and 0 < _mn.find("if (hostm || flm) { if (hostm_flush") < _mn.find("render();"),
       "v0.33 in ORC mode the Fire neither paints the pads nor renders its screen: the ORC's bitmap is flushed as it arrived")
 _mb = code(body("midi_in_byte"))
-check(0 < _mb.find("if (b == 0xFC) { stop(false); return; }") < _mb.find("if (flm && (hm_byte(b) & HM_OLED_DONE)) hostm_flush = true;") < _mb.find("if (b == 0xF0) { sx_on = true; sx_len = 0; }"),
+check(0 < _mb.find("if (b == 0xFC) { stop(false); return; }") < _mb.find("if (flm && (hm_byte(b) & HM_OLED_DONE)) hostm_flush = true;") < _mb.find("if (b == 0xF0) { sx_on = true; sx_len = 0; sx_cab = in_cab; }"),
       "v0.39f Akai-format colours / bitmaps on port 1 reach hm_byte only in FL Studio mode (v0.49b: host mode's come on port 3), after the clock bytes (the sequencer still follows the clock)")
 _he2 = code(body("akai_events"))
 check("void (*out)(uint8_t, uint8_t, uint8_t) = flm ? flm_send3 : host3_send;" in _he2
@@ -836,12 +841,10 @@ check(_x1 < _t4.find("if (dual) out2[i] = (uint8_t)~ledpat_byte(&led_fine[i * 8]
 check("led_level[idx] = led_fine[idx] = ledpat_fine(level);" in code(body("led_set", HWH))
       and "memset((void *)led_fine, 0, sizeof led_fine);" in code(body("leds_clear", HW)),
       "v0.34 every old 0-7 level lights BOTH slots alike (led_set), so the sequencer's lights keep their exact on-time; clearing clears both")
-_fw = case_text("HC_FINEW")
-check("if (h.arg) hm_set_weight(h.arg);" in _fw and "(uint8_t)hm_weight(), (uint8_t)(t4_gap_us & 0x7F), (uint8_t)(t4_len_us > 127 ? 127 : t4_len_us), 0xF7" in _fw
+check("HC_FINEW" not in SRC
       and "hm_init(fb, led_level, led_fine, LED_FRAMES);" in code(body("main"))
-      and "t4_len_us = (uint8_t)(l > 255 ? 255 : l);" in _t4
       and "if (t4_gap_us) { int w = (int)((t4_gap_us * 256u + 250u) / 500u); if (w != hm_weight()) hm_set_weight(w); }" in code(body("akai_events")),
-      "v0.34 host 25: the short slot's share can be set, and the answer carries the slot's MEASURED length and the interrupt's; ORC mode keeps the share on that measurement")
+      "v0.34 host mode keeps the short slot's share on its MEASURED length (host 25, which showed it, is gone since v0.52a)")
 # ---- v0.34b: the short slot only while ORC mode needs it (v0.34 measured 208 us of every 500 in TIM4 with both always on) ----
 _t4 = code(body("tim4_body", HW))
 _d = _t4.find("if (dual) {")
@@ -1333,6 +1336,19 @@ _lp51 = code(body("main"))
 check(0 <= _lp51.find("count_tick(now);") < _lp51.find("if (playing) {") and "if (count_n) paint_count();" in code(body("paint"))
       and code(body("paint")).find("if (count_n) paint_count();") < code(body("paint")).find("paint_dawm();"),
       "v0.51 the count-in runs every pass before the step boundaries, and its squares are painted over every view (its timing: nav_test.py)")
+# ── v0.52: a whole pattern from a computer (host 17) ──
+_pp, _pl, _hp = code(body("pat_piece")), code(body("pat_load")), case_text("HC_PAT")
+check("if (!at) { undo_len[b] = 0; undo_open = false; }" in _pp and "if (undo_len[b] || at + n / 2 > UNDO_MAX) return false;" in _pp
+      and _pp.find("UNDO_MAX) return false;") < _pp.find("undo_buf[b][at++] = "),
+      "v0.52 a pattern's pieces go into the spare undo buffer, never past its end, and never into one an edit's snapshot took meanwhile")
+check("if (undo_len[b] || len > UNDO_MAX) return false;" in _pl and "undo_cur = b; undo_pat = p;" in _pl
+      and "if (undo_do()) return true;" in _pl and re.search(r"undo_pat = -1;\s+return false;", _pl) is not None,
+      "v0.52 a received pattern loads through undo_do (so SHIFT + REC takes it back); a refused one leaves no undo point")
+check("h.data ? pat_piece((unsigned)h.arg, h.data, h.len) : h.arg < 0 || pat_load(h.arg, h.len)" in _hp and "steps_mem[i]" in _hp,
+      "v0.52 host 17: pieces, then load, answered with where the patterns are")
+check("if (!tud_midi_mounted()) return; memcpy(m, H, sizeof H); m[n - 1] = 0xF7; tud_midi_stream_write(sx_cab, m, n);" in re.sub(r"\s+", " ", code(body("host_answer"))),
+      "v0.52 the one sender of the host answers: header, F7, only while connected")
+
 print(f"wiring_test: {p} passed, {f} failed (expected {EXPECTED})")
 sys.exit(1 if f or p + f != EXPECTED else 0)
 

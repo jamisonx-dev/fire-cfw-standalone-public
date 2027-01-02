@@ -131,7 +131,7 @@ M = [  # (file, old, new)
  ('fire_hw.c', '        if (r > vdd_stat.hi) vdd_stat.hi = r;', '        if (r < vdd_stat.hi) vdd_stat.hi = r;'),
  ('fire_hw.c', '    ADC1->SMPR1 = 7u << 21;', '    ADC1->SMPR1 = 0;'),
  ('main.c', '            if (h.arg == 1) { loop_max_us = 0; fire_vdd_reset(); }', '            if (h.arg == 1) { loop_max_us = 0; }'),
- ('main.c', '#define HOST_VERSION 12', '#define HOST_VERSION 11'),
+ ('main.c', '#define HOST_VERSION 14', '#define HOST_VERSION 13'),
  ('fire_hw.c', '        if (dual) out2[i] = (uint8_t)~ledpat_byte(&led_fine[i * 8], lit);', '        if (dual) out2[i] = (uint8_t)~ledpat_byte(&led_level[i * 8], lit);'),
  ('fire_hw.c', '        if (dual) out2[i] = (uint8_t)~ledpat_byte(&led_fine[i * 8], lit);', '        out2[i] = (uint8_t)~ledpat_byte(&led_fine[i * 8], lit);'),
  ('fire_hw.c', '    if (dual) {                                     /* (one frame only', '    {                                               /* (one frame only'),
@@ -557,6 +557,12 @@ M = [  # (file, old, new)
  ('main.c', '            if (c < 8 && !(r < 2 && sh)) recol(', '            if (0) recol('),
  ('main.c', 'G.ui_col[UC_GRID + g] ? FAD_RGB[(G.ui_col[UC_GRID + g] - 1) & 15] : GRID_RGB[g];', 'GRID_RGB[g];'),
  ('main.c', 'else paint_convert(r, paint_saved[ps]);', 'else memcpy(paint_saved[ps], r, PAINT_LEN_V37);'),   # old paintings in wrong colours
+ # v0.52 a pattern from a computer
+ ('main.c', '    if (undo_len[b] || at + n / 2 > UNDO_MAX) return false;', '    if (undo_len[b]) return false;'),   # past the buffer's end
+ ('main.c', '    if (undo_len[b] || at + n / 2 > UNDO_MAX) return false;', '    if (at + n / 2 > UNDO_MAX) return false;'),   # mixed with an edit's snapshot
+ ('main.c', '    if (undo_len[b] || len > UNDO_MAX) return false;', '    if (len > UNDO_MAX) return false;'),
+ ('main.c', '    undo_pat = -1;                                  /* damaged', '    /* damaged'),   # SHIFT + REC would try the damaged one again
+ ('main.c', '    memcpy(m, H, sizeof H);\n', ''),
  ('main.c', 'if (f >= G.fad_n || k > 1) continue;', 'if (f >= G.fad_n || k == 3) continue;'),
 ]
 _k, _n = map(int, SHARD.split('/')); M = M[_k::_n]

@@ -75,6 +75,7 @@ static int song_bar, song_slot; static uint8_t SONG_PAT[1] = {1};
 static bool bar_msgs, has_played;
 static int pat_bars(int p) { (void)p; return 1; }
 static bool tud_midi_mounted(void) { return false; }
+static uint8_t sx_cab;
 static void tud_midi_stream_write(int c, const uint8_t *b, unsigned n) { (void)c; (void)b; (void)n; }
 static int slot_reps(int i) { (void)i; return 1; }
 static int song_len(void) { return 1; }

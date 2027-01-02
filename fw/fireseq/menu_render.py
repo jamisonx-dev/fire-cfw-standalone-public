@@ -83,7 +83,7 @@ u = ['#include <stdio.h>', '#include <string.h>', '#include "draw.h"', '#include
      '    for (int i = 0; i < 4; i++) { uni_knob_row(k[i], 4 + i, lab[i]); lp[i] = lab[i]; if (strlen(lab[i]) > 13) bad = 1; }',
      '    hd("Univ", "P3/8 drums"); scr_uni_knobs(lp, val, used, 1); save("play");',
      '    hd("Univ", "P8/8 SHIFT longname"); scr_uni_knobs(lp, val, used, -1); save("play_shift"); }',
-     '  { static const char *const E[4] = {"(empty page)", "set up on the ORC", "or ALT + tap a pad", "GRID < > = page"};',
+     '  { static const char *const E[4] = {"(empty page)", "ALT + tap a pad", "or the web editor", "GRID < > = page"};',
      '    hd("Univ", "P1/8 "); scr_lines(E); save("empty"); }',
      '  char L[4][20], n[32];',
      '  for (int t = 0; t < UT_N; t++) for (int pg = 0; pg < 2; pg++) for (int ly = 0; ly < 2; ly++) {',

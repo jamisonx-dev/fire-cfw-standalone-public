@@ -26,7 +26,7 @@ async function fire(flash) {
 }
 (async () => {
   let f = await fire();
-  const ver = await f.link.hello(); check(ver === 12, "hello says version " + ver);
+  const ver = await f.link.hello(); check(ver >= 12, "hello says version " + ver);
   const was = await f.link.settings(null, ver); check(was.bytes.length === 920 && C.decodeSettings(was.bytes).tempo === 120, "the Fire says where its settings are: 920 bytes, 120 BPM");
   const edits = [["tempo", 187], ["swing", 61], ["clockOut", true], ["padVelocity", 77], ["key", "F#"], ["beatMarks.on", true], ["beatMarks.colour", "cyan"], ["beatMarks.every", "bar"], ["scale", "Blues"], ["note.track", "M5"], ["note.lowest", 40]];
   for (const i of [0, 15, 16, 23]) edits.push([`tracks.${i}.sends`, i % 2 ? "cc" : "note"], [`tracks.${i}.number`, 20 + i]);

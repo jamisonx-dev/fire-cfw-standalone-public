@@ -24,19 +24,22 @@ ctl_host_t ctl_host_parse(const uint8_t *p, unsigned n)
     case 0x13: if (n == 4 && p[1] < 8 && p[2] < 128 && p[3] < 128) { h.cmd = HC_UREAD; h.arg = p[1]; h.len = (unsigned)(p[2] << 7 | p[3]); } break;
     case 0x14: if (n == 1) h.cmd = HC_ULIST; break;
     case 0x15: if (n == 2 && p[1] < 8) { h.cmd = HC_UCLEAR; h.arg = p[1]; } break;
+    case 0x17:                                      /* v0.52: a pattern, in pieces (as 16), then 17 <pattern> <length hi> <lo> */
+        if (n == 4 && p[1] < 32 && p[2] < 128 && p[3] < 128) { h.cmd = HC_PAT; h.arg = p[1]; h.len = (unsigned)(p[2] << 7 | p[3]); break; }
+        if (n == 1) h.arg = -1;
+        /* fall through */
     case 0x16:                                      /* v0.51a: 16 = where the settings are; 16 <offset hi> <lo> (<bit 7> <low 7>) x 1-14 = write them */
-        if (n == 1) h.cmd = HC_SET;
+        if (n == 1) h.cmd = p[0];
         else if (n >= 5 && n <= 31 && (n & 1)) {
             int ok = p[1] < 128 && p[2] < 128;
             for (unsigned i = 3; i < n; i++) if (p[i] > ((i & 1) ? 1 : 127)) ok = 0;
-            if (ok) { h.cmd = HC_SET; h.arg = p[1] << 7 | p[2]; h.data = p + 3; h.len = n - 3; }
+            if (ok) { h.cmd = p[0]; h.arg = p[1] << 7 | p[2]; h.data = p + 3; h.len = n - 3; }
         }
         break;
     /* 1A-1C (the Pi's DAW page, v0.31d-v0.50) are gone: unknown, so ignored */
     case 0x20: if (n >= 2) { h.cmd = HC_INPUT; h.arg = p[1]; h.data = p + 2; h.len = n - 2; } break;   /* v0.31r remote input: remote.c checks the rest */
     case 0x21: if (n == 2 && p[1] <= 2) { h.cmd = HC_HOSTM; h.arg = p[1]; } break;   /* v0.33 ORC mode off / on / still here */
     case 0x24: if (n == 2 && p[1] >= 10 && p[1] <= 30) { h.cmd = HC_GAMMA; h.arg = p[1]; } break;   /* v0.33 pad colour curve x 10 */
-    case 0x25: if (n == 2 && (p[1] == 0 || (p[1] >= 12 && p[1] <= 64))) { h.cmd = HC_FINEW; h.arg = p[1]; } break;   /* v0.34 the short LED slot: ask (0) / set its share */
     case 0x09:
         if (n == 6) {
             uint32_t a = 0;

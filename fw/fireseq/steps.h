@@ -69,6 +69,8 @@ typedef struct {
 
 extern uint8_t steps_len[ST_PATTERNS][ST_TRACKS];   /* 1-128, 0 = 16 */
 
+extern const void *const steps_mem[3];               /* v0.52: the block offsets (uint16_t[1025]), the pool, steps_len: told to a computer (host 17), which reads them with 09 */
+
 void steps_clear_all(void);
 void steps_clear_pattern(int p);                    /* steps only; lengths are left alone */
 bool steps_read(int p, int t, int s, step_t *o);    /* false (o zeroed) = off */

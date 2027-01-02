@@ -82,7 +82,7 @@
 __attribute__((used)) static const char BUILD_TAG[] = "ORCBUILD=" BUILD_ID_STR;
 /* The release name BROWSER > About shows (v0.35, 2026-11-12: a tester's photo of that page says which build they run).
    Bump it with every release; the build id above changes by itself. */
-#define FW_VERSION "v0.51b"
+#define FW_VERSION "v0.52a"
 #include <math.h>
 #include <stddef.h>
 
@@ -952,6 +952,8 @@ static struct {                                     /* a host page write (10 / 1
 } uw;
 static char *cat(char *o, const char *str);
 static bool compact_all(void);
+static uint8_t sx_cab, in_cab;                      /* v0.52a: the port (USB cable 0 or 2) the last SysEx came on = where answers go; the packet read now */
+static void host_answer(uint8_t *m, unsigned n);    /* (below, with the host commands) */
 static void midi_sendn(const uint8_t *m, int n) { if (n && tud_midi_mounted()) tud_midi_stream_write(0, m, (uint32_t)n); }
 
 /* the stored page (0 = none, or a version this firmware doesn't know) */
@@ -1123,10 +1125,9 @@ static void uni_drop_edits(int page, const char *why)
 /* host write / clear: the answer F0 7D 'ORC' <cmd> <result> <page> <done hi> <done lo> F7 */
 static void uni_ack(int cmd, int res, int page)
 {
-    if (!tud_midi_mounted()) return;
-    const uint8_t m[11] = {0xF0, 0x7D, 0x4F, 0x52, 0x43, (uint8_t)cmd, (uint8_t)res, (uint8_t)(page & 0x7F),
-                           (uint8_t)(uw.done >> 7 & 0x7F), (uint8_t)(uw.done & 0x7F), 0xF7};
-    tud_midi_stream_write(0, m, sizeof m);
+    uint8_t m[11] = {[5] = (uint8_t)cmd, (uint8_t)res, (uint8_t)(page & 0x7F),
+                           (uint8_t)(uw.done >> 7 & 0x7F), (uint8_t)(uw.done & 0x7F)};
+    host_answer(m, sizeof m);
 }
 static void uw_reader(const void *ctx, uint32_t off, uint8_t *dst, uint32_t n)
 {
@@ -1454,7 +1455,7 @@ static void play_step(uint32_t g, uint32_t now)
     batch_flush();
     if (bar_msgs && tud_midi_mounted()) {           /* v0.30: tell the host a bar starts (after the notes: they go first) */
         uint8_t bm[CTL_BAR_LEN];
-        if (ctl_bar_msg(bm, g, PAGE, CURPAT, song_active() ? song_slot : CTL_NO_SLOT)) tud_midi_stream_write(0, bm, sizeof bm);
+        if (ctl_bar_msg(bm, g, PAGE, CURPAT, song_active() ? song_slot : CTL_NO_SLOT)) tud_midi_stream_write(sx_cab, bm, sizeof bm);
     }
     has_played = true;
     dirty = true;
@@ -2082,7 +2083,7 @@ static void clock_out_toggle(void)
     if (playing && G.clock_out) midi_send1(0xFC);
     G.clock_out = !G.clock_out;
     if (playing && G.clock_out) midi_send1(0xFB);
-    cat(status_line, G.clock_out ? "clk out" : "clk off");
+    cat(status_line, G.clock_out ? "clk on" : "clk off");
     dirty = true; touched_global();
 }
 
@@ -2210,25 +2211,25 @@ static const char *const help_pages[] = {
     /* page 10 */
     "PERFORM: launcher\0" " L: tracks R: pats\0" " PAT/SONG+pat:chain\0"
     " push SEL: to song\0" " ALT+pat: at once\0" " ALT+trk: choke grp\0"
-    "PAT/SONG: songs\0" " again: host/DAW\0"
+    "PAT/SONG: songs\0" " with a host: hold\0" " again: DAW mode\0"
     " top row: slot\0" " rows 2-3: pattern\0" " bottom 1-8: bars\0"
     " 9-16: songs 1-8\0" " SH+slot: clear\0" "SH+PAT/SONG: song\0",
     /* page 11 */
     "PLAY: start/stop\0" "STOP: stop, rewind\0" "SH+SELECT: tempo\0"
     "SH+ALT+SELECT: x10\0" "SH+PLAY: clock out\0" "SH+DRUM: tap tempo\0"
     "REC/STOP+PLAY count\0"
-    "SH+STEP: accent\0" "REC: record live\0" "STEP again: levels\0"
-    "SH+mute btn: solo\0" "  tap/1A-1D: volume\0" "SH+REC: undo/redo\0"
+    "SH+STEP: accent\0" "REC: record live\0" "SH+mute btn: solo\0"
+    "STEP again: levels\0" "  tap/1A-1D: volume\0" "SH+REC: undo/redo\0"
     "KNOB MODE+pad: roll\0" "  L: all  R: row\0",
     /* page 12 */
     "GRID: octave\0" "SELECT: track M1-8\0" "ALT+SEL: channel\0"
     "REC: record notes\0" "NOTE again: CHORD\0" "CHORD piano = key\0"
     " SH+piano: scales\0" "gaps: oct- inv oct+\0" " 4 triads, SH: 7ths\0"
-    " right: 4 keyboards\0" " ALT+pad: pick it\0" "  +SEL ch +GRID oct\0",
+    "SH+slot held: clear\0" " right: 4 keyboards\0" " ALT+pad: pick it\0" "  +SEL ch +GRID oct\0",
     /* page 13 */
     "ALT+tap: pick group\0" "ALT+SEL/1A: channel\0" "ALT+1B: first note\0"
     "Top mute btn: 16lv\0" "REC: record hits\0" "GRID: groups 5-8\0"
-    "DRUM again: UNIV\0" "SH+DRUM: tap tempo\0",
+    "DRUM again: UNIV\0",
     /* page 14 */
     "PERFORM x2: open\0" "Tap column: level\0" "1A-1D: fine tune\0"
     "SELECT: scroll\0" "Empty mute: add\0" "SH+mute: remove\0"
@@ -2636,7 +2637,7 @@ static void __attribute__((noinline)) render(void)
         }
         uint32_t ln;
         if (!any && !uni_base(G.uni_page, &ln) && !uni_has_slots(G.uni_page, UNI_ALL)) {
-            static const char *const EMPTY[4] = {"(empty page)", "set up on the ORC", "or ALT + tap a pad", "GRID < > = page"};
+            static const char *const EMPTY[4] = {"(empty page)", "ALT + tap a pad", "or the web editor", "GRID < > = page"};
             scr_lines(EMPTY);
         } else {
             int mark = -1;
@@ -3037,15 +3038,15 @@ static void lv16_toggle(void)
 }
 
 /* SHIFT + REC: back to the undo point (the state there now becomes the redo). */
-static void undo_do(void)
+static bool undo_do(void)
 {
     undo_open = false;                              /* a running gesture (a REC take) ends here: its next change is a new edit */
     static char undo_msg[12];                       /* v0.40g: the undo messages are brief (they go by themselves) */
-    if (undo_pat < 0 || !undo_len[undo_cur]) { status_brief(undo_big ? "undo: too big" : "no undo"); return; }
+    if (undo_pat < 0 || !undo_len[undo_cur]) { status_brief(undo_big ? "undo: too big" : "no undo"); return false; }
     int p = undo_pat, spare = undo_cur ^ 1;
     bool keep = undo_take(p, spare);                /* what is there now: the redo */
     cancel_save_of(KIND_PAT(p));                    /* a save of p reads the live steps: it must not see them change */
-    if (!steps_record_load(p, undo_buf[undo_cur], undo_len[undo_cur])) { pool_full(); return; }   /* (refused = nothing changed) */
+    if (!steps_record_load(p, undo_buf[undo_cur], undo_len[undo_cur])) { pool_full(); return false; }   /* (refused = nothing changed) */
     hold_clear();
     edited_pattern(p);                              /* saved like any edit (undo_open is off: not an undo point of its own) */
     char *o = cat(undo_msg, undo_redo ? "redo P" : "undo P"); cat_int(o, p + 1);
@@ -3053,6 +3054,30 @@ static void undo_do(void)
     undo_redo = !undo_redo;
     if (keep) undo_cur = spare; else undo_pat = -1;
     dirty = true;
+    return true;
+}
+
+/* v0.52 A PATTERN FROM A COMPUTER (host 17): its save record arrives in pieces in the spare undo buffer; "that was all" makes it
+   the undo point and does the undo. So it loads, saves and refuses exactly as an undo does, and SHIFT + REC takes it back.
+   While pieces come undo_len[spare] is 0: a step edited meanwhile puts its own snapshot (and length) there, and the rest is
+   refused, never mixed. Bigger than UNDO_MAX = refused (the computer knows: it has the length). */
+static bool pat_piece(unsigned at, const uint8_t *d, unsigned n)
+{
+    int b = undo_cur ^ 1;
+    if (!at) { undo_len[b] = 0; undo_open = false; }
+    if (undo_len[b] || at + n / 2 > UNDO_MAX) return false;
+    for (unsigned i = 0; i < n; i += 2) undo_buf[b][at++] = (uint8_t)(d[i] << 7 | d[i + 1]);
+    return true;
+}
+static bool pat_load(int p, unsigned len)
+{
+    int b = undo_cur ^ 1;
+    if (undo_len[b] || len > UNDO_MAX) return false;
+    undo_len[b] = (uint16_t)len; undo_cur = b; undo_pat = p;
+    undo_redo = true;                               /* (the next SHIFT + REC then says "undo") */
+    if (undo_do()) return true;
+    undo_pat = -1;                                  /* damaged, or no room: nothing changed, and nothing to undo */
+    return false;
 }
 
 /* v0.40 mutes + solo, with MUTE mode's timing: while playing, "beat" / "bar" queue the change for that boundary (the
@@ -3392,9 +3417,9 @@ static void host3_send(uint8_t a, uint8_t b, uint8_t c)
 }
 static void hostm_say(void)                         /* 21 <0|1>: the state now (sent on every change and as the answer to a 21) */
 {
-    if (!tud_midi_mounted()) return;
-    uint8_t m[8] = {0xF0, 0x7D, 0x4F, 0x52, 0x43, 0x21, hostm, 0xF7};
-    tud_midi_stream_write(0, m, sizeof m);
+    uint8_t m[8];
+    m[5] = 0x21; m[6] = hostm;
+    host_answer(m, sizeof m);
 }
 static uint8_t hostm_wait;                          /* v0.51b: 2 = the sequencer's lights still show, 1 = its screen does, 0 = the host's look */
 static bool host_here(void) { return bar_msgs && tud_midi_mounted(); }   /* a host such as the ORC: only it asks for bar messages */
@@ -4448,10 +4473,13 @@ static void g_fix(void);
      0E <0|1>          bar messages (0F, Fire -> host) off / on; off at power-on (v0.30, ctl.h)
      10-15             UNIVERSAL pages (v0.31): write (begin / chunk / commit), read, list, clear (ctl.h, uni.h, USER_GUIDE)
      16                the settings (v0.51a): where they are, and write bytes of them
+     17                a whole pattern (v0.52): pieces, then load it; answered with where the patterns are, to read them (09)
      1A-1E             (the Pi's DAW page, v0.31d-v0.50: gone in v0.51, ignored)
+     25                (host mode's LED slot, asked / set for tuning, v0.34-v0.52: gone in v0.52a, ignored)
+   All of these work on port 1 and, since v0.52a, on port 3; the answer comes on the port that asked.
    Anything else is ignored. 07-0C: USER_GUIDE "The host protocol". Version 2 = v0.30 (0D / 0E / 0F), 3 = v0.31 (10-15),
    5 = v0.31d (1A-1E; 4 was the rolled-back v0.32's 18 / 19 and is never used). */
-#define HOST_VERSION 12                             /* 12 = v0.51a: + 16 settings; 11 = v0.51: 1A-1E gone; 10 = v0.49b: host mode's presses / colours / screen on port 3 (Akai's protocol), 22 / 23 gone; 9 = v0.34: the short LED slot (about 200 brightness steps), + 25; 8 = v0.33: + 21-24 ORC mode (hostm.h); 7 = v0.31r: + 20 remote input; 03 / 04 / 05 (light shows) gone */
+#define HOST_VERSION 14                             /* 14 = v0.52a: all of these on port 3 too; 13 = v0.52: + 17 patterns; 12 = v0.51a: + 16 settings; 11 = v0.51: 1A-1E gone; 10 = v0.49b: host mode's presses / colours / screen on port 3 (Akai's protocol), 22 / 23 gone; 9 = v0.34: the short LED slot (about 200 brightness steps), + 25; 8 = v0.33: + 21-24 ORC mode (hostm.h); 7 = v0.31r: + 20 remote input; 03 / 04 / 05 (light shows) gone */
 #ifdef CRASH_TEST
 static void __attribute__((noinline)) bench_smash(void)   /* overruns its own buffer: the canary must catch it */
 {
@@ -4459,6 +4487,16 @@ static void __attribute__((noinline)) bench_smash(void)   /* overruns its own bu
     for (int i = 0; i < 40; i++) ((volatile char *)b)[i] = '0';
 }
 #endif
+
+/* an answer: m = n bytes with the 5 of the header and the F7 left for here (v0.52, one copy: flash is nearly full) */
+static void __attribute__((noinline)) host_answer(uint8_t *m, unsigned n)
+{
+    static const uint8_t H[] = {0xF0, 0x7D, 0x4F, 0x52, 0x43};
+    if (!tud_midi_mounted()) return;
+    memcpy(m, H, sizeof H);
+    m[n - 1] = 0xF7;
+    tud_midi_stream_write(sx_cab, m, n);
+}
 
 static void __attribute__((noinline)) host_cmd(const uint8_t *p, unsigned n)
 {
@@ -4491,23 +4529,22 @@ static void __attribute__((noinline)) host_cmd(const uint8_t *p, unsigned n)
     if (flm && !flm_host_ok((uint8_t)h.cmd)) return;   /* v0.39f: FL Studio mode: nothing may take the Fire from FL */
     switch (h.cmd) {
     case HC_HELLO:
-        if (tud_midi_mounted()) {
-            static const uint8_t R[] = {0xF0, 0x7D, 0x4F, 0x52, 0x43, 0x00, HOST_VERSION, 0xF7};
-            tud_midi_stream_write(0, R, sizeof R);
+        {
+            uint8_t R[8];
+            R[5] = 0x00; R[6] = HOST_VERSION;
+            host_answer(R, sizeof R);
         }
         break;
     /* 03 / 04 / 05 (light speed, a show, scrolling text) are gone since v0.31r: ignored like any unknown command */
     case HC_CRASH:                                  /* the last crash on record (06), and clear it (06 01) */
         if (tud_midi_mounted()) {
             uint8_t msg[CRASH_REPLY_LEN + 2];
-            msg[0] = 0xF0;
             bool tn = t4_note.magic == T4_NOTE_MAGIC;   /* the TIM4 check note is LIVE (this run + any before the reset) */
             crash_boot.t4_count = tn ? t4_note.count : 0; crash_boot.t4_ms = tn ? t4_note.ms : 0;
             crash_boot.t4_kind = tn ? t4_note.kind : 0; crash_boot.t4_seen = tn ? t4_note.seen : 0;
             crash_boot.t4_want = tn ? t4_note.want : 0; crash_boot.t4_exc = tn ? t4_note.exc : 0;
             crash_reply(&crash_boot, msg + 1);
-            msg[CRASH_REPLY_LEN + 1] = 0xF7;
-            tud_midi_stream_write(0, msg, sizeof msg);
+            host_answer(msg, sizeof msg);
         }
         if (h.arg == 1) {
             RTC->BKP1R = 0; RTC->BKP11R = 0; memset(&crash_boot, 0, sizeof crash_boot); crash_snap.magic = 0; t4_note.magic = 0;
@@ -4519,22 +4556,21 @@ static void __attribute__((noinline)) host_cmd(const uint8_t *p, unsigned n)
         }
         break;
     case HC_PEEK:                                   /* read one word (09): RAM, flash, peripheral / core registers */
-        if (tud_midi_mounted()) {
-            uint8_t msg[18] = {0xF0, 0x7D, 0x4F, 0x52, 0x43, 0x09};
+        {
+            uint8_t msg[18];
+            msg[5] = 0x09;
             memcpy(msg + 6, h.data, 5);             /* the address, as asked (so a reply can't be paired with the wrong ask) */
             crash_pack32(*(volatile const uint32_t *)(uint32_t)h.arg, msg + 11);
-            msg[16] = 0; msg[17] = 0xF7;            /* (spare byte, 0) */
-            tud_midi_stream_write(0, msg, sizeof msg);
+            msg[16] = 0;                            /* (spare byte, 0) */
+            host_answer(msg, sizeof msg);
         }
         break;
     case HC_STACK:                                  /* the stack around the last fault (08) */
         if (tud_midi_mounted()) {
             static uint8_t msg[CRASH_STACK_REPLY_LEN + 2];
             int ok = crash_boot.valid && crash_snap.magic == SNAP_MAGIC;
-            msg[0] = 0xF0;
             crash_stack_reply(ok, crash_snap.base, crash_snap.w, msg + 1);
-            msg[CRASH_STACK_REPLY_LEN + 1] = 0xF7;
-            tud_midi_stream_write(0, msg, sizeof msg);
+            host_answer(msg, sizeof msg);
         }
         break;
     case HC_STATUS:                                 /* read only: what the pads / saver are doing (host tests, debugging) */
@@ -4543,7 +4579,7 @@ static void __attribute__((noinline)) host_cmd(const uint8_t *p, unsigned n)
             if (h.arg == 1) { loop_max_us = 0; fire_vdd_reset(); }   /* 07 01: measure from now on (v0.33b: the supply too) */
             uint32_t stack_depth = (uint32_t)&_estack - stack_low();
             if (stack_depth > 16383) stack_depth = 16383;
-            const uint8_t R[] = {0xF0, 0x7D, 0x4F, 0x52, 0x43, 0x07,
+            uint8_t R[] = {[5] = 0x07,
                 0, 127, 0, 0, 0,                    /* (the PI VU bars until v0.35: gone; 127 = no light mode) */
                 unsaved(), save_lazy_due != 0, saves_global,
                 playing, ext_playing, (uint8_t)(G.lt_mode & 127), (uint8_t)(G.lt_speed & 127), menu_on,
@@ -4551,8 +4587,8 @@ static void __attribute__((noinline)) host_cmd(const uint8_t *p, unsigned n)
                 (uint8_t)(stack_depth >> 7 & 127), (uint8_t)(stack_depth & 127),   /* deepest stack use since boot, bytes */
                 0, 0,                               /* (the ORC surface + its channel until v0.35: gone) */
                 (uint8_t)(lmax >> 7 & 0x7F), (uint8_t)(lmax & 0x7F),   /* v0.31: the longest main-loop pass since boot / 07 01, us (16383 = more) */
-                0xF7};
-            tud_midi_stream_write(0, R, sizeof R);
+                0};
+            host_answer(R, sizeof R);
         }
         break;
     case HC_QUEUE: {                                /* 0D: the PATTERN buttons' rule (pattern_step / the picker), from the host */
@@ -4565,11 +4601,9 @@ static void __attribute__((noinline)) host_cmd(const uint8_t *p, unsigned n)
             else { CURPAT = (uint8_t)h.arg; queued_pat = -1; }
         }
         if (r != CQ_REFUSE) { dirty = true; chain_n = 0; if (!song) touched_global(); }   /* (v0.41: ends a chain) */
-        if (tud_midi_mounted()) {
-            const uint8_t R[] = {0xF0, 0x7D, 0x4F, 0x52, 0x43, 0x0D, (uint8_t)(r != CQ_REFUSE), (uint8_t)(CURPAT & 0x7F),
-                                 (uint8_t)(queued_pat >= 0 ? queued_pat & 0x7F : CTL_NO_SLOT), (uint8_t)song, 0xF7};
-            tud_midi_stream_write(0, R, sizeof R);
-        }
+        uint8_t R[11] = {[5] = 0x0D, (uint8_t)(r != CQ_REFUSE), (uint8_t)(CURPAT & 0x7F),
+                         (uint8_t)(queued_pat >= 0 ? queued_pat & 0x7F : CTL_NO_SLOT), (uint8_t)song};
+        host_answer(R, sizeof R);
         break;
     }
     case HC_BARS:                                   /* 0E: bar messages (0F) off / on */
@@ -4581,10 +4615,8 @@ static void __attribute__((noinline)) host_cmd(const uint8_t *p, unsigned n)
     case HC_UCLEAR: uni_host_clear(h.arg); break;
     case HC_INPUT: {                                /* 20: remote input (v0.31r, remote.h): answered 20 <sub> <result> <armed> */
         int res = rin_cmd(&rin, h.arg, h.data, h.len, ms_ticks);
-        if (tud_midi_mounted()) {
-            uint8_t msg[10] = {0xF0, 0x7D, 0x4F, 0x52, 0x43, 0x20, (uint8_t)(h.arg & 0x7F), (uint8_t)res, rin.armed, 0xF7};
-            tud_midi_stream_write(0, msg, sizeof msg);
-        }
+        uint8_t msg[10] = {[5] = 0x20, (uint8_t)(h.arg & 0x7F), (uint8_t)res, rin.armed};
+        host_answer(msg, sizeof msg);
         break;
     }
     case HC_HOSTM:                                  /* 21 (v0.33): ORC mode off / on / "still here"; always answered 21 <state> */
@@ -4594,25 +4626,16 @@ static void __attribute__((noinline)) host_cmd(const uint8_t *p, unsigned n)
         hostm_say();
         break;
     case HC_GAMMA: hm_set_gamma(h.arg); break;      /* 24 (v0.33): the pad colour curve x 10; the host repaints */
-    case HC_FINEW:                                  /* 25 (v0.34): the short LED slot. 25 <12-64> sets the share ORC mode's colours
-                                                       are split by; 25 00 only asks. Answered 25 <share> <measured slot us> <interrupt us> */
-        if (h.arg) hm_set_weight(h.arg);
-        if (tud_midi_mounted()) {
-            uint8_t m[10] = {0xF0, 0x7D, 0x4F, 0x52, 0x43, 0x25, (uint8_t)hm_weight(), (uint8_t)(t4_gap_us & 0x7F), (uint8_t)(t4_len_us > 127 ? 127 : t4_len_us), 0xF7};
-            tud_midi_stream_write(0, m, sizeof m);
-        }
-        break;
     case HC_UREAD:                                  /* 13: a page as the Fire plays it now (its edits not saved yet included) */
-        if (tud_midi_mounted()) {
+        {
             uint32_t bl, off = h.len;
             const uint8_t *b = uni_base(h.arg, &bl);
             uint32_t len = uni_patched_len(b, bl, uni_ps, UNI_SLOTS, h.arg, UNI_ALL);
             uint32_t n = off > len ? 0 : (len - off > UNI_CHUNK ? UNI_CHUNK : len - off);
-            uint8_t m[12 + UNI_CHUNK + 1] = {0xF0, 0x7D, 0x4F, 0x52, 0x43, 0x13, (uint8_t)(off > len ? UR_BAD : UR_OK), (uint8_t)h.arg,
+            uint8_t m[12 + UNI_CHUNK + 1] = {[5] = 0x13, (uint8_t)(off > len ? UR_BAD : UR_OK), (uint8_t)h.arg,
                                              (uint8_t)(len >> 7 & 0x7F), (uint8_t)(len & 0x7F), (uint8_t)(off >> 7 & 0x7F), (uint8_t)(off & 0x7F)};
             if (n) uni_patched_read(b, bl, uni_ps, UNI_SLOTS, h.arg, UNI_ALL, off, m + 12, n);
-            m[12 + n] = 0xF7;
-            tud_midi_stream_write(0, m, 13 + n);
+            host_answer(m, 13 + n);
         }
         break;
     case HC_SET:                                    /* 16 (v0.51a): write settings bytes; answered with where the settings are, to read them (09) */
@@ -4620,20 +4643,28 @@ static void __attribute__((noinline)) host_cmd(const uint8_t *p, unsigned n)
         for (unsigned i = 0; i < h.len; i += 2)
             if (ctl_set_ok((unsigned)h.arg + i / 2)) ((uint8_t *)&G)[(unsigned)h.arg + i / 2] = (uint8_t)(h.data[i] << 7 | h.data[i + 1]);
         if (h.len) { g_fix(); edited_global(); dirty = true; }
-        if (tud_midi_mounted()) {
-            uint8_t msg[17] = {0xF0, 0x7D, 0x4F, 0x52, 0x43, 0x16};
+        {
+            uint8_t msg[17];
+            msg[5] = 0x16;
             crash_pack32((uint32_t)&G, msg + 6);
             crash_pack32(sizeof G, msg + 11);
-            msg[16] = 0xF7;
-            tud_midi_stream_write(0, msg, sizeof msg);
+            host_answer(msg, sizeof msg);
         }
         break;
+    case HC_PAT: {                                  /* 17 (v0.52): a pattern from a computer; answered 17 <1 = done, 0 = refused> <3 addresses: steps_mem> */
+        uint8_t msg[23];
+        msg[5] = 0x17;
+        msg[6] = h.data ? pat_piece((unsigned)h.arg, h.data, h.len) : h.arg < 0 || pat_load(h.arg, h.len);
+        for (int i = 0; i < 3; i++) crash_pack32((uint32_t)steps_mem[i], msg + 7 + 5 * i);
+        host_answer(msg, sizeof msg);
+        break;
+    }
     case HC_ULIST:                                  /* 14: every page's length, checksum and name, the budget */
-        if (tud_midi_mounted()) {
+        {
             uint8_t m[14 + UNI_PAGES * 12 + 1];
             uint32_t used = 0;
             for (int p = 0; p < UNI_PAGES; p++) used += uni_size(p);
-            const uint8_t hd[14] = {0xF0, 0x7D, 0x4F, 0x52, 0x43, 0x14, UNI_PAGES, (uint8_t)(UNI_BUDGET >> 7 & 0x7F), (uint8_t)(UNI_BUDGET & 0x7F),
+            const uint8_t hd[14] = {[5] = 0x14, UNI_PAGES, (uint8_t)(UNI_BUDGET >> 7 & 0x7F), (uint8_t)(UNI_BUDGET & 0x7F),
                                     (uint8_t)(used >> 7 & 0x7F), (uint8_t)(used & 0x7F), (uint8_t)(uw.state ? uw.page : 127),
                                     G.uni_page, mode == MODE_UNI};
             memcpy(m, hd, sizeof hd);
@@ -4646,8 +4677,7 @@ static void __attribute__((noinline)) host_cmd(const uint8_t *p, unsigned n)
                 for (int i = 0; i < UNI_NAME; i++) q[4 + i] = b ? b[1 + i] : ' ';   /* (edits never change the name) */
                 q[0] = (uint8_t)(len >> 7 & 0x7F); q[1] = (uint8_t)(len & 0x7F); q[2] = (uint8_t)(sum >> 7 & 0x7F); q[3] = (uint8_t)(sum & 0x7F);
             }
-            m[sizeof m - 1] = 0xF7;
-            tud_midi_stream_write(0, m, sizeof m);
+            host_answer(m, sizeof m);
         }
         break;
     default: break;
@@ -4682,8 +4712,8 @@ static void __attribute__((noinline)) midi_in_byte(uint8_t b, uint32_t now)
     if (b == 0xFC) { stop(false); return; }
     if (flm && (hm_byte(b) & HM_OLED_DONE)) hostm_flush = true;   /* v0.39f FL Studio mode: Akai-format colours / bitmaps, any length
                                                        (v0.49b: host mode's arrive on port 3, midi_task) */
-    if (b == 0xF0) { sx_on = true; sx_len = 0; }
-    if (sx_on) {
+    if (b == 0xF0) { sx_on = true; sx_len = 0; sx_cab = in_cab; }
+    if (sx_on && sx_cab == in_cab) {
         if (sx_len < sizeof sx) sx[sx_len++] = b;
         if (b == 0xF7) {
             static const uint8_t DFU[] = {0xF0, 0x47, 0x7F, 0x43, 0x72, 0x00, 0x00, 0xF7};
@@ -4704,12 +4734,12 @@ static void __attribute__((noinline)) midi_in_byte(uint8_t b, uint32_t now)
 static uint32_t daw_rx_packets;                     /* packets seen on the DAW port (the spike: proves the port works) */
 static void dawm_event(const daw_ev_t *ev);
 static void dawm_relock(void);
+static const uint8_t PKT_LEN[16] = {0, 0, 2, 3, 3, 1, 2, 3, 3, 3, 3, 3, 2, 2, 3, 1};   /* MIDI bytes in a USB-MIDI packet, by its CIN */
 static void daw_in_packet(const uint8_t pkt[4])
 {
-    static const uint8_t len[16] = {0, 0, 2, 3, 3, 1, 2, 3, 3, 3, 3, 3, 2, 2, 3, 1};
     daw_rx_packets++;                               /* v0.36b: decoded even outside DAW mode, so going back in shows the DAW's state now
                                                        (a running DAW only sends changes; v0.36a waited for one that never came) */
-    int n = len[pkt[0] & 0xF];
+    int n = PKT_LEN[pkt[0] & 0xF];
     for (int i = 0; i < n; i++) {
         daw_ev_t ev;
         if (daw_byte(pkt[1 + i], &ev)) dawm_event(&ev);
@@ -4918,13 +4948,18 @@ static void __attribute__((noinline)) midi_task(uint32_t now)
 {
     if (!tud_midi_mounted()) return;
     uint8_t pkt[4];
-    static const uint8_t len[16] = {0, 0, 2, 3, 3, 1, 2, 3, 3, 3, 3, 3, 2, 2, 3, 1};
     while (tud_midi_packet_read(pkt)) {
         /* v0.36: cable 1 = the DAW port (Mackie Control / HUI). Nothing on it reaches the sequencer: no clock, no
            host SysEx, no fader_follow (a DAW sends clock and CCs to every port it is told to). */
-        uint8_t n = len[pkt[0] & 0xF];
+        uint8_t n = PKT_LEN[pkt[0] & 0xF];
         if (pkt[0] >> 4 == 2) {                     /* v0.49b: port 3 = host mode (Akai's protocol); ignored while it is off */
             uint8_t cin = pkt[0] & 0xF;
+            /* v0.52a: our own commands (F0 7D) work here too, host mode on or off, and are answered here: a host needs no port 1 */
+            if (cin >= 0x4 && cin <= 0x7 && (pkt[1] == 0xF0 ? pkt[2] == 0x7D : sx_on && sx_cab)) {
+                in_cab = 2;
+                for (uint8_t i = 0; i < n; i++) midi_in_byte(pkt[1 + i], now);
+                continue;
+            }
             if (!hostm) continue;
             hostm_look();
             if (cin == 0xB) hm_cc(pkt[2], pkt[3]);
@@ -4932,6 +4967,7 @@ static void __attribute__((noinline)) midi_task(uint32_t now)
             continue;
         }
         if (pkt[0] >> 4) { daw_in_packet(pkt); continue; }
+        in_cab = 0;
         if (flm) {                                  /* v0.39f FL Studio mode: a button light (CC), else only SysEx (colours, screen,
                                                        DFU, our read-only commands): no clock, transport, notes or CCs for the sequencer */
             uint8_t cin = pkt[0] & 0xF;
